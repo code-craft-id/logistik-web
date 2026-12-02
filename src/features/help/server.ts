@@ -46,6 +46,8 @@ export async function askHelpAi(
         },
         body: JSON.stringify({
           model: model || undefined,
+          // Some routers stream by default; this code reads one JSON body.
+          stream: false,
           messages: [
             { role: "system", content: system },
             { role: "user", content: question },
