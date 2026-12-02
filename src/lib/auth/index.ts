@@ -19,7 +19,7 @@ function createAuth() {
       enabled: true,
       disableSignUp: true,
       requireEmailVerification: false,
-      minPasswordLength: 8,
+      minPasswordLength: 6,
       maxPasswordLength: 128,
     },
     session: {

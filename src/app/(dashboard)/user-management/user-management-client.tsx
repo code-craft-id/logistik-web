@@ -667,7 +667,7 @@ export function UserManagementPageClient({
                       setFormData({ ...formData, password: e.target.value })
                     }
                     placeholder={
-                      editingUser ? "••••••••" : "Minimal 8 karakter"
+                      editingUser ? "••••••••" : "Minimal 6 karakter"
                     }
                     required={!editingUser}
                     disabled={submitting}

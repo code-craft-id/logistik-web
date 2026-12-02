@@ -23,7 +23,7 @@ const username = z
   .toLowerCase();
 const password = z
   .string()
-  .min(8, "Password minimal 8 karakter")
+  .min(6, "Password minimal 6 karakter")
   .max(128, "Password maksimal 128 karakter");
 const email = z
   .email("Email tidak valid, contoh nama@perusahaan.com")

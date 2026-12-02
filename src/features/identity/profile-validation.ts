@@ -6,8 +6,8 @@ export const profileUpdateSchema = z.strictObject({
 export const profilePasswordSchema = z
   .strictObject({
     currentPassword: z.string().min(1).max(128),
-    newPassword: z.string().min(8).max(128),
-    confirmPassword: z.string().min(8).max(128),
+    newPassword: z.string().min(6).max(128),
+    confirmPassword: z.string().min(6).max(128),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "Konfirmasi password tidak sama.",

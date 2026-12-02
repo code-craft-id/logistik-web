@@ -444,7 +444,7 @@ export function ProfilePageClient() {
                   <p>
                     Jika mengalami masalah login, hubungi administrator sistem.
                   </p>
-                  <p>Password harus minimal 8 karakter.</p>
+                  <p>Password harus minimal 6 karakter.</p>
                   <p>
                     Lihat waktu kedaluwarsa setiap sesi pada daftar di bawah.
                   </p>
@@ -652,7 +652,7 @@ export function ProfilePageClient() {
                           newPassword: e.target.value,
                         })
                       }
-                      placeholder="Minimal 8 karakter"
+                      placeholder="Minimal 6 karakter"
                       required
                       disabled={submitting}
                     />

@@ -16,7 +16,7 @@ describe("user form errors", () => {
     expect(inputError(result.error).fields).toEqual({
       username: "Username minimal 3 karakter",
       email: "Email tidak valid, contoh nama@perusahaan.com",
-      password: "Password minimal 8 karakter",
+      password: "Password minimal 6 karakter",
       groupId: "Grup User belum diisi dengan benar",
     });
   });
