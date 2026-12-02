@@ -88,7 +88,7 @@ export const helpEntries: HelpEntry[] = [
       "persetujuan",
     ],
     answer:
-      "Menu digabung per halaman; pilihan lama ada sebagai tab di bagian atas halaman. Contoh: AWB punya tab Outbound / Inbound (Print lewat centang AWB lalu Print terpilih); Booking: Outbound / Inbound; Manifest: Outbound / Transit / Inbound / Inbound Agen; Kurir Kota: DRS / Print DRS; COD: Cod List / Kas Terima; POD Kembali: daftar / Approval; Customer: Customer / Penerima; Laporan AWB: Tertunda / Termanifest; Laporan Agen: Transaksi / Komisi; Share Truck: Order Masuk / Keluar, Update / Cek Status, Invoice Keluar / Masuk; Ticketing: Tiket / Persetujuan; Void AWB juga menampilkan History Delete Resi.",
+      "Menu digabung per halaman; pilihan lama ada sebagai tab di bagian atas halaman. Contoh: AWB punya tab Outbound / Inbound (Print lewat centang AWB lalu Print terpilih); Booking: Outbound / Inbound; Manifest: Outbound / Transit / Inbound / Inbound Agen; Kurir Kota: DRS / Print DRS; COD: Cod List / Kas Terima; POD Kembali: daftar / Approval; Customer: Customer / Penerima; Laporan AWB: Tertunda / Termanifest; Laporan Agen: Transaksi / Komisi; Void AWB juga menampilkan History Delete Resi.",
   },
   {
     id: "input-rupiah-kode-unik",
@@ -104,7 +104,7 @@ export const helpEntries: HelpEntry[] = [
       "hapus data",
     ],
     answer:
-      "Kolom harga dan nominal (harga/kg, biaya, Grand Total, COD, asuransi, jumlah kasir, jurnal, invoice, tagihan vendor, deposit agen, Share Truck) otomatis memberi titik ribuan saat diketik, misalnya 1250000 tampil 1.250.000; gunakan koma untuk sen (1.250.000,50). Yang disimpan tetap angka asli tanpa titik. Kode dan nomor berikut tidak boleh sama dengan data yang sudah ada, termasuk data yang sudah dihapus: No. AWB (di semua cabang), No. Booking, Kode Agen, Kode Cabang, Kode Kantor, Kode Departemen, Kode Shipment Status, No. Polisi kendaraan, No. Invoice Share Truck, Kode Akun. Bila dipakai ulang, sistem menolak dengan pesan sudah digunakan. Menghapus data master hanya menandai terhapus: data lama (AWB, invoice, jurnal) tetap menampilkan nama lamanya, dan data yang masih dipakai data aktif (misalnya cabang dengan kantor/pengguna aktif, vendor dengan layanan aktif) tidak bisa dihapus.",
+      "Kolom harga dan nominal (harga/kg, biaya, Grand Total, COD, asuransi, jumlah kasir, jurnal, invoice, tagihan vendor, deposit agen) otomatis memberi titik ribuan saat diketik, misalnya 1250000 tampil 1.250.000; gunakan koma untuk sen (1.250.000,50). Yang disimpan tetap angka asli tanpa titik. Kode dan nomor berikut tidak boleh sama dengan data yang sudah ada, termasuk data yang sudah dihapus: No. AWB (di semua cabang), No. Booking, Kode Agen, Kode Cabang, Kode Kantor, Kode Departemen, Kode Shipment Status, No. Polisi kendaraan, No. Invoice Share Truck, Kode Akun. Bila dipakai ulang, sistem menolak dengan pesan sudah digunakan. Menghapus data master hanya menandai terhapus: data lama (AWB, invoice, jurnal) tetap menampilkan nama lamanya, dan data yang masih dipakai data aktif (misalnya cabang dengan kantor/pengguna aktif, vendor dengan layanan aktif) tidak bisa dihapus.",
   },
   {
     id: "rekap-transaksi",
@@ -205,22 +205,9 @@ export const helpEntries: HelpEntry[] = [
   {
     id: "share-truck",
     title: "Share Truck (charter truk)",
-    keywords: [
-      "share truck",
-      "charter",
-      "sewa truk",
-      "ready truck",
-      "order masuk",
-      "order keluar",
-      "update status",
-      "cek status",
-      "invoice keluar",
-      "invoice masuk",
-      "truk",
-    ],
+    keywords: ["share truck", "charter", "sewa truk", "ready truck", "truk"],
     answer:
-      "Menu Share Truck untuk sewa truk utuh (charter). 1) Ready Truck: daftar kendaraan dari Master Data; Share mengisi Asal, Tujuan, Lead Time, Tgl Tersedia, Tgl Berakhir dan Harga, Unshare menarik tawaran. 2) Dashboard Share Truck: cari truk yang di-share per Jenis, urutkan Termurah atau Tercepat, lalu Order untuk customer penyewa (isi Tanggal Muat, muatan dan Total Biaya). 3) Charter > Order Masuk Charter: order customer berstatus Menunggu, klik Terima atau Tolak. Charter > List Order Keluar Charter: Tambah Order Keluar saat kita menyewa truk vendor (vendor, nopol, rute, Total Biaya); langsung Diterima. 4) Status > Update Status: majukan status satu langkah Diterima, Muat, Dalam Perjalanan, Tiba, Selesai (boleh dengan catatan); Cek Status menampilkan riwayat siapa dan kapan. 5) Invoice Keluar: tagihan ke customer untuk Order Masuk yang diterima; Invoice Masuk: tagihan vendor untuk Order Keluar. Satu invoice per order, nilainya Total Biaya order, tandai Lunas saat dibayar. Belum membuat jurnal akunting. Melihat butuh hak Share Truck: lihat, mengubah butuh Share Truck: kelola.",
-    href: "/share-truck",
+      "Menu Share Truck sedang dinonaktifkan sementara dan tidak tampil di menu. Fitur ini belum bisa dipakai; hubungi admin bila perlu diaktifkan kembali.",
   },
   {
     id: "awb-tertunda-termanifest",
@@ -851,10 +838,9 @@ export const helpEntries: HelpEntry[] = [
   {
     id: "ticketing",
     title: "Ticketing",
-    keywords: ["tiket", "ticket", "ticketing", "keluhan", "support", "bantuan"],
+    keywords: ["tiket", "ticket", "ticketing", "keluhan", "support"],
     answer:
-      "Menu Ticketing > Tiket Support: buat tiket (cabang, prioritas, judul, menu, link halaman, catatan), lihat daftar dan detail. Status tiket Open → In Progress → Finish diubah tim support (hak Ticketing: manage) di detail tiket. Di detail tiket ada Chat: pembuat, tim support dan admin yang bisa melihat tiket dapat saling berkirim pesan. Setelah Finish, pembuat tiket membuka Ticketing > Persetujuan Tiketing lalu memilih Approve Finish (selesai, final) atau Revisi (wajib catatan; tiket kembali Open). Pembuat melihat tiketnya sendiri; tim support melihat tiket cabangnya; admin melihat semua.",
-    href: "/ticketting",
+      "Menu Ticketing sedang dinonaktifkan sementara dan tidak tampil di menu. Untuk keluhan atau permintaan, hubungi admin secara langsung sampai fitur ini diaktifkan kembali.",
   },
   {
     id: "master-data",
