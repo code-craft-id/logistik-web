@@ -35,11 +35,15 @@ function configure() {
 }
 
 describe("help chat AI", () => {
-  it("lets only the named administrator save, and never moves the old key to a new URL", async () => {
+  it("lets only the named account save, and never moves the old key to a new URL", async () => {
     const input = { url: "https://new.invalid/v1", model: "m", key: "" };
     vi.stubEnv("HELP_AI_ADMIN", "fake_owner");
-    expect(await saveHelpAiSetting(actor, "fake_owner", input)).toBe(
+    // The owner needs no group rights; everyone else is refused.
+    expect(await saveHelpAiSetting(actor, "fake_other", input)).toBe(
       "Akses ditolak.",
+    );
+    expect(await saveHelpAiSetting(actor, "fake_owner", input)).toContain(
+      "API key",
     );
     const admin = {
       ...actor,

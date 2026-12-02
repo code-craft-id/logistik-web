@@ -1,6 +1,9 @@
 import { askHelpAi } from "@/features/help/server";
 import { currentIdentity } from "@/features/identity/server/context";
 
+// Two AI attempts of up to 30 s each must fit.
+export const maxDuration = 60;
+
 // A route handler, not a Server Action: actions run one at a time, so a slow
 // AI reply would delay the user's saves.
 // shortcut: no per-user rate limit; add one if AI cost becomes a concern.

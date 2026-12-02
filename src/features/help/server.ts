@@ -35,29 +35,42 @@ export async function askHelpAi(
     "MATERI:",
     ...allowed.map((e) => `## ${e.title}\n${e.answer}`),
   ].join("\n");
+  const body = JSON.stringify({
+    model: model || undefined,
+    // Some routers stream by default; this code reads one JSON body.
+    stream: false,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: question },
+    ],
+  });
+  const endpoint = url.endsWith("/chat/completions")
+    ? url
+    : `${url}/chat/completions`;
   try {
-    const response = await fetch(
-      url.endsWith("/chat/completions") ? url : `${url}/chat/completions`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: model || undefined,
-          // Some routers stream by default; this code reads one JSON body.
-          stream: false,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: question },
-          ],
-        }),
-        signal: AbortSignal.timeout(15_000),
-        cache: "no-store",
-      },
-    );
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    let response: Response | undefined;
+    // One retry on timeout, 429 or 5xx: the router is sometimes slow.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body,
+          signal: AbortSignal.timeout(30_000),
+          cache: "no-store",
+        });
+      } catch (error) {
+        if (attempt === 1) throw error;
+        continue;
+      }
+      if (response.ok || (response.status !== 429 && response.status < 500))
+        break;
+      if (attempt === 1) break;
+    }
+    if (!response?.ok) throw new Error(`HTTP ${response?.status}`);
     const data = await response.json();
     const text = data?.choices?.[0]?.message?.content;
     return typeof text === "string" && text.trim()

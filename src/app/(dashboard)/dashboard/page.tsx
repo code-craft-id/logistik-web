@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoadingState } from "@/components/patterns/content-state";
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
+import { isHelpAiOwner } from "@/features/help/owner";
 import { permits } from "@/features/identity/permissions";
 import { currentIdentity } from "@/features/identity/server/context";
 import { OperationalReportPage } from "@/features/reports/operational/components/report-page";
@@ -31,6 +32,8 @@ async function Content({
 }) {
   const identity = await currentIdentity();
   if (!identity?.actor) redirect("/login");
+  if (isHelpAiOwner(identity.session?.user?.username))
+    redirect("/pengaturan-ai");
   if (!permits(identity.actor, "view", "dashboard_report"))
     return <DashboardOverview />;
   return <OperationalReportPage kind="dashboard" query={await searchParams} />;

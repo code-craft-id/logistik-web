@@ -6,11 +6,9 @@ import {
   randomBytes,
 } from "node:crypto";
 import { z } from "zod";
-import {
-  type AccessActor,
-  isAdministrator,
-} from "@/features/identity/permissions";
+import type { AccessActor } from "@/features/identity/permissions";
 import { prisma } from "@/lib/db";
+import { isHelpAiOwner } from "./owner";
 
 export type HelpAiConfig = { url: string; key: string; model: string };
 
@@ -70,15 +68,14 @@ const schema = z.object({
 });
 
 /**
- * Only the one account named in HELP_AI_ADMIN, and only while it is an
- * administrator. Unset means nobody.
+ * That account manages the AI setting and nothing else: it holds no group
+ * rights (see sessionForHeaders), so it is not an administrator.
  */
 export function canManageHelpAi(
-  actor: AccessActor,
+  _actor: AccessActor,
   username: string | null | undefined,
 ) {
-  const owner = process.env.HELP_AI_ADMIN?.trim().toLowerCase();
-  return !!owner && username?.toLowerCase() === owner && isAdministrator(actor);
+  return isHelpAiOwner(username);
 }
 
 /** Returns an error message, or null when saved. */
