@@ -36,6 +36,10 @@ describe("legacy inventory coverage and presentation routing", () => {
     source.splice(source.indexOf("Modul") + 1, 0, "Akunting");
     // Share Truck (sandbox-only top menu, D-43) sits before Ticketing.
     source.splice(source.indexOf("Ticketing"), 0, "Share Truck");
+    // Share Truck and Ticketing are hidden for now (legacy-menu.ts, proxy.ts).
+    const hidden = new Set(["Share Truck", "Ticketing"]);
+    for (let i = source.length - 1; i >= 0; i--)
+      if (hidden.has(source[i])) source.splice(i, 1);
     expect(
       navigation
         .slice(0, legacyMenu.length)
