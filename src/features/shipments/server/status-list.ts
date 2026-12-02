@@ -40,6 +40,29 @@ export type ShipmentStatusRow = {
 
 const day = (d: Date) => Date.parse(`${businessDateString(d)}T00:00:00Z`);
 
+// The status filter list barely changes but costs a full scan on large tables.
+// shortcut: per-process cache, 60 s; a new status shows up after at most a minute.
+const statusCache = new Map<string, { at: number; value: string[] }>();
+async function statusOptions(
+  actor: AccessActor,
+): Promise<{ status: string }[]> {
+  const where = { deletedAt: null, ...transactionScope(actor) };
+  const key = JSON.stringify(where);
+  const hit = statusCache.get(key);
+  if (hit && Date.now() - hit.at < 60_000)
+    return hit.value.map((status) => ({ status }));
+  // groupBy runs in the database; Prisma's `distinct` would load every row.
+  const rows = await prisma.transaction.groupBy({
+    by: ["status"],
+    where,
+    orderBy: { status: "asc" },
+    take: 50,
+  });
+  if (statusCache.size > 200) statusCache.clear();
+  statusCache.set(key, { at: Date.now(), value: rows.map((r) => r.status) });
+  return rows;
+}
+
 /**
  * Kelola Status Pengiriman (provider "Status Pengantaran" / Quick Action
  * "Shipment Status"): AWBs of the actor's branches with their delivery
@@ -106,13 +129,7 @@ export async function listShipmentStatus(
         },
       },
     }),
-    prisma.transaction.findMany({
-      where: { deletedAt: null, ...transactionScope(actor) },
-      distinct: ["status"],
-      select: { status: true },
-      orderBy: { status: "asc" },
-      take: 50,
-    }),
+    statusOptions(actor),
   ]);
   // SLA target per route from Cek Ongkir "Estimasi" (owner decision).
   const routes = [
