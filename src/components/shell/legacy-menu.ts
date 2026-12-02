@@ -241,18 +241,6 @@ export const legacyMenu = [
       { label: "Report Customer", href: "/report-customer" },
     ],
   },
-  {
-    label: "Share Truck",
-    children: [
-      { label: "Dashboard Share Truck", href: "/share-truck" },
-      { label: "Order Charter (Masuk, Keluar)", href: "/share-truck/orders" },
-      { label: "Status (Update, Cek)", href: "/share-truck/status" },
-      { label: "Invoice (Keluar, Masuk)", href: "/share-truck/invoices" },
-      { label: "Ready Truck", href: "/share-truck/ready" },
-    ],
-  },
-  {
-    label: "Ticketing",
-    children: [{ label: "Tiket Support & Persetujuan", href: "/ticketting" }],
-  },
+  // Share Truck dan Ticketing dinonaktifkan sementara (menu disembunyikan,
+  // rute dialihkan di src/proxy.ts). Kembalikan grupnya untuk mengaktifkan lagi.
 ] as const;

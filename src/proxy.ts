@@ -11,6 +11,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Share Truck dan Ticketing nonaktif sementara.
+  if (/^\/(share-truck|ticketting)(\/|$)/.test(pathname)) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   // Optimistic cookie check only (no DB): every page, action and route handler
   // re-validates the session and rights itself, so a DB lookup here was paid twice.
   if (!getSessionCookie(request)) {
