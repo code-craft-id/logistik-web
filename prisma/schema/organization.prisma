@@ -58,6 +58,7 @@ model Branch {
   manifestScans              ManifestScan[]      @relation("ManifestScanBranch")
   finAccounts                FinAccount[]        @relation("FinAccountBranch")
   bookingsInbound            Booking[]           @relation("BookingDestinationBranch")
+  regencies                  Regency[]
   tariffOrigins              Tariff[]            @relation("TariffOrigin")
   tariffDestinations         Tariff[]            @relation("TariffDestination")
   podReturnOrigins           PodReturn[]         @relation("PodReturnOrigin")

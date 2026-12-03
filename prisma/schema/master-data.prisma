@@ -1,6 +1,7 @@
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
 /// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
 model Province {
+  regencies Regency[]
   deletedAt DateTime?    @map("deleted_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
   createdAt DateTime     @default(now()) @map("created_at")
@@ -17,19 +18,29 @@ model Province {
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
 /// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
 model Regency {
-  customers  Customer[]
-  consignees Consignee[]
-  deletedAt  DateTime?    @map("deleted_at")
-  updatedAt  DateTime     @updatedAt @map("updated_at")
-  createdAt  DateTime     @default(now()) @map("created_at")
-  id         Int          @id @default(autoincrement())
+  customers      Customer[]
+  consignees     Consignee[]
+  deletedAt      DateTime?    @map("deleted_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  id             Int          @id @default(autoincrement())
   /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
-  code       String?      @unique @db.VarChar(13)
-  name       String       @db.VarChar(100)
-  status     RecordStatus @default(ACTIVE)
+  code           String?      @unique @db.VarChar(13)
+  name           String       @db.VarChar(100)
+  status         RecordStatus @default(ACTIVE)
+  /// Web asli: kolom Initial Airport (kode bandara), diisi manual.
+  initialAirport String?      @map("initial_airport") @db.VarChar(10)
+  /// Web asli: kolom Provinsi pada Kabupaten.
+  provinceId     Int?         @map("province_id")
+  province       Province?    @relation(fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Web asli: Branch Group (kode cabang dari Kantor Cabang).
+  branchId       Int?         @map("branch_id")
+  branch         Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status])
   @@index([name])
+  @@index([provinceId])
+  @@index([branchId])
   @@map("regencies")
 }
 
