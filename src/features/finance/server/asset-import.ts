@@ -9,6 +9,7 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
 /**
@@ -37,17 +38,77 @@ export function assetTemplate() {
     XLSX.utils.aoa_to_sheet([[...ASSET_COLUMNS]]),
     "Assets",
   );
-  XLSX.utils.book_append_sheet(
-    book,
-    XLSX.utils.aoa_to_sheet([
-      ["Kategori diisi nama Kategori Assets yang aktif."],
-      ["Kode Cabang kosong = Nasional."],
-      ["Tgl Perolehan format YYYY-MM-DD (ketik sebagai teks)."],
-      ["Angka tanpa titik ribuan, contoh 15000000."],
-      ["Import hanya menambah aset baru."],
-    ]),
-    "Petunjuk",
-  );
+  appendGuideSheets(book, {
+    title: "Petunjuk Import Aset",
+    purpose:
+      "Menambah aset baru dari satu file Excel. Satu baris satu aset. Import hanya menambah, tidak mengubah aset yang sudah ada.",
+    steps: [
+      "Isi sheet Assets mulai di baris 2, di bawah judul kolom. Jangan mengubah judul kolom.",
+      "Kategori dan Kode Cabang diisi nama atau kode, bukan angka ID.",
+      "Simpan sebagai .xlsx lalu unggah di halaman Import Aset.",
+    ],
+    columns: [
+      {
+        name: "Jenis Aktiva",
+        need: "Wajib",
+        format: "Teks",
+        note: "Nama aset.",
+      },
+      {
+        name: "Kategori",
+        need: "Wajib",
+        format: "Teks",
+        note: "Nama Kategori Assets yang aktif (Akunting > Kategori Assets).",
+      },
+      {
+        name: "Kode Cabang",
+        need: "Opsional",
+        format: "Teks",
+        note: "Kosong = Nasional.",
+      },
+      {
+        name: "Unit",
+        need: "Opsional",
+        format: "Angka bulat",
+        note: "Kosong dianggap 1.",
+      },
+      {
+        name: "Tgl Perolehan",
+        need: "Wajib",
+        format: "YYYY-MM-DD",
+        note: "Ketik sebagai teks.",
+      },
+      {
+        name: "Hrg Perolehan",
+        need: "Wajib",
+        format: "Angka tanpa titik ribuan",
+        note: "Contoh 15000000.",
+      },
+      { name: "Kel", need: "Opsional", format: "Teks", note: "Kelompok aset." },
+      {
+        name: "Penambahan, Pengurangan",
+        need: "Opsional",
+        format: "Angka",
+        note: "Kosong dianggap 0.",
+      },
+      {
+        name: "Masa (Bulan)",
+        need: "Wajib",
+        format: "Angka bulat",
+        note: "Masa manfaat dalam bulan.",
+      },
+      {
+        name: "Keterangan",
+        need: "Opsional",
+        format: "Teks",
+        note: "Catatan.",
+      },
+    ],
+    rules: [
+      `Maksimal ${MAX_ROWS} baris per file.`,
+      "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+    ],
+  });
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 

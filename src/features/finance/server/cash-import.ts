@@ -10,6 +10,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
 /**
@@ -63,6 +64,59 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
   ]);
   master["!cols"] = [{ wch: 14 }, { wch: 60 }];
   XLSX.utils.book_append_sheet(book, master, "Master Akun");
+  appendGuideSheets(book, {
+    title: "Petunjuk Import Kasir Pembayaran",
+    purpose:
+      "Membuat voucher kasir pembayaran (draft) dari satu file Excel. Baris dengan No. Bukti sama menjadi satu voucher.",
+    steps: [
+      "Isi sheet Import mulai di bawah judul kolom. Dua baris contoh menunjukkan satu voucher: satu baris D (biaya) dan satu baris K (Kas/Bank).",
+      "No. Akun dan Nama Akun dicari di sheet Master Akun. Hanya No. Akun yang dibaca.",
+      "Simpan sebagai .xlsx lalu unggah di halaman Import Kasir Pembayaran.",
+    ],
+    columns: [
+      {
+        name: "Tanggal",
+        need: "Wajib",
+        format: "YYYY-MM-DD",
+        note: "Satu No. Bukti harus satu tanggal.",
+      },
+      {
+        name: "No. Bukti",
+        need: "Wajib",
+        format: "Teks",
+        note: "Baris dengan nomor sama digabung menjadi satu voucher.",
+      },
+      {
+        name: "No. Akun",
+        need: "Wajib",
+        format: "Teks",
+        note: "Dari sheet Master Akun.",
+      },
+      {
+        name: "Nama Akun",
+        need: "Opsional",
+        format: "Teks",
+        note: "Hanya catatan.",
+      },
+      { name: "Keterangan", need: "Opsional", format: "Teks", note: "" },
+      {
+        name: "Nominal",
+        need: "Wajib",
+        format: "Angka lebih dari 0",
+        note: "Tanpa titik ribuan.",
+      },
+      {
+        name: "Posisi",
+        need: "Wajib",
+        format: "D atau K",
+        note: "D = debit, K = kredit. Tepat satu akun Kas/Bank per voucher, di posisi K.",
+      },
+    ],
+    rules: [
+      `Maksimal ${MAX_ROWS} baris per file.`,
+      "Semua voucher disimpan atau tidak sama sekali; satu baris salah membatalkan seluruh file.",
+    ],
+  });
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 

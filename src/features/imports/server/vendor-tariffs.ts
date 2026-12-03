@@ -134,11 +134,80 @@ export async function vendorTariffTemplate(actor: AccessActor) {
   return workbook(
     [VENDOR_TARIFF_COLUMNS],
     [
-      ["ID Vendor", vendors],
+      ["Vendor", vendors],
       ["Service", services],
-      ["Moda By", modes],
-      ["Asal / Tujuan (Cabang)", branches],
+      ["Moda", modes],
+      ["Cabang (Asal / Tujuan)", branches],
     ],
+    {
+      title: "Petunjuk Import Tarif Vendor",
+      purpose:
+        "Menambah atau memperbarui tarif vendor dari satu file Excel. Satu baris satu tarif.",
+      steps: [
+        "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
+        "Semua kolom selain Unique, Min KG, Tarif Pertama, Tarif Selanjutnya, dan Lead Time diisi kode angka dari sheet Keterangan.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import Tarif Vendor.",
+      ],
+      columns: [
+        {
+          name: "Unique",
+          need: "Wajib",
+          format: "Angka bulat, unik",
+          note: "Nomor urut tarif.",
+        },
+        {
+          name: "ID Vendor",
+          need: "Wajib",
+          format: "Angka",
+          note: "Daftar Vendor.",
+        },
+        {
+          name: "Service",
+          need: "Wajib",
+          format: "Angka",
+          note: "Daftar Service.",
+        },
+        {
+          name: "Moda By",
+          need: "Wajib",
+          format: "Angka",
+          note: "Daftar Moda.",
+        },
+        {
+          name: "Asal, Tujuan",
+          need: "Wajib",
+          format: "Angka",
+          note: "Kode cabang (daftar Cabang).",
+        },
+        {
+          name: "Min KG, Tarif Pertama",
+          need: "Diisi berdua atau kosong berdua",
+          format: "Angka, maks 2 desimal",
+          note: "Berat minimum dan tarif untuk berat minimum.",
+        },
+        {
+          name: "Next Tarif / Harga Flat",
+          need: "Wajib",
+          format: "Angka, maks 2 desimal",
+          note: "Tarif per kg berikutnya atau harga flat. Tanpa titik ribuan.",
+        },
+        {
+          name: "Lead Time",
+          need: "Opsional",
+          format: "Angka bulat",
+          note: "Estimasi hari.",
+        },
+      ],
+      rules: [
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+      ],
+      listColumns: {
+        Vendor: "ID Vendor",
+        Service: "Service",
+        Moda: "Moda By",
+        "Cabang (Asal / Tujuan)": "Asal, Tujuan",
+      },
+    },
   );
 }
 

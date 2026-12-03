@@ -6,7 +6,12 @@ import {
   assertPermission,
   IdentityError,
 } from "@/features/identity/server/access";
+import { readable } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
+import {
+  appendGuideSheets,
+  type GuideColumn,
+} from "@/lib/excel/template-guide";
 import { missingAwbFields } from "../required-fields";
 import { createTransactionSchema } from "../schemas";
 import { createTransaction } from "./service";
@@ -266,14 +271,152 @@ export async function importAwbs(actor: AccessActor, bytes: Uint8Array) {
   return { created, failed };
 }
 
+const NEED = "Wajib";
+const MAYBE = "Opsional";
+const AWB_GUIDE: GuideColumn[] = [
+  {
+    name: "Connote No.",
+    need: MAYBE,
+    format: "Teks, unik",
+    note: "Nomor AWB. Kosong = nomor dibuat otomatis. Tidak boleh sama dengan AWB yang sudah ada atau baris lain.",
+  },
+  {
+    name: "DO / Reff",
+    need: MAYBE,
+    format: "Teks",
+    note: "Nomor referensi pelanggan.",
+  },
+  {
+    name: "Tanggal",
+    need: NEED,
+    format: "YYYY-MM-DD",
+    note: "Contoh 2026-11-27.",
+  },
+  {
+    name: "Pickup BY / Pickup Kode",
+    need: MAYBE,
+    format: "Angka",
+    note: "Kode kurir penjemput. 0 = diantar ke kantor.",
+  },
+  {
+    name: "Origin / Origin Code",
+    need: NEED,
+    format: "Angka",
+    note: "Kode cabang asal (daftar Cabang).",
+  },
+  {
+    name: "Destination / Destination Code",
+    need: NEED,
+    format: "Angka",
+    note: "Kode cabang tujuan (daftar Cabang).",
+  },
+  {
+    name: "Customer / Customer Code",
+    need: MAYBE,
+    format: "Angka",
+    note: "Kode customer. Kosong untuk cashsales.",
+  },
+  {
+    name: "Moda / Moda Code",
+    need: MAYBE,
+    format: "Angka",
+    note: "Kode moda (daftar Moda).",
+  },
+  {
+    name: "Service / Service Code",
+    need: NEED,
+    format: "Angka",
+    note: "Kode layanan (daftar Service).",
+  },
+  {
+    name: "Doc/Pack / Doc/Pack Code",
+    need: MAYBE,
+    format: "Angka",
+    note: "Kode jenis barang (daftar Doc/Pack).",
+  },
+  {
+    name: "Koli",
+    need: NEED,
+    format: "Angka bulat, minimal 1",
+    note: "Jumlah koli.",
+  },
+  { name: "Volume", need: MAYBE, format: "Angka", note: "Volume total." },
+  {
+    name: "Weight",
+    need: NEED,
+    format: "Angka lebih dari 0",
+    note: "Berat dalam kg.",
+  },
+  {
+    name: "Pengirim: Name",
+    need: "Wajib jika Customer Code kosong",
+    format: "Teks",
+    note: "Kolom ke-21. Jika Customer Code diisi, nama diambil dari customer.",
+  },
+  {
+    name: "Pengirim: Address, Phone, Email",
+    need: MAYBE,
+    format: "Teks",
+    note: "Kolom ke-22 sampai 24.",
+  },
+  {
+    name: "Penerima: Name, Address, Phone",
+    need: NEED,
+    format: "Teks",
+    note: "Kolom ke-25 sampai 27.",
+  },
+  {
+    name: "Isi Barang / Keterangan",
+    need: MAYBE,
+    format: "Teks",
+    note: "Isi barang dan catatan.",
+  },
+  {
+    name: "Asuransi (Y/N)",
+    need: MAYBE,
+    format: "Y atau N",
+    note: "Kosong dianggap N.",
+  },
+  {
+    name: "Nilai Barang",
+    need: MAYBE,
+    format: "Angka",
+    note: "Nilai barang untuk asuransi.",
+  },
+  {
+    name: "Asuransi (%)",
+    need: MAYBE,
+    format: "Angka",
+    note: "Dipakai hanya jika Asuransi Y dan Nilai Barang terisi.",
+  },
+  {
+    name: "Biaya Lain / Packing / Pickup",
+    need: MAYBE,
+    format: "Angka tanpa titik ribuan",
+    note: "Contoh 15000.",
+  },
+  {
+    name: "Jenis Pembayaran / Code",
+    need: NEED,
+    format: "Angka",
+    note: "Kode pembayaran (daftar Jenis Pembayaran).",
+  },
+  {
+    name: "Connote No., Connote-Koli, Panjang, Lebar, Tinggi, Actual Weight",
+    need: MAYBE,
+    format: "Teks dan angka",
+    note: "Tabel dimensi di kanan: satu baris per koli, Connote No. harus sama dengan AWB di tabel kiri.",
+  },
+];
+
 /** Template with the provider's two sheets; codes come from LMS masters. */
 export async function awbTemplate(actor: AccessActor) {
   assertPermission(actor, "create", "transaction");
   const active = { deletedAt: null, status: "ACTIVE" as const };
   const pick = { id: true, name: true } as const;
   const order = { name: "asc" as const };
-  const [branches, modes, services, goods, costs, couriers] = await Promise.all(
-    [
+  const [branches, modes, services, goods, costs, couriers, customers] =
+    await Promise.all([
       prisma.branch.findMany({ where: active, select: pick, orderBy: order }),
       prisma.transportMode.findMany({
         where: active,
@@ -292,8 +435,13 @@ export async function awbTemplate(actor: AccessActor) {
       }),
       prisma.costType.findMany({ where: active, select: pick, orderBy: order }),
       prisma.courier.findMany({ where: active, select: pick, orderBy: order }),
-    ],
-  );
+      prisma.customer.findMany({
+        where: { deletedAt: null, ...readable(actor) },
+        select: pick,
+        orderBy: order,
+        take: 5000,
+      }),
+    ]);
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet([
     [...AWB_COLUMNS],
@@ -346,23 +494,48 @@ export async function awbTemplate(actor: AccessActor) {
   ]);
   sheet["!cols"] = AWB_COLUMNS.map(() => ({ wch: 16 }));
   XLSX.utils.book_append_sheet(book, sheet, "Import AWB");
-  const lists: [string, { id: number; name: string }[]][] = [
-    ["Cabang (Origin / Destination)", branches],
-    ["Moda", modes],
-    ["Service", services],
-    ["Doc/Pack", goods],
-    ["Jenis Pembayaran", costs],
-    ["Pickup BY (0 = antar ke kantor)", couriers],
-  ];
-  XLSX.utils.book_append_sheet(
+  appendGuideSheets(
     book,
-    XLSX.utils.aoa_to_sheet([
-      ["Daftar", "Nama", "Code"],
-      ...lists.flatMap(([title, list]) =>
-        list.map((x) => [title, x.name, x.id]),
-      ),
-    ]),
-    "Keterangan",
+    {
+      title: "Petunjuk Import AWB",
+      purpose:
+        "Membuat banyak AWB sekaligus dari satu file Excel. Setiap baris menjadi satu AWB.",
+      steps: [
+        "Isi sheet Import AWB mulai dari baris di bawah judul kolom. Baris contoh boleh diganti atau dihapus.",
+        "Kolom bertanda Code diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan dan tidak dibaca.",
+        "Satu AWB satu baris. Untuk dimensi per koli, isi tabel di kanan (kolom Connote No. sampai Actual Weight), satu baris per koli.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import AWB. Jangan mengubah judul kolom.",
+      ],
+      columns: AWB_GUIDE,
+      rules: [
+        `Maksimal ${MAX_ROWS} AWB per file dan ${AWB_IMPORT_MAX_BYTES / 1024 / 1024} MB.`,
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+        "Customer Code boleh kosong. Jika diisi, nama, alamat, dan telepon pengirim diambil dari customer kecuali kolom pengirim diisi.",
+        "Tarif tidak ada di file, jadi Grand Total tetap kosong dan diisi lewat proses lain.",
+        "Pickup Kode 0 berarti pelanggan mengantar ke kantor.",
+      ],
+    },
+    [
+      {
+        title: "Cabang",
+        usedBy: "Origin Code, Destination Code",
+        items: branches,
+      },
+      { title: "Customer", usedBy: "Customer Code", items: customers },
+      { title: "Moda", usedBy: "Moda Code", items: modes },
+      { title: "Service", usedBy: "Service Code", items: services },
+      { title: "Doc/Pack", usedBy: "Doc/Pack Code", items: goods },
+      {
+        title: "Jenis Pembayaran",
+        usedBy: "Jenis Pembayaran Code",
+        items: costs,
+      },
+      {
+        title: "Pickup BY (kurir)",
+        usedBy: "Pickup Kode (0 = antar ke kantor)",
+        items: couriers,
+      },
+    ],
   );
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }

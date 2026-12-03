@@ -8,6 +8,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { SAMPLE_ID_FLOOR } from "@/lib/excel/import-sheet";
+import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { customerInput, readable, writableBranch } from "./parties";
 
 /**
@@ -268,22 +269,87 @@ export async function customerWorkbook(actor: AccessActor, withData: boolean) {
   ]);
   sheet["!cols"] = CUSTOMER_COLUMNS.map(() => ({ wch: 18 }));
   XLSX.utils.book_append_sheet(book, sheet, "Customer");
-  const lists: [string, { id: number; name: string }[]][] = [
-    ["Kode Marketing", marketing],
-    ["Kode Branch", branches],
-    ["Termin", terms],
-    ["Kode Kabupaten", regencies],
-  ];
-  XLSX.utils.book_append_sheet(
+  appendGuideSheets(
     book,
-    XLSX.utils.aoa_to_sheet([
-      ["Unique: id customer; lanjutkan dari nomor terakhir. POD: 0 atau 1."],
-      ["Daftar", "Nama", "Code"],
-      ...lists.flatMap(([title, list]) =>
-        list.map((x) => [title, x.name, x.id]),
-      ),
-    ]),
-    "Keterangan",
+    {
+      title: "Petunjuk Import Customer",
+      purpose:
+        "Menambah customer baru atau memperbarui customer yang sudah ada dari satu file Excel. Satu baris satu customer.",
+      steps: [
+        "Isi sheet Customer mulai di bawah judul kolom. Jangan mengubah judul kolom.",
+        "Unique adalah nomor customer. Memakai nomor yang sudah ada berarti memperbarui customer itu; nomor baru menambah customer.",
+        "Kolom kode (Kode Kabupaten, Kode Marketing, Kode Branch, Termin) diisi angka dari sheet Keterangan. Kolom Kabupaten hanya catatan.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import Customer.",
+      ],
+      columns: [
+        {
+          name: "Unique",
+          need: "Wajib",
+          format: "Angka bulat, unik",
+          note: "Nomor customer. Lanjutkan dari nomor terakhir; angka yang terlalu jauh ditolak.",
+        },
+        { name: "Customer Name", need: "Wajib", format: "Teks", note: "" },
+        {
+          name: "Address 1, Address 2",
+          need: "Opsional",
+          format: "Teks",
+          note: "Digabung menjadi satu alamat.",
+        },
+        {
+          name: "Kode Kabupaten",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Kabupaten.",
+        },
+        {
+          name: "Phone, Fax",
+          need: "Opsional",
+          format: "Teks, Fax maks 30",
+          note: "Ketik sebagai teks agar angka 0 di depan tidak hilang.",
+        },
+        {
+          name: "Contact Person, Email",
+          need: "Opsional",
+          format: "Teks",
+          note: "",
+        },
+        {
+          name: "Kode Marketing",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Marketing.",
+        },
+        {
+          name: "Kode Branch",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Cabang. Non-admin hanya boleh cabang sendiri.",
+        },
+        {
+          name: "Termin",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Termin.",
+        },
+        {
+          name: "POD",
+          need: "Opsional",
+          format: "0 atau 1",
+          note: "1 = bukti pengiriman wajib.",
+        },
+      ],
+      rules: [
+        `Maksimal ${MAX_ROWS} baris per file.`,
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+        "Sel kosong tidak menghapus data lama pada pembaruan.",
+      ],
+    },
+    [
+      { title: "Marketing", usedBy: "Kode Marketing", items: marketing },
+      { title: "Cabang", usedBy: "Kode Branch", items: branches },
+      { title: "Termin", usedBy: "Termin", items: terms },
+      { title: "Kabupaten", usedBy: "Kode Kabupaten", items: regencies },
+    ],
   );
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }

@@ -167,9 +167,91 @@ export async function consigneeTemplate(actor: AccessActor) {
   return workbook(
     [CONSIGNEE_COLUMNS],
     [
-      ["Customer ID", customers],
-      ["Branch", branches],
+      ["Customer", customers],
+      ["Cabang", branches],
       ["Kabupaten", regencies],
     ],
+    {
+      title: "Petunjuk Import Consignee",
+      purpose:
+        "Menambah atau memperbarui data consignee (penerima) dari satu file Excel. Satu baris satu consignee.",
+      steps: [
+        "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
+        "Kolom bertipe kode (Customer ID, Branch, Kabupaten, Kecamatan, Kelurahan) diisi angka. Daftar Customer, Cabang, dan Kabupaten ada di sheet Keterangan.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import Consignee.",
+      ],
+      columns: [
+        {
+          name: "Unique",
+          need: "Wajib",
+          format: "Angka bulat, unik",
+          note: "Nomor urut consignee. Lanjutkan dari nomor terakhir; angka yang terlalu jauh ditolak.",
+        },
+        {
+          name: "Consignee Name",
+          need: "Wajib",
+          format: "Teks, maks 150",
+          note: "",
+        },
+        {
+          name: "Customer ID",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Customer.",
+        },
+        {
+          name: "Branch",
+          need: "Opsional",
+          format: "Angka",
+          note: "Kode cabang (daftar Cabang).",
+        },
+        {
+          name: "Address (Line 1), Address (Line 2)",
+          need: "Opsional",
+          format: "Teks",
+          note: "",
+        },
+        {
+          name: "Kabupaten",
+          need: "Opsional",
+          format: "Angka",
+          note: "Daftar Kabupaten.",
+        },
+        {
+          name: "Kecamatan, Kelurahan",
+          need: "Opsional",
+          format: "Angka",
+          note: "Kode dilihat di halaman master masing-masing; terlalu banyak untuk dicantumkan di sini.",
+        },
+        {
+          name: "Zipcode",
+          need: "Opsional",
+          format: "Teks, maks 10",
+          note: "",
+        },
+        {
+          name: "Phone, Fax",
+          need: "Opsional",
+          format: "Teks, maks 30",
+          note: "Ketik sebagai teks agar angka 0 di depan tidak hilang.",
+        },
+        { name: "PIC", need: "Opsional", format: "Teks, maks 100", note: "" },
+        {
+          name: "Email",
+          need: "Opsional",
+          format: "Alamat email",
+          note: "Maks 150 karakter.",
+        },
+      ],
+      rules: [
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+        "Unique milik data yang sudah dihapus tidak bisa dipakai lagi.",
+      ],
+      listColumns: {
+        Customer: "Customer ID",
+        Cabang: "Branch",
+        Kabupaten: "Kabupaten",
+      },
+    },
   );
 }

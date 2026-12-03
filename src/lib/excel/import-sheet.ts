@@ -2,6 +2,7 @@ import "server-only";
 
 import * as XLSX from "xlsx";
 import { IdentityError } from "@/features/identity/server/access";
+import { appendGuideSheets, type GuideSpec } from "./template-guide";
 
 /** Sample data (prisma/seed-data.mjs) uses ids from here up; not "last". */
 export const SAMPLE_ID_FLOOR = 9_000_000;
@@ -73,16 +74,30 @@ export function readRows(
   return data;
 }
 
-/** Template or export workbook: the data sheet plus a code list sheet. */
+/**
+ * Template or export workbook: the data sheet, then (for templates) Petunjuk
+ * and Keterangan. The data sheet stays first because importers read it.
+ */
 export function workbook(
   rows: unknown[][],
   lists: [string, { id: number; name: string }[]][] = [],
+  guide?: GuideSpec & { listColumns?: Record<string, string> },
 ) {
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   sheet["!cols"] = Array.from({ length: 24 }, () => ({ wch: 18 }));
   XLSX.utils.book_append_sheet(book, sheet, "Data");
-  if (lists.length)
+  if (guide)
+    appendGuideSheets(
+      book,
+      guide,
+      lists.map(([title, items]) => ({
+        title,
+        usedBy: guide.listColumns?.[title],
+        items,
+      })),
+    );
+  else if (lists.length)
     XLSX.utils.book_append_sheet(
       book,
       XLSX.utils.aoa_to_sheet([

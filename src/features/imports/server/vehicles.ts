@@ -176,8 +176,91 @@ export async function vehicleTemplate(actor: AccessActor) {
   return workbook(
     [["Template Import Vehicle"], [], VEHICLE_COLUMNS],
     [
-      ["Jenis ID", types],
-      ["Branch ID", branches],
+      ["Jenis Kendaraan", types],
+      ["Cabang", branches],
     ],
+    {
+      title: "Petunjuk Import Kendaraan",
+      purpose:
+        "Menambah atau memperbarui data kendaraan dari satu file Excel. Satu baris satu kendaraan.",
+      steps: [
+        "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
+        "Kolom ber-ID (Jenis ID, Branch ID) diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import Kendaraan.",
+      ],
+      columns: [
+        {
+          name: "Kode",
+          need: "Wajib",
+          format: "Teks, maks 50, unik",
+          note: "Kode kendaraan. Tidak boleh ganda di file.",
+        },
+        {
+          name: "Jenis / Jenis ID",
+          need: "Opsional",
+          format: "Angka",
+          note: "Kode jenis kendaraan (daftar Jenis Kendaraan).",
+        },
+        {
+          name: "Type, Merk",
+          need: "Opsional",
+          format: "Teks",
+          note: "Type body dan merk. Kolom ID di sebelahnya tidak dipakai.",
+        },
+        {
+          name: "Tahun",
+          need: "Wajib",
+          format: "Angka 1900-2100",
+          note: "Tahun pembuatan.",
+        },
+        {
+          name: "No. Polisi",
+          need: "Wajib",
+          format: "Teks, maks 20",
+          note: "Plat nomor. Tidak boleh sama dengan kendaraan lain.",
+        },
+        {
+          name: "Nama STNK, No. STNK",
+          need: "Opsional",
+          format: "Teks",
+          note: "Data STNK.",
+        },
+        {
+          name: "STNK Date",
+          need: "Opsional",
+          format: "YYYY-MM-DD",
+          note: "Tanggal STNK.",
+        },
+        {
+          name: "Isi Silinder, Warna, Keterangan",
+          need: "Opsional",
+          format: "Teks",
+          note: "",
+        },
+        {
+          name: "No. Rangka, No. Mesin, Warna TNKB",
+          need: "Opsional",
+          format: "Teks",
+          note: "",
+        },
+        {
+          name: "Panjang, Lebar, Tinggi",
+          need: "Opsional",
+          format: "Angka, maks 2 desimal",
+          note: "Dimensi bak.",
+        },
+        {
+          name: "Branch / Branch ID",
+          need: "Opsional",
+          format: "Angka",
+          note: "Kode cabang pemilik (daftar Cabang).",
+        },
+      ],
+      rules: [
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+        "Kendaraan yang sudah dihapus tidak bisa dipakai ulang kodenya.",
+      ],
+      listColumns: { "Jenis Kendaraan": "Jenis ID", Cabang: "Branch ID" },
+    },
   );
 }

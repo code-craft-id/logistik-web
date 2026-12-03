@@ -7,6 +7,7 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { readable, writableBranch } from "./parties";
 
 /**
@@ -307,21 +308,109 @@ export async function tariffWorkbook(
   ]);
   sheet["!cols"] = tariffColumns(pricing).map(() => ({ wch: 18 }));
   XLSX.utils.book_append_sheet(book, sheet, "Tarif");
-  const lists: [string, { id: number; name: string }[]][] = [
-    ["ID Customer", customers],
-    ["Service ID", services],
-    ["Moda ID", modes],
-    ["Asal / Tujuan (Cabang)", branches],
-  ];
-  XLSX.utils.book_append_sheet(
+  const serviceTitle = pricing === "TRUCKING" ? "Jenis Trucking" : "Service";
+  const priceColumns =
+    pricing === "KG"
+      ? [
+          {
+            name: "MinKg",
+            need: "Wajib",
+            format: "Angka, maks 2 desimal",
+            note: "Berat minimum (kg).",
+          },
+          {
+            name: "Tarif Pertama",
+            need: "Wajib",
+            format: "Angka, maks 2 desimal",
+            note: "Tarif untuk berat minimum. Tanpa titik ribuan.",
+          },
+          {
+            name: "Tarif Selanjutnya",
+            need: "Wajib",
+            format: "Angka, maks 2 desimal",
+            note: "Tarif per kg berikutnya.",
+          },
+        ]
+      : [
+          {
+            name: pricing === "KOLI" ? "Tarif Koli" : "Tarif Trucking",
+            need: "Wajib",
+            format: "Angka, maks 2 desimal",
+            note: "Tanpa titik ribuan.",
+          },
+        ];
+  appendGuideSheets(
     book,
-    XLSX.utils.aoa_to_sheet([
-      ["Daftar", "Nama", "ID"],
-      ...lists.flatMap(([title, list]) =>
-        list.map((x) => [title, x.name, x.id]),
-      ),
-    ]),
-    "Keterangan",
+    {
+      title: `Petunjuk Import Tarif Customer (${tariffLabel[pricing]})`,
+      purpose:
+        "Menambah tarif customer baru atau memperbarui tarif yang sudah ada dari satu file Excel. Satu baris satu tarif.",
+      steps: [
+        "Isi sheet Tarif mulai di bawah judul kolom. Jangan mengubah judul kolom.",
+        "Unique adalah nomor tarif. Memakai nomor yang sudah ada berarti memperbarui tarif itu.",
+        "Kolom bertanda ID atau Code diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan.",
+        "Simpan sebagai .xlsx lalu unggah di halaman Import Tarif.",
+      ],
+      columns: [
+        {
+          name: "Unique",
+          need: "Wajib",
+          format: "Angka bulat, unik",
+          note: "Nomor tarif.",
+        },
+        {
+          name: "ID Customer",
+          need: "Wajib",
+          format: "Angka",
+          note: "Daftar Customer.",
+        },
+        {
+          name: "Service ID",
+          need: "Wajib",
+          format: "Angka",
+          note: `Kode dari daftar ${serviceTitle}.`,
+        },
+        {
+          name: "Moda ID",
+          need: "Wajib",
+          format: "Angka",
+          note: "Daftar Moda.",
+        },
+        {
+          name: "Asal (Branch Office)",
+          need: "Wajib",
+          format: "Angka",
+          note: "Isi kode cabang asal (kolom ke-8). Kolom Asal Code di sebelah kirinya tidak dibaca.",
+        },
+        {
+          name: "Tujuan Code",
+          need: "Wajib",
+          format: "Angka",
+          note: "Kode cabang tujuan (daftar Cabang).",
+        },
+        ...priceColumns,
+        {
+          name: "Lead Time",
+          need: "Opsional",
+          format: "Angka bulat",
+          note: "Estimasi hari.",
+        },
+      ],
+      rules: [
+        `Maksimal ${MAX_ROWS} baris per file.`,
+        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+      ],
+    },
+    [
+      { title: "Customer", usedBy: "ID Customer", items: customers },
+      { title: serviceTitle, usedBy: "Service ID", items: services },
+      { title: "Moda", usedBy: "Moda ID", items: modes },
+      {
+        title: "Cabang",
+        usedBy: "Asal (Branch Office), Tujuan Code",
+        items: branches,
+      },
+    ],
   );
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }

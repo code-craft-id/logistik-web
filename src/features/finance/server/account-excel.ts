@@ -9,6 +9,7 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { appendGuideSheets, type GuideSpec } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
 /**
@@ -81,52 +82,89 @@ export async function accountsWorkbook(actor: AccessActor) {
   );
 }
 
-const GUIDE = [
-  ["Kolom", "Wajib", "Cara mengisi"],
-  [
-    "Kode Akun",
-    "Ya",
-    "Kode unik, misalnya 1-1100. Kode yang sudah ada akan diperbarui.",
+const ACCOUNT_GUIDE: GuideSpec = {
+  title: "Petunjuk Import Perkiraan (Data Akun)",
+  purpose:
+    "Menambah akun baru atau memperbarui akun yang sudah ada dari satu file Excel. Satu baris satu akun.",
+  steps: [
+    "Isi sheet Perkiraan mulai di bawah judul kolom. Baris contoh boleh diganti. Jangan mengubah judul kolom.",
+    "Kode Kategori Akun, Kode Induk, Kode Kategori Rugi Laba, dan Kode Cabang diisi kode (teks), bukan angka ID.",
+    "Simpan sebagai .xlsx lalu unggah di halaman Data Akun.",
   ],
-  ["Nama Akun", "Ya", "Nama perkiraan."],
-  ["Inisial", "Tidak", "Singkatan, maksimal 20 karakter."],
-  [
-    "Jenis",
-    "Ya",
-    "ASSET (aset), LIABILITY (kewajiban), EQUITY (modal), REVENUE (pendapatan) atau EXPENSE (beban).",
+  columns: [
+    {
+      name: "Kode Akun",
+      need: "Wajib",
+      format: "Teks, unik",
+      note: "Contoh 1-1100. Kode yang sudah ada akan diperbarui.",
+    },
+    {
+      name: "Nama Akun",
+      need: "Wajib",
+      format: "Teks",
+      note: "Nama perkiraan.",
+    },
+    {
+      name: "Inisial",
+      need: "Opsional",
+      format: "Teks, maks 20",
+      note: "Singkatan.",
+    },
+    {
+      name: "Jenis",
+      need: "Wajib",
+      format: "Salah satu nilai",
+      note: "ASSET (aset), LIABILITY (kewajiban), EQUITY (modal), REVENUE (pendapatan) atau EXPENSE (beban).",
+    },
+    {
+      name: "Kode Kategori Akun",
+      need: "Wajib",
+      format: "Kode",
+      note: "Dari Akunting > Master > Kategori Akun.",
+    },
+    {
+      name: "Kode Induk",
+      need: "Opsional",
+      format: "Kode",
+      note: "Kode akun induk. Induk harus sudah ada atau ditulis di baris sebelumnya.",
+    },
+    {
+      name: "Kode Kategori Rugi Laba",
+      need: "Opsional",
+      format: "Kode",
+      note: "Hanya untuk REVENUE / EXPENSE.",
+    },
+    {
+      name: "Kode Cabang",
+      need: "Opsional",
+      format: "Kode",
+      note: "Isi bila akun khusus satu cabang; kosong = semua cabang.",
+    },
+    {
+      name: "Kas/Bank",
+      need: "Opsional",
+      format: "Y / N (1 / 0)",
+      note: "Kosong = N. Hanya untuk ASSET.",
+    },
+    {
+      name: "Tampil",
+      need: "Opsional",
+      format: "Y / N (1 / 0)",
+      note: "Kosong = Y.",
+    },
+    {
+      name: "Aktif",
+      need: "Opsional",
+      format: "Y / N (1 / 0)",
+      note: "Kosong = Y.",
+    },
   ],
-  ["Kode Kategori Akun", "Ya", "Kode dari Akunting > Master > Kategori Akun."],
-  [
-    "Kode Induk",
-    "Tidak",
-    "Kode Akun induk. Induk harus sudah ada atau ditulis di baris sebelumnya.",
+  rules: [
+    `Maksimal ${MAX_ROWS} baris per file.`,
+    "Sheet Petunjuk ini boleh dibiarkan; import hanya membaca sheet Perkiraan.",
+    "Satu baris salah membatalkan seluruh file; pesan menyebut nomor barisnya.",
   ],
-  [
-    "Kode Kategori Rugi Laba",
-    "Tidak",
-    "Hanya untuk REVENUE / EXPENSE. Kode dari Kategori Rugi Laba.",
-  ],
-  [
-    "Kode Cabang",
-    "Tidak",
-    "Kode cabang bila akun khusus satu cabang; kosong = semua cabang.",
-  ],
-  [
-    "Kas/Bank",
-    "Tidak",
-    "Y / N (juga boleh 1 / 0, YA / TIDAK). Kosong = N. Hanya untuk ASSET.",
-  ],
-  ["Tampil", "Tidak", "Y / N (1 / 0). Kosong = Y."],
-  ["Aktif", "Tidak", "Y / N (1 / 0). Kosong = Y."],
-  [],
-  [
-    "Isi data di sheet Perkiraan mulai baris di bawah judul kolom. Baris contoh boleh diganti.",
-  ],
-  [
-    "Sheet Petunjuk ini tidak perlu dihapus; import membaca sheet Perkiraan saja.",
-  ],
-  ["Satu baris salah membatalkan seluruh file; pesan menyebut nomor barisnya."],
-];
+};
 
 export function accountTemplate() {
   const book = XLSX.utils.book_new();
@@ -150,11 +188,7 @@ export function accountTemplate() {
     ]),
     "Perkiraan",
   );
-  XLSX.utils.book_append_sheet(
-    book,
-    XLSX.utils.aoa_to_sheet(GUIDE),
-    "Petunjuk",
-  );
+  appendGuideSheets(book, ACCOUNT_GUIDE);
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 

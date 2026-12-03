@@ -7,6 +7,7 @@ import { ModulError, transactionScope } from "@/features/modul/server/common";
 import { writeProof } from "@/features/modul/server/proof";
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { appendGuideSheets } from "@/lib/excel/template-guide";
 
 /**
  * Import status from Excel, provider template (OBSERVED 2026-11-19):
@@ -320,27 +321,48 @@ export function statusTemplate() {
     ],
   ]);
   sheet["!cols"] = [18, 12, 22, 8, 32].map((wch) => ({ wch }));
-  const guide = XLSX.utils.aoa_to_sheet([
-    ["Kolom", "Cara mengisi"],
-    ["AWB No.", "Nomor AWB yang sudah ada di sistem (cabang Anda)."],
-    [
-      "Date",
-      "Tanggal diterima, format YYYY-MM-DD (contoh 2026-11-19); tidak boleh tanggal masa depan.",
-    ],
-    ["Received", "Nama penerima. Wajib bila Status = 2."],
-    [
-      "Status",
-      "Isi angka: 2 = ACCEPTED / DITERIMA (AWB menjadi Delivered), 1 = BACK TO OFFICE / RETUR (AWB menjadi Returned). Kode lain di M.Shipment Status (mis. 003-012) hanya menambah catatan tracking.",
-    ],
-    ["Remarks", "Catatan, boleh kosong."],
-    [],
-    [
-      "Baris contoh di sheet Import Status boleh diganti. Sheet Petunjuk ini tidak perlu dihapus.",
-    ],
-  ]);
-  guide["!cols"] = [{ wch: 12 }, { wch: 70 }];
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Import Status");
-  XLSX.utils.book_append_sheet(book, guide, "Petunjuk");
+  appendGuideSheets(book, {
+    title: "Petunjuk Import Status Pengantaran",
+    purpose:
+      "Memperbarui status banyak AWB sekaligus (diterima atau retur) dari satu file Excel. Satu baris satu AWB.",
+    steps: [
+      "Isi sheet Import Status mulai di bawah judul kolom. Baris contoh boleh diganti. Jangan mengubah judul kolom.",
+      "Status diisi angka, bukan nama: 2 = diterima, 1 = retur.",
+      "Simpan sebagai .xlsx lalu unggah di halaman Status Pengantaran.",
+    ],
+    columns: [
+      {
+        name: "AWB No.",
+        need: "Wajib",
+        format: "Teks",
+        note: "Nomor AWB yang sudah ada di sistem (cabang Anda).",
+      },
+      {
+        name: "Date",
+        need: "Wajib",
+        format: "YYYY-MM-DD",
+        note: "Tanggal diterima, contoh 2026-11-19. Tidak boleh tanggal masa depan.",
+      },
+      {
+        name: "Received",
+        need: "Wajib jika Status = 2",
+        format: "Teks",
+        note: "Nama penerima.",
+      },
+      {
+        name: "Status",
+        need: "Wajib",
+        format: "Angka",
+        note: "2 = ACCEPTED / DITERIMA (AWB menjadi Delivered). 1 = BACK TO OFFICE / RETUR (AWB menjadi Returned). Kode lain di M.Shipment Status (mis. 003-012) hanya menambah catatan tracking.",
+      },
+      { name: "Remarks", need: "Opsional", format: "Teks", note: "Catatan." },
+    ],
+    rules: [
+      `Maksimal ${MAX_ROWS} baris per file.`,
+      "Sheet Petunjuk ini boleh dibiarkan; import hanya membaca sheet pertama.",
+    ],
+  });
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
