@@ -187,3 +187,12 @@ Source: owner chat 2026-12-03 ("Keterangan ... kesamping", "Export excel bisa ng
 | Header detection | DONE (engineering) | First all-text row with two or more cells near the top; a following row with more labels (group row + column names) joins it. Sheets can set their look explicitly (`setLook`). |
 | Not changed | OPEN | CSV exports (AWB status/all-status, transaction details) stay CSV; Driver/Kurir/Marketing (.xls, Dev 1). Aging shows "NAN%" when there is no invoice (pre-existing, not part of this change). |
 
+
+## 2026-12-03 — Panduan ikut setiap pembaruan; Petunjuk menjelaskan data dan relasi (owner = Dev 3)
+
+Source: owner chat 2026-12-03 ("Panduan buatkan lebih lengkap dari penjelasan data ini untuk apa, hubungan antar fitur", "Setiap pembaruan, panduan juga perbarui").
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Standing rule | CONFIRMED (owner) | Every change that alters what a user sees or does also updates the guides in the same commit: the Petunjuk sheet of affected Excel templates (`GuideSpec`, `src/lib/excel/guide-data.ts`) and the in-app help (`src/features/help/knowledge.ts`). |
+| Petunjuk sections | DONE (engineering) | New "DATA YANG DIPAKAI" table (Data, Diambil dari menu, Untuk apa di file ini, Hubungan dengan fitur lain) and "HUBUNGAN DENGAN FITUR LAIN" (what happens after import) on all 10 template guides. Master descriptions live once in `guide-data.ts`. Text states current behavior only (for example Tarif Customer/Vendor not yet used for pricing, asset depreciation not posted). |

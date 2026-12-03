@@ -923,3 +923,9 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 808/809 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass.
 - Not verified: Microsoft Excel; SheetJS 0.20.3.
 
+## 2026-12-03 17:10 WIB — Petunjuk data dan relasi (base 0a03bc4)
+
+- Owner asked for a fuller guide (what each data is for, links between features) and that guides follow every update. Added `GuideData` sections to `template-guide.ts`, master descriptions in `guide-data.ts`, entries in all 10 template guides, help topic `template-excel`.
+- Verification: 11 templates downloaded as dev2_admin, both sections present with header style and wrapping; AWB Petunjuk rendered in LibreOffice and sent to owner.
+- `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 810/811 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass.
+

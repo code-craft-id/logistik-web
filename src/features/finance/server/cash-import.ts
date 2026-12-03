@@ -11,6 +11,7 @@ import {
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
 import { byName, writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { master as masterData } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
@@ -112,6 +113,17 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
         format: "D atau K",
         note: "D = debit, K = kredit. Tepat satu akun Kas/Bank per voucher, di posisi K.",
       },
+    ],
+    data: [
+      masterData(
+        "akun",
+        "Nama Akun dan No. Akun: akun setiap baris jurnal. Tepat satu akun Kas/Bank di posisi K per bukti.",
+      ),
+    ],
+    related: [
+      "Baris dengan No. Bukti yang sama menjadi satu bukti Kasir Pembayaran Lainnya berstatus Draft.",
+      "Posting di Akunting > Penyesuaian > Kasir. Setelah diposting, bukti masuk Buku Bank, Buku Besar, Neraca Saldo, Neraca dan Rugi Laba.",
+      "Jurnal yang sudah diposting tidak bisa dihapus; koreksi dengan balik jurnal.",
     ],
     rules: [
       `Maksimal ${MAX_ROWS} baris per file.`,

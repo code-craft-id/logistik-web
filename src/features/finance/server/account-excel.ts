@@ -15,6 +15,7 @@ import {
   type DropdownItem,
   writeWithDropdowns,
 } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets, type GuideSpec } from "@/lib/excel/template-guide";
 import { writeXlsx } from "@/lib/excel/tidy";
 import { accountKind } from "../accounting-contracts";
@@ -166,6 +167,17 @@ const ACCOUNT_GUIDE: GuideSpec = {
       format: "Y / N (1 / 0)",
       note: "Kosong = Y.",
     },
+  ],
+  data: [
+    master("kategoriAkun", "Kode Kategori Akun: kelompok akun."),
+    master("induk", "Kode Induk: akun induk."),
+    master("kategoriRugiLaba", "Kode Kategori Rugi Laba: posisi di Rugi Laba."),
+    master("cabang", "Kode Cabang: cabang pemilik akun."),
+  ],
+  related: [
+    "Akun dipakai di semua kasir (Kas Bank), Bukti Jurnal Umum, Memorial dan Biaya Aktual.",
+    "Akun dengan Kas/Bank = Y muncul sebagai pilihan Kas & Bank di kasir, Buku Bank dan Rekonsiliasi Bank.",
+    "Saldo akun tampil di Buku Besar, Neraca Saldo, Neraca dan Rugi Laba setelah jurnal diposting.",
   ],
   rules: [
     `Maksimal ${MAX_ROWS} baris per file.`,

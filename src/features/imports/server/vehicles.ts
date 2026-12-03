@@ -4,6 +4,7 @@ import type { AccessActor } from "@/features/identity/permissions";
 import { assertPermission } from "@/features/identity/server/access";
 import { writableBranch } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
+import { master } from "@/lib/excel/guide-data";
 import {
   filled,
   idSet,
@@ -255,6 +256,14 @@ export async function vehicleTemplate(actor: AccessActor) {
           format: "Angka",
           note: "Kode cabang pemilik (daftar Cabang).",
         },
+      ],
+      data: [
+        master("trucking", "Jenis ID: jenis truk kendaraan."),
+        master("cabang", "Branch ID: cabang pemilik kendaraan."),
+      ],
+      related: [
+        "Kendaraan dipilih saat membuat Manifest dan tampil di Cek Transit, Cek Inbound dan Rekap Manifest.",
+        "Gross Profit dan Rekap Gross Profit merangkum pendapatan dan biaya per kendaraan.",
       ],
       rules: [
         "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",

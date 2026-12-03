@@ -8,6 +8,7 @@ import { writeProof } from "@/features/modul/server/proof";
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 
 /**
@@ -368,6 +369,17 @@ export function statusTemplate(codes: { id: string; name: string }[] = []) {
         note: "2 = ACCEPTED / DITERIMA (AWB menjadi Delivered). 1 = BACK TO OFFICE / RETUR (AWB menjadi Returned). Kode lain di M.Shipment Status (mis. 003-012) hanya menambah catatan tracking.",
       },
       { name: "Remarks", need: "Opsional", format: "Teks", note: "Catatan." },
+    ],
+    data: [
+      master(
+        "status",
+        "Kolom Status: hasil antar atau catatan perjalanan AWB.",
+      ),
+    ],
+    related: [
+      "Hasil tampil di Tracking (Cek Resi), detail AWB dan Status Pengantaran, sama seperti Scan & Konfirmasi.",
+      "AWB Delivered menghitung lead time dan bisa dimasukkan ke POD Kembali; AWB Returned bisa dikirim ulang.",
+      "Laporan Detail Kurir dan Harian Kurir membaca hasil antar dari DRS, bukan dari file ini.",
     ],
     rules: [
       `Maksimal ${MAX_ROWS} baris per file.`,

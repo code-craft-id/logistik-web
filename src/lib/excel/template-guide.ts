@@ -19,6 +19,17 @@ export type GuideColumn = {
   note?: string;
 };
 
+/** A master list used by the file: where it lives and what reads it. */
+export type GuideData = {
+  name: string;
+  /** Menu where the list is maintained. */
+  menu: string;
+  /** What the list does in this file. */
+  use: string;
+  /** Other features that read the same data. */
+  link: string;
+};
+
 export type GuideSpec = {
   title: string;
   /** One or two sentences: what this file does. */
@@ -26,6 +37,10 @@ export type GuideSpec = {
   /** Short numbered steps, in the order a person follows them. */
   steps: string[];
   columns: GuideColumn[];
+  /** Master lists the file uses (shown as "Data yang dipakai"). */
+  data?: GuideData[];
+  /** What happens after import and which features use the result. */
+  related?: string[];
   /** Rules that apply to the whole file (limits, what happens on error). */
   rules?: string[];
 };
@@ -38,6 +53,12 @@ export type CodeList = {
 };
 
 const section = (label: string) => [label.toUpperCase()];
+const DATA_HEADER = [
+  "Data",
+  "Diambil dari menu",
+  "Untuk apa di file ini",
+  "Hubungan dengan fitur lain",
+];
 
 /** Rows of the Petunjuk sheet. */
 export function guideRows(spec: GuideSpec): (string | number)[][] {
@@ -57,6 +78,19 @@ export function guideRows(spec: GuideSpec): (string | number)[][] {
       [],
     );
   }
+  if (spec.data?.length)
+    rows.push(
+      section("Data yang dipakai"),
+      DATA_HEADER,
+      ...spec.data.map((d) => [d.name, d.menu, d.use, d.link]),
+      [],
+    );
+  if (spec.related?.length)
+    rows.push(
+      section("Hubungan dengan fitur lain"),
+      ...spec.related.map((r) => ["-", r]),
+      [],
+    );
   if (spec.rules?.length)
     rows.push(section("Aturan file"), ...spec.rules.map((r) => ["-", r]), []);
   return rows;
@@ -132,17 +166,24 @@ export function appendGuideSheets(
   const guide = XLSX.utils.aoa_to_sheet(rows);
   guide["!cols"] = [{ wch: 28 }, { wch: 24 }, { wch: 26 }, { wch: 70 }];
   const header = rows.findIndex((r) => r[0] === "Kolom" && r[1] === "Wajib?");
+  const dataHeader = rows.findIndex(
+    (r) => r[0] === DATA_HEADER[0] && r[1] === DATA_HEADER[1],
+  );
+  const tables = [header, dataHeader].filter((i) => i >= 0);
+  const lastRow =
+    dataHeader >= 0
+      ? dataHeader + (spec.data?.length ?? 0)
+      : header + spec.columns.length;
   const sections = rows.flatMap((r, i) =>
     r.length === 1 && i > 0 && r[0] === String(r[0]).toUpperCase() ? [i] : [],
   );
   setLook(guide, {
     title: [0],
     bold: sections,
-    header: header < 0 ? [] : [header],
-    // Only the column table wraps; steps and rules run across the row.
+    header: tables,
+    // Only the two tables wrap; steps and rules run across the row.
     wrap: [0, 1, 2, 3],
-    wrapRows:
-      header < 0 ? [-1, -1] : [header + 1, header + spec.columns.length],
+    wrapRows: tables.length ? [tables[0] + 1, lastRow] : [-1, -1],
   });
   XLSX.utils.book_append_sheet(book, guide, names.guide ?? "Petunjuk");
   if (!lists.length) return;

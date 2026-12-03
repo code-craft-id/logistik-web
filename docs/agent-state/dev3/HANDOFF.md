@@ -1,3 +1,8 @@
+## 2026-12-03 17:10 WIB — handoff (Petunjuk data dan relasi)
+
+- Standing owner rule: each change updates the Petunjuk sheets (`GuideSpec.data/related`, `guide-data.ts`) and `src/features/help/knowledge.ts` in the same commit.
+- Do not push without owner OK (Production). No assistant attribution lines in commits.
+
 ## 2026-12-03 16:20 WIB — handoff (tidy Excel files)
 
 - Resume on `dev3/ready-for-review`; check which of f85b001 and the tidy commit are pushed.

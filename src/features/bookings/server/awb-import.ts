@@ -14,6 +14,7 @@ import { readable } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
 import { byName, nameLabels, writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import {
   appendGuideSheets,
   type GuideColumn,
@@ -978,6 +979,27 @@ export async function awbTemplate(actor: AccessActor) {
         "Simpan sebagai .xlsx lalu unggah di halaman Import AWB. Jangan mengubah judul kolom.",
       ],
       columns: AWB_GUIDE,
+      data: [
+        master(
+          "courier",
+          "Kolom Pickup BY / Pickup Kode: siapa yang menjemput barang.",
+        ),
+        master("cabang", "Origin dan Destination: cabang asal dan tujuan AWB."),
+        master(
+          "customer",
+          "Customer Code: pemilik kiriman. Data pengirim kosong diisi dari customer.",
+        ),
+        master("moda", "Moda Code: darat, udara atau laut."),
+        master("service", "Service Code: jenis layanan pengiriman."),
+        master("goods", "Doc/Pack Code: dokumen atau paket."),
+        master("cost", "Jenis Pembayaran Code: cara bayar AWB."),
+      ],
+      related: [
+        "AWB tersimpan berstatus Open, tampil di On Site Outbound cabang asal dan On Site Inbound cabang tujuan, dan bisa dilacak di Cek Resi.",
+        "Alur berikutnya: AWB dimasukkan ke Manifest, lalu Lembar Pengantaran (DRS), hasil antar lewat DRS, Scan AWB atau Import Status, POD Kembali, lalu Invoice.",
+        "Grand Total kosong karena file tidak membawa tarif, jadi omset, laporan pendapatan dan invoice AWB ini belum bernilai sampai harganya diisi.",
+        "Mengubah atau menghapus AWB setelah import lewat Persetujuan Edit/delete AWB.",
+      ],
       rules: [
         `Maksimal ${MAX_ROWS} AWB per file dan ${AWB_IMPORT_MAX_BYTES / 1024 / 1024} MB.`,
         "Satu baris salah membatalkan seluruh file dan tidak ada AWB yang tersimpan. Daftar kesalahan menyebut baris dan kolom.",

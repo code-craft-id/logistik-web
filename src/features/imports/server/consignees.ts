@@ -4,6 +4,7 @@ import type { AccessActor } from "@/features/identity/permissions";
 import { assertPermission } from "@/features/identity/server/access";
 import { readable, writableBranch } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
+import { master } from "@/lib/excel/guide-data";
 import {
   cell,
   filled,
@@ -242,6 +243,15 @@ export async function consigneeTemplate(actor: AccessActor) {
           format: "Alamat email",
           note: "Maks 150 karakter.",
         },
+      ],
+      data: [
+        master("customer", "Customer ID: customer pemilik penerima ini."),
+        master("cabang", "Branch: cabang pemilik data."),
+        master("kabupaten", "Kabupaten: wilayah alamat penerima."),
+      ],
+      related: [
+        "Penerima dipilih di Entry AWB untuk mengisi nama, alamat dan telepon penerima secara otomatis.",
+        "Penerima tampil di Modul > Pemasaran/Penjualan > Penerima.",
       ],
       rules: [
         "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",

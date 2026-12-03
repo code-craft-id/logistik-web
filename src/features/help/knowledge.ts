@@ -667,6 +667,22 @@ export const helpEntries: HelpEntry[] = [
     href: "/akunting/neraca",
   },
   {
+    id: "template-excel",
+    title: "Template Excel: Petunjuk, Keterangan dan Pilihan",
+    keywords: [
+      "template",
+      "excel",
+      "import",
+      "petunjuk",
+      "keterangan",
+      "pilihan",
+      "dropdown",
+      "kode",
+    ],
+    answer:
+      "Setiap Template Import (AWB, Customer, Penerima, Tarif Customer, Kendaraan, Tarif Vendor, Status Pengantaran, Kasir Pembayaran, Assets, Perkiraan) berisi: sheet isian (yang dibaca saat import); Petunjuk, yang memuat cara memakai, isi tiap kolom, Data yang dipakai (asal menu tiap daftar kode, fungsinya di file itu dan fitur lain yang memakainya), Hubungan dengan fitur lain (apa yang terjadi setelah import) dan aturan file; Keterangan, berisi daftar kode dan nama berdampingan, hanya bantuan dan tidak dibaca saat import; serta Pilihan, sheet tersembunyi sumber dropdown dan rumus kode otomatis. Jangan hapus atau ubah sheet Pilihan. Pilih nama dari dropdown, lalu kode di sebelahnya terisi sendiri. Isi daftar diambil dari data master aktif saat template diunduh, jadi unduh ulang template setelah master berubah.",
+  },
+  {
     id: "report-transactions",
     title: "Laporan Detail Transaksi dan AWB",
     keywords: [

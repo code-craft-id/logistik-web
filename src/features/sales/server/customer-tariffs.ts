@@ -13,6 +13,7 @@ import {
   codeOf,
   writeWithDropdowns,
 } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { readable, writableBranch } from "./parties";
 
@@ -401,6 +402,18 @@ export async function tariffWorkbook(
           format: "Angka bulat",
           note: "Estimasi hari.",
         },
+      ],
+      data: [
+        master("customer", "ID Customer: customer pemilik tarif."),
+        pricing === "TRUCKING"
+          ? master("trucking", "Service ID untuk tarif Trucking: jenis truk.")
+          : master("service", "Service ID: layanan yang diberi tarif."),
+        master("moda", "Moda ID: moda yang diberi tarif."),
+        master("cabang", "Asal (Branch Office) dan Tujuan: rute tarif."),
+      ],
+      related: [
+        "Tarif tersimpan per customer, layanan, moda dan rute; isinya bisa diunduh lagi lewat Export Tarif.",
+        "Tarif ini belum otomatis dipakai menghitung biaya AWB. Harga/Kg di Entry AWB masih diambil dari tarif Cek Ongkir (Kelola Tarif).",
       ],
       rules: [
         `Maksimal ${MAX_ROWS} baris per file.`,

@@ -10,6 +10,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
@@ -129,6 +130,17 @@ export function assetTemplate(
         format: "Teks",
         note: "Catatan.",
       },
+    ],
+    data: [
+      master(
+        "kategoriAset",
+        "Kategori: kelompok aset (dicocokkan dengan nama).",
+      ),
+      master("cabang", "Cabang: cabang pemilik aset."),
+    ],
+    related: [
+      "Aset tampil di Akunting > Assets dengan penyusutan garis lurus per bulan, akumulasi dan nilai buku.",
+      "Penyusutan belum diposting ke jurnal, jadi belum masuk Neraca dan Rugi Laba.",
     ],
     rules: [
       `Maksimal ${MAX_ROWS} baris per file.`,

@@ -1,3 +1,9 @@
+## Latest checkpoint: 2026-12-03 17:10 WIB — Petunjuk: data dan relasi
+
+- Branch `dev3/ready-for-review`; f85b001 and 0a03bc4 pushed (Vercel success). This change is local until the owner OKs a push.
+- Done: every template Petunjuk has "Data yang dipakai" and "Hubungan dengan fitur lain" (`src/lib/excel/guide-data.ts`); help topic "Template Excel: Petunjuk, Keterangan dan Pilihan". Standing rule: guides update with every change (DECISIONS.md).
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; unit/UI 810/811 (pre-existing `foundation`); integration 226/227 (pre-existing `modul-workflows`); build pass; all 11 template downloads carry both sections.
+
 ## Latest checkpoint: 2026-12-03 16:20 WIB — tidy Excel files
 
 - Branch `dev3/ready-for-review`; by-name dropdowns `f85b001` and the tidy writer are local until the owner OKs a push. No migration, no new dependency.

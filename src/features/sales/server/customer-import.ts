@@ -13,6 +13,7 @@ import {
   codeOf,
   writeWithDropdowns,
 } from "@/lib/excel/dropdowns";
+import { master } from "@/lib/excel/guide-data";
 import { SAMPLE_ID_FLOOR } from "@/lib/excel/import-sheet";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { customerInput, readable, writableBranch } from "./parties";
@@ -343,6 +344,21 @@ export async function customerWorkbook(actor: AccessActor, withData: boolean) {
           format: "0 atau 1",
           note: "1 = bukti pengiriman wajib.",
         },
+      ],
+      data: [
+        master("kabupaten", "Kode Kabupaten: wilayah alamat customer."),
+        master("marketing", "Kode Marketing: penanggung jawab customer."),
+        master(
+          "cabang",
+          "Kode Branch: cabang pemilik customer. Pengguna cabang hanya bisa mengubah customer cabangnya.",
+        ),
+        master("termin", "Termin: lama pembayaran yang disepakati."),
+      ],
+      related: [
+        "Customer dipilih di Entry AWB, Booking dan kolom Customer Code di Import AWB; data pengirim AWB bisa terisi dari customer.",
+        "Customer menjadi dasar Tarif Customer, Penerima (Customer ID), Invoice, Report AR, Report Customer dan Rekap Customer Bulanan.",
+        "Notifikasi WhatsApp hanya dikirim untuk customer yang WA Notif-nya Aktif.",
+        "Customer yang dihapus tetap tercatat di AWB lama.",
       ],
       rules: [
         `Maksimal ${MAX_ROWS} baris per file.`,

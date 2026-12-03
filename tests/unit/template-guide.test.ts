@@ -17,6 +17,48 @@ const spec = {
   rules: ["Maksimal 10 baris."],
 };
 
+describe("data and related sections", () => {
+  const full = {
+    ...spec,
+    data: [
+      {
+        name: "Cabang",
+        menu: "Kantor > Kantor Cabang",
+        use: "Asal",
+        link: "Laporan cabang",
+      },
+    ],
+    related: ["AWB tampil di On Site Outbound."],
+  };
+
+  it("lists each master with its menu, use and links before the rules", () => {
+    const rows = guideRows(full);
+    const flat = rows.map((r) => String(r[0] ?? ""));
+    expect(flat.indexOf("ISI KOLOM")).toBeLessThan(
+      flat.indexOf("DATA YANG DIPAKAI"),
+    );
+    expect(flat.indexOf("DATA YANG DIPAKAI")).toBeLessThan(
+      flat.indexOf("HUBUNGAN DENGAN FITUR LAIN"),
+    );
+    expect(flat.indexOf("HUBUNGAN DENGAN FITUR LAIN")).toBeLessThan(
+      flat.indexOf("ATURAN FILE"),
+    );
+    expect(rows).toContainEqual([
+      "Cabang",
+      "Kantor > Kantor Cabang",
+      "Asal",
+      "Laporan cabang",
+    ]);
+    expect(rows).toContainEqual(["-", "AWB tampil di On Site Outbound."]);
+  });
+
+  it("leaves both sections out when a spec has none", () => {
+    const flat = guideRows(spec).map((r) => String(r[0] ?? ""));
+    expect(flat).not.toContain("DATA YANG DIPAKAI");
+    expect(flat).not.toContain("HUBUNGAN DENGAN FITUR LAIN");
+  });
+});
+
 describe("template guide sheets", () => {
   it("lays out purpose, steps, columns and rules in order", () => {
     const flat = guideRows(spec).map((r) => String(r[0] ?? ""));

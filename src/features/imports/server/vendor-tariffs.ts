@@ -6,6 +6,7 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { master } from "@/lib/excel/guide-data";
 import { idSet, invalid, readRows, workbook } from "@/lib/excel/import-sheet";
 
 /**
@@ -197,6 +198,16 @@ export async function vendorTariffTemplate(actor: AccessActor) {
           format: "Angka bulat",
           note: "Estimasi hari.",
         },
+      ],
+      data: [
+        master("vendor", "ID Vendor: vendor pemilik tarif."),
+        master("service", "Service: layanan yang diberi tarif."),
+        master("moda", "Moda By: moda yang diberi tarif."),
+        master("cabang", "Asal dan Tujuan: rute tarif."),
+      ],
+      related: [
+        "Tarif vendor tampil di Data Vendor dan bisa diunduh lewat Export Tarif vendor.",
+        "Tarif ini belum dipakai menghitung tagihan vendor. Tagihan vendor dicatat di Pembayaran Hutang dan tampil di Laporan AP.",
       ],
       rules: [
         "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
