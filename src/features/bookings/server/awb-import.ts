@@ -13,6 +13,7 @@ import {
 import { readable } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeWithDropdowns } from "@/lib/excel/dropdowns";
 import {
   appendGuideSheets,
   type GuideColumn,
@@ -1001,5 +1002,34 @@ export async function awbTemplate(actor: AccessActor) {
       },
     ],
   );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  // Rows 2.. are AWB rows; dimension rows only use the right-hand table.
+  const rows: [number, number] = [2, MAX_SHEET_ROWS + 1];
+  const ids = (list: { id: number }[]) => list.map((x) => x.id);
+  return writeWithDropdowns(book, "Import AWB", [
+    {
+      column: COL.pickupCourier,
+      rows,
+      title: "Pickup Kode",
+      values: [0, ...ids(couriers)],
+    },
+    { column: COL.origin, rows, title: "Cabang", values: ids(branches) },
+    { column: COL.destination, rows, title: "Cabang", values: ids(branches) },
+    { column: COL.customer, rows, title: "Customer", values: ids(customers) },
+    { column: COL.mode, rows, title: "Moda", values: ids(modes) },
+    { column: COL.service, rows, title: "Service", values: ids(services) },
+    { column: COL.goods, rows, title: "Doc/Pack", values: ids(goods) },
+    {
+      column: COL.insured,
+      rows,
+      title: "Asuransi",
+      values: ["Y", "N"],
+      style: "warning",
+    },
+    {
+      column: COL.costType,
+      rows,
+      title: "Jenis Pembayaran",
+      values: ids(costs),
+    },
+  ]);
 }

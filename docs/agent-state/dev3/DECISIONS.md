@@ -139,7 +139,7 @@ Owner rule for this batch: every decision below is recorded under Dev 3. Source:
 |---|---|---|
 | Template layout | CONFIRMED (owner) | 10 import templates (AWB, Customer, Kendaraan, Penerima, Tarif Kg/Koli/Trucking, Tarif Vendor, Kasir, Asset, Perkiraan, Status) get the same Petunjuk sheet (purpose, steps, column table, rules) and Keterangan sheet (summary table, then one block per code list). Helper `src/lib/excel/template-guide.ts`. Importers still read only the data sheet. |
 | Data source | CONFIRMED (owner) | Code lists and Keterangan come from the database (active, not deleted rows; customers by branch scope). No hardcoded lists. |
-| Excel dropdowns | TBD (not built) | Owner wants dropdowns from database lists. Prototypes exist outside the repo only. Writer choice (small zero-dependency writer vs exceljs dependency) needs review; not in `dev3/ready-for-review`. |
+| Excel dropdowns | CONFIRMED (owner), superseded below | See "2026-12-03 — Excel dropdowns". |
 | AWB import, all-or-nothing | CONFIRMED (owner chose A) | Supersedes the 2026-11-27 line "saving is one AWB at a time and reports failed rows". One bad row cancels the whole file; nothing is saved. |
 | AWB import error list | CONFIRMED (owner) | Every problem is listed under the upload: row, Excel column letter, header (repeated headers named "Pengirim: Name" / "Penerima: Name" / "Dimensi: Connote No."), short reason. Sorted by row, then column. Re-upload after editing is safe because nothing was saved. |
 | AWB import checks before save | DONE (engineering) | Required fields, formats, Connote duplicate in file and in DB, branch access, every master code exists and is active (branch, courier, moda, service, Doc/Pack, payment type; courier and customer use the same branch scope as `createTransaction`), Moda divider must be a positive number when dimensions are given, koli = number of dimension rows. |
@@ -148,3 +148,17 @@ Owner rule for this batch: every decision below is recorded under Dev 3. Source:
 | Destination = LMS branch | CONFIRMED (owner, 2026-11-27) | Unchanged: provider kecamatan is not built (B3 not doing). Earlier chat wording "blocked by D-27" was wrong. |
 | Master data quality | TBD (Dev 1) | Duplicate service names (EXPRESS/Express, REGULER/Reguler, two "Trucking") and Moda dividers that are not numbers block correct lookups. Local seed modes use `FAKE-UNITS-TBD`; production values not checked. |
 | Commit identity | CONFIRMED (owner rule, 2026-11-27 and 2026-12-03) | Commits carry no assistant attribution lines and no assistant author identity. |
+
+## 2026-12-03 — Excel dropdowns (owner = Dev 3)
+
+Source: owner chat 2026-12-03 ("Yang bisa pakai dropdown terapkan, pakai yang buatan sendiri"). No new dependency.
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Writer | CONFIRMED (owner) | Own small writer `src/lib/excel/dropdowns.ts`: SheetJS writes the workbook, then list data validation is added to the data sheet XML inside the .xlsx through SheetJS's bundled zip (CFB). No exceljs. |
+| Where the choices live | DONE (engineering) | One hidden sheet "Pilihan", appended after all other sheets (importers read the first sheet). One column per list title. Lists with no rows get no dropdown. |
+| Templates with dropdowns | DONE | AWB (Pickup Kode incl. 0, Origin/Destination, Customer, Moda, Service, Doc/Pack, Asuransi Y/N, Jenis Pembayaran); Customer template and export (Kabupaten, Marketing, Branch, Termin, POD 0/1); Tarif Customer Kg/Koli/Trucking template and export (Customer, Service/Jenis Trucking, Moda, Asal, Tujuan); Tarif Vendor template (Vendor, Service, Moda, Asal, Tujuan); Kendaraan (Jenis ID, Branch ID); Consignee (Customer ID, Branch, Kabupaten); Kasir (No. Akun, Posisi D/K); Perkiraan (Jenis, Kas/Bank, Tampil, Aktif). |
+| Strict vs warning | DONE (engineering) | Code columns refuse a typed value outside the list ("stop"). Columns whose importer also accepts other spellings (Y/N also 1/0/YA, lowercase Jenis, D/K) only warn. |
+| Not given dropdowns | OPEN | Status import Status (accepts any M.Shipment Status code, not only 1/2); Asset Kategori and Kode Cabang, Perkiraan category/parent/branch codes (templates load no master list today; adding queries is a separate change); Driver/Kurir/Marketing (Dev 1, written as .xls, which this writer does not handle). |
+| Server checks | UNCHANGED | A dropdown only helps while typing; a pasted value skips it. Every importer still validates every value. |
+

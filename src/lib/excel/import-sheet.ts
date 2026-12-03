@@ -2,6 +2,7 @@ import "server-only";
 
 import * as XLSX from "xlsx";
 import { IdentityError } from "@/features/identity/server/access";
+import { writeWithDropdowns } from "./dropdowns";
 import { appendGuideSheets, type GuideSpec } from "./template-guide";
 
 /** Sample data (prisma/seed-data.mjs) uses ids from here up; not "last". */
@@ -77,11 +78,14 @@ export function readRows(
 /**
  * Template or export workbook: the data sheet, then (for templates) Petunjuk
  * and Keterangan. The data sheet stays first because importers read it.
+ * `dropdowns` puts a list's codes in a dropdown on a data column, from
+ * `firstRow` (1-based) for as many rows as an import accepts.
  */
 export function workbook(
   rows: unknown[][],
   lists: [string, { id: number; name: string }[]][] = [],
   guide?: GuideSpec & { listColumns?: Record<string, string> },
+  dropdowns: { list: string; column: number; firstRow: number }[] = [],
 ) {
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -108,7 +112,17 @@ export function workbook(
       ]),
       "Keterangan",
     );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const listed = new Map(lists);
+  return writeWithDropdowns(
+    book,
+    "Data",
+    dropdowns.map((d) => ({
+      column: d.column,
+      rows: [d.firstRow, d.firstRow + MAX_ROWS - 1],
+      title: d.list,
+      values: (listed.get(d.list) ?? []).map((x) => x.id),
+    })),
+  );
 }
 
 /** Keeps only filled cells, so an update never wipes a stored value. */

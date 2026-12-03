@@ -1,3 +1,10 @@
+## Latest checkpoint: 2026-12-03 14:47 WIB — Excel dropdowns
+
+- Branch `dev3/ready-for-review`, base `a62be05`; dropdown commit is local until the owner OKs a push (this branch deploys Vercel Production). No migration, no new dependency.
+- Done: dropdowns from database lists on 8 import templates plus the Customer and Tarif exports (see DECISIONS.md "2026-12-03 — Excel dropdowns"). Checked with openpyxl and a LibreOffice round trip; importers still read every downloaded template.
+- Checks: typecheck pass; lint only the pre-existing `prisma/seed-migrasi.mjs` format issue; unit/UI 797/798 (pre-existing `foundation` navigation failure); integration: `finance` test updated for the new hidden sheet (14/14), the only other failure is the pre-existing `modul-workflows` Rekap Transaksi; build pass.
+- Pending: open in real Microsoft Excel (not available here); container uses xlsx 0.18.5, repo pins 0.20.3, so smoke-test a template download on staging; Dev 2 review of ba8030e; open dropdown items in DECISIONS.md.
+
 ## Latest checkpoint: 2026-12-03 13:59 WIB — Excel templates and AWB import
 
 - Branch `dev3/ready-for-review`, HEAD `6fc0d84` pushed (fast-forward from faaed50 at owner request; this branch deploys Vercel Production, deploy status UNVERIFIED). No migration.

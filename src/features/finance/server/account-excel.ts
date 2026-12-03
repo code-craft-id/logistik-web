@@ -9,7 +9,9 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets, type GuideSpec } from "@/lib/excel/template-guide";
+import { accountKind } from "../accounting-contracts";
 import { accountingWrite } from "./accounting";
 
 /**
@@ -189,7 +191,21 @@ export function accountTemplate() {
     "Perkiraan",
   );
   appendGuideSheets(book, ACCOUNT_GUIDE);
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  // Header row, then data from row 2. Y/N columns also accept 1/0 and YA.
+  const span: [number, number] = [2, 1 + MAX_ROWS];
+  const yesNo = { rows: span, values: ["Y", "N"], style: "warning" } as const;
+  return writeWithDropdowns(book, "Perkiraan", [
+    {
+      column: 3,
+      rows: span,
+      title: "Jenis",
+      values: accountKind.options,
+      style: "warning",
+    },
+    { column: 8, title: "Kas/Bank", ...yesNo },
+    { column: 9, title: "Tampil", ...yesNo },
+    { column: 10, title: "Aktif", ...yesNo },
+  ]);
 }
 
 const text = (v: unknown) =>

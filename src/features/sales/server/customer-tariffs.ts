@@ -7,6 +7,7 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { readable, writableBranch } from "./parties";
 
@@ -412,5 +413,14 @@ export async function tariffWorkbook(
       },
     ],
   );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  // Title row, header row, then data from row 3 (an export may be longer).
+  const span: [number, number] = [3, 2 + Math.max(MAX_ROWS, rows.length)];
+  const ids = (list: { id: number }[]) => list.map((x) => x.id);
+  return writeWithDropdowns(book, "Tarif", [
+    { column: 1, rows: span, title: "Customer", values: ids(customers) },
+    { column: 3, rows: span, title: serviceTitle, values: ids(services) },
+    { column: 5, rows: span, title: "Moda", values: ids(modes) },
+    { column: 7, rows: span, title: "Cabang", values: ids(branches) },
+    { column: 9, rows: span, title: "Cabang", values: ids(branches) },
+  ]);
 }

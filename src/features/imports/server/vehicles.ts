@@ -262,5 +262,10 @@ export async function vehicleTemplate(actor: AccessActor) {
       ],
       listColumns: { "Jenis Kendaraan": "Jenis ID", Cabang: "Branch ID" },
     },
+    // Title row, blank row, header row, then data from row 4.
+    [
+      { list: "Jenis Kendaraan", column: 2, firstRow: 4 },
+      { list: "Cabang", column: 22, firstRow: 4 },
+    ],
   );
 }

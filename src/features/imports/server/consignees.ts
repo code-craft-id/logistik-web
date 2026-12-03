@@ -253,5 +253,10 @@ export async function consigneeTemplate(actor: AccessActor) {
         Kabupaten: "Kabupaten",
       },
     },
+    [
+      { list: "Customer", column: 2, firstRow: 2 },
+      { list: "Cabang", column: 3, firstRow: 2 },
+      { list: "Kabupaten", column: 6, firstRow: 2 },
+    ],
   );
 }

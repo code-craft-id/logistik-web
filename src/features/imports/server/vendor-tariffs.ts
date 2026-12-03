@@ -208,6 +208,13 @@ export async function vendorTariffTemplate(actor: AccessActor) {
         "Cabang (Asal / Tujuan)": "Asal, Tujuan",
       },
     },
+    [
+      { list: "Vendor", column: 1, firstRow: 2 },
+      { list: "Service", column: 2, firstRow: 2 },
+      { list: "Moda", column: 3, firstRow: 2 },
+      { list: "Cabang (Asal / Tujuan)", column: 4, firstRow: 2 },
+      { list: "Cabang (Asal / Tujuan)", column: 5, firstRow: 2 },
+    ],
   );
 }
 

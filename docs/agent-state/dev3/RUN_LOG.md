@@ -900,3 +900,11 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - Browser (local `next dev`, dev2_admin, 375 px and 1440 px): bad file lists `Baris 2, kolom U (Pengirim: Name)` and `Baris 3, kolom G (Origin Code)`; good file creates 1 AWB; same file again is refused (Connote used); no horizontal overflow.
 - Load (local DB, same host): check 200 rows ~70 ms; 200 AWB saved ~1.6 s; 8 accounts x 50 AWB at once 1.7 s while other queries stayed p95 3.4 ms; double submit from one account: one saved, one refused; 5 files with the same 20 Connote at once: one file saved in full, four rolled back.
 - Local container only: xlsx 0.18.5 installed as a stand-in because the CDN tarball (0.20.3, pinned in package.json) is blocked here; package files not changed. All benchmark rows deleted; local DB back to 4 transactions.
+
+## 2026-12-03 14:47 WIB — Excel dropdowns (base a62be05)
+
+- Owner asked for dropdowns where possible with an own writer. Added `src/lib/excel/dropdowns.ts` and wired AWB, Customer (template + export), Tarif Customer (template + export), Tarif Vendor, Kendaraan, Consignee, Kasir and Perkiraan templates. No dependency added.
+- Verification: all 11 template routes downloaded as dev2_admin from local `next dev`; openpyxl lists the expected validations and a hidden "Pilihan" sheet; LibreOffice ods round trip keeps them; each importer parses its downloaded template the same as before (empty templates: "File tidak berisi data"; AWB sample 1 row, no issues; Customer export 31 rows; Kasir sample 1 voucher).
+- `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 797/798 (pre-existing `tests/ui/foundation.test.ts`); integration before test update 225/227 (`finance` sheet-name assertion, expected change, updated and now 14/14; pre-existing `modul-workflows` Rekap Transaksi); `next build` pass.
+- Not verified: Microsoft Excel (not available in the container) and SheetJS 0.20.3 (container has 0.18.5 stand-in; CDN blocked).
+

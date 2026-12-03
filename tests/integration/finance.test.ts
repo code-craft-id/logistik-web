@@ -668,8 +668,10 @@ describe("Perkiraan Excel export / template / import", () => {
       excel.importAccounts(reader, file([]).slice(0, 0)),
     ).rejects.toThrow();
     // The template keeps its guide sheet and note lines; import still finds the header.
+    // "Pilihan" is the hidden sheet that holds the dropdown choices.
     const template = XLSX.read(excel.accountTemplate());
-    expect(template.SheetNames).toEqual(["Perkiraan", "Petunjuk"]);
+    expect(template.SheetNames).toEqual(["Perkiraan", "Petunjuk", "Pilihan"]);
+    expect(template.Workbook?.Sheets?.[2]?.Hidden).toBe(1);
     const noted = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(noted, template.Sheets.Petunjuk, "Petunjuk");
     XLSX.utils.book_append_sheet(

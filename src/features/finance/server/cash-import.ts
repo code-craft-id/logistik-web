@@ -10,6 +10,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
@@ -117,7 +118,23 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
       "Semua voucher disimpan atau tidak sama sekali; satu baris salah membatalkan seluruh file.",
     ],
   });
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  // Title row, blank row, header row, then data from row 4.
+  const span: [number, number] = [4, 3 + MAX_ROWS];
+  return writeWithDropdowns(book, "Import", [
+    {
+      column: 2,
+      rows: span,
+      title: "No. Akun",
+      values: accounts.map((a) => a.code),
+    },
+    {
+      column: 6,
+      rows: span,
+      title: "Posisi",
+      values: ["D", "K"],
+      style: "warning",
+    },
+  ]);
 }
 
 const text = (v: unknown) =>
