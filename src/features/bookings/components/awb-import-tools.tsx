@@ -3,12 +3,15 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { importAwbsAction } from "../awb-import-actions";
+import {
+  type AwbImportResponse,
+  importAwbsAction,
+} from "../awb-import-actions";
 
 /** AWB Template Import and Import Data (provider's Kelola On Site buttons). */
 export function AwbImportTools() {
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; message: string }>();
+  const [result, setResult] = useState<AwbImportResponse>();
   return (
     <details className="rounded-lg border bg-background p-4">
       <summary className="min-h-11 cursor-pointer py-2 font-medium">
@@ -30,6 +33,7 @@ export function AwbImportTools() {
               ok: false,
               message:
                 "Permintaan gagal. Periksa daftar AWB sebelum mengulang.",
+              issues: [],
             });
           } finally {
             setBusy(false);
@@ -57,11 +61,31 @@ export function AwbImportTools() {
         </Button>
       </form>
       {result && (
-        <output
-          className={`mt-2 block text-sm ${result.ok ? "text-primary" : "text-destructive"}`}
-        >
-          {result.message}
-        </output>
+        <div className="mt-2 grid gap-2">
+          <output
+            className={`block text-sm ${result.ok ? "text-primary" : "text-destructive"}`}
+          >
+            {result.message}
+          </output>
+          {result.issues.length > 0 && (
+            <ul
+              aria-label="Daftar kesalahan import"
+              className="max-h-72 overflow-auto rounded-md border border-destructive p-3 text-sm"
+            >
+              {result.issues.map((issue, index) => (
+                <li
+                  key={`${issue.line}-${issue.column}-${index}`}
+                  className="py-1"
+                >
+                  <span className="font-medium">
+                    Baris {issue.line}, kolom {issue.column} ({issue.header}):
+                  </span>{" "}
+                  {issue.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </details>
   );

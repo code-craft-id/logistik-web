@@ -1,7 +1,10 @@
 import "server-only";
 
 import * as XLSX from "xlsx";
-import type { AccessActor } from "@/features/identity/permissions";
+import {
+  type AccessActor,
+  permitsBranch,
+} from "@/features/identity/permissions";
 import {
   assertPermission,
   IdentityError,
@@ -13,7 +16,10 @@ import {
   type GuideColumn,
 } from "@/lib/excel/template-guide";
 import { missingAwbFields } from "../required-fields";
-import { createTransactionSchema } from "../schemas";
+import {
+  type CreateTransactionInput,
+  createTransactionSchema,
+} from "../schemas";
 import { createTransaction } from "./service";
 
 /**
@@ -21,8 +27,8 @@ import { createTransaction } from "./service";
  * supplied by the owner 2026-11-27). Codes are LMS ids listed on the
  * Keterangan sheet. Destination Code is an LMS branch (provider: kecamatan).
  * No tariff is in the file, so Grand Total stays empty.
- * Every row is checked first; a bad row stops the whole file. Saving is one
- * AWB at a time through the same service as the form.
+ * Every row is checked first and every problem is listed with its row and
+ * column. If any problem exists, nothing is saved.
  */
 // Column positions; "Name", "Address", "Phone" repeat so headers cannot key them.
 export const AWB_COLUMNS = [
@@ -103,7 +109,125 @@ export type AwbImportRow = {
   input: Record<string, unknown>;
 };
 
-export function parseAwbFile(bytes: Uint8Array): AwbImportRow[] {
+/** One problem in the file: the Excel row and column, and a short reason. */
+export type AwbImportIssue = {
+  line: number;
+  column: string;
+  header: string;
+  message: string;
+};
+
+export type AwbImportResult = {
+  created: number;
+  failed: string[];
+  issues: AwbImportIssue[];
+};
+
+/** Excel column letter for a 0-based index: 0 = A, 25 = Z, 26 = AA. */
+export function columnLetter(index: number) {
+  let n = index + 1;
+  let letters = "";
+  while (n > 0) {
+    const rest = (n - 1) % 26;
+    letters = String.fromCharCode(65 + rest) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letters;
+}
+
+const COL = {
+  connote: 0,
+  doNo: 1,
+  date: 2,
+  pickupCourier: 4,
+  origin: 6,
+  destination: 8,
+  customer: 10,
+  mode: 12,
+  service: 14,
+  goods: 16,
+  koli: 17,
+  volume: 18,
+  weight: 19,
+  senderName: 20,
+  senderAddress: 21,
+  senderPhone: 22,
+  receiverName: 24,
+  receiverAddress: 25,
+  receiverPhone: 26,
+  description: 27,
+  remarks: 28,
+  insured: 29,
+  goodsValue: 30,
+  insurancePercent: 31,
+  otherFee: 32,
+  packingFee: 33,
+  pickupFee: 34,
+  costType: 36,
+} as const;
+
+/** Schema field (internal name) -> column that holds it. */
+const FIELD_COLUMN: Record<string, number> = {
+  awbNo: COL.connote,
+  doNo: COL.doNo,
+  transactionDate: COL.date,
+  pickupCourierId: COL.pickupCourier,
+  originBranchId: COL.origin,
+  destinationBranchId: COL.destination,
+  customerId: COL.customer,
+  transportModeId: COL.mode,
+  deliveryServiceId: COL.service,
+  goodsTypeId: COL.goods,
+  koli: COL.koli,
+  volume: COL.volume,
+  kilo: COL.weight,
+  senderName: COL.senderName,
+  senderAddress: COL.senderAddress,
+  senderPhone: COL.senderPhone,
+  receiverName: COL.receiverName,
+  receiverAddress: COL.receiverAddress,
+  receiverPhone: COL.receiverPhone,
+  description: COL.description,
+  remarks: COL.remarks,
+  insured: COL.insured,
+  goodsValue: COL.goodsValue,
+  insuranceFee: COL.insurancePercent,
+  otherFee: COL.otherFee,
+  packingFee: COL.packingFee,
+  pickupFee: COL.pickupFee,
+  costTypeId: COL.costType,
+};
+
+/** Labels from required-fields.ts -> column that must be filled. */
+const REQUIRED_COLUMN: Record<string, number> = {
+  Asal: COL.origin,
+  Tujuan: COL.destination,
+  "Nama Pengirim": COL.senderName,
+  "Nama Penerima": COL.receiverName,
+  "Alamat Penerima": COL.receiverAddress,
+  "No. Telp Penerima": COL.receiverPhone,
+  Layanan: COL.service,
+  Pembayaran: COL.costType,
+  "Koli (minimal 1)": COL.koli,
+  "Berat (Kg)": COL.weight,
+};
+
+/** Records one problem; a row keeps only its first problem per column. */
+function addIssue(
+  issues: AwbImportIssue[],
+  line: number,
+  column: number,
+  message: string,
+) {
+  const letter = columnLetter(column);
+  if (issues.some((i) => i.line === line && i.column === letter)) return;
+  issues.push({ line, column: letter, header: AWB_COLUMNS[column], message });
+}
+
+export function parseAwbFile(bytes: Uint8Array): {
+  rows: AwbImportRow[];
+  issues: AwbImportIssue[];
+} {
   let rows: unknown[][] = [];
   try {
     const book = XLSX.read(bytes, { type: "array" });
@@ -140,6 +264,7 @@ export function parseAwbFile(bytes: Uint8Array): AwbImportRow[] {
   }
 
   const result: AwbImportRow[] = [];
+  const issues: AwbImportIssue[] = [];
   const seen = new Set<string>();
   for (const [index, r] of body.entries()) {
     if (!r || (!text(r[0]) && !text(r[6]) && !text(r[24]))) continue;
@@ -147,12 +272,22 @@ export function parseAwbFile(bytes: Uint8Array): AwbImportRow[] {
     const awbNo = text(r[0]);
     if (awbNo) {
       if (seen.has(awbNo.toUpperCase()))
-        invalid(`Baris ${line}: Connote No. ${awbNo} ganda di file.`);
+        addIssue(
+          issues,
+          line,
+          COL.connote,
+          `Connote No. ${awbNo} ganda di file.`,
+        );
       seen.add(awbNo.toUpperCase());
     }
     const date = dateText(r[2]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
-      invalid(`Baris ${line}: Tanggal pakai YYYY-MM-DD.`);
+      addIssue(
+        issues,
+        line,
+        COL.date,
+        "Tanggal harus YYYY-MM-DD, contoh 2026-11-27.",
+      );
     const goodsValue = optional(r[30]);
     const percent = Number(text(r[31])) || 0;
     const insured = text(r[29]).toUpperCase() === "Y";
@@ -197,12 +332,19 @@ export function parseAwbFile(bytes: Uint8Array): AwbImportRow[] {
     if (result.length > MAX_ROWS) invalid(`Maksimal ${MAX_ROWS} AWB per file.`);
   }
   if (!result.length) invalid("File tidak berisi data.");
-  return result;
+  return { rows: result, issues };
 }
 
-export async function importAwbs(actor: AccessActor, bytes: Uint8Array) {
+/**
+ * All-or-nothing: every row is checked first. If any problem exists, nothing
+ * is written and the list of problems (row, column, reason) is returned.
+ */
+export async function importAwbs(
+  actor: AccessActor,
+  bytes: Uint8Array,
+): Promise<AwbImportResult> {
   assertPermission(actor, "create", "transaction");
-  const rows = parseAwbFile(bytes);
+  const { rows, issues } = parseAwbFile(bytes);
 
   const customerIds = rows.flatMap((r) =>
     r.customerId ? [Number(r.customerId)] : [],
@@ -216,12 +358,15 @@ export async function importAwbs(actor: AccessActor, bytes: Uint8Array) {
     ).map((c) => [c.id, c]),
   );
 
-  const ready = rows.map((row) => {
-    const bad = (message: string) => invalid(`Baris ${row.line}: ${message}`);
+  const ready: { line: number; data: CreateTransactionInput }[] = [];
+  for (const row of rows) {
+    const flag = (column: number, message: string) =>
+      addIssue(issues, row.line, column, message);
     const input = { ...row.input };
     if (row.customerId) {
       const customer = customers.get(Number(row.customerId));
-      if (!customer) bad(`Customer Code ${row.customerId} tidak ditemukan.`);
+      if (!customer)
+        flag(COL.customer, `Customer Code ${row.customerId} tidak ditemukan.`);
       input.customerId = row.customerId;
       input.senderName ??= customer?.name;
       input.senderAddress ??= customer?.address ?? undefined;
@@ -230,28 +375,56 @@ export async function importAwbs(actor: AccessActor, bytes: Uint8Array) {
     const defined = Object.fromEntries(
       Object.entries(input).filter(([, v]) => v !== undefined),
     );
-    const missing = missingAwbFields(
-      Object.fromEntries(
-        Object.entries(defined).map(([k, v]) => [k, String(v)]),
-      ),
+    const raw = Object.fromEntries(
+      Object.entries(defined).map(([k, v]) => [k, String(v)]),
     );
-    if (missing.length) bad(`Wajib diisi: ${missing.join(", ")}.`);
+    for (const label of missingAwbFields(raw))
+      flag(REQUIRED_COLUMN[label] ?? COL.connote, "Wajib diisi.");
+    for (const [field, column] of [
+      ["originBranchId", COL.origin],
+      ["destinationBranchId", COL.destination],
+    ] as const) {
+      const value = defined[field];
+      if (value !== undefined && !permitsBranch(actor, Number(value)))
+        flag(column, "Cabang ini di luar hak akses Anda.");
+    }
     const parsed = createTransactionSchema.safeParse(defined);
-    if (!parsed.success)
-      bad(`Isi tidak valid pada ${String(parsed.error.issues[0]?.path[0])}.`);
-    return {
-      line: row.line,
-      data: parsed.data as NonNullable<typeof parsed.data>,
-    };
-  });
+    if (parsed.success) {
+      ready.push({ line: row.line, data: parsed.data });
+    } else {
+      for (const error of parsed.error.issues) {
+        const field = String(error.path[0] ?? "");
+        flag(FIELD_COLUMN[field] ?? COL.connote, "Isi tidak valid.");
+      }
+    }
+  }
 
   const awbNos = ready.flatMap((r) => (r.data.awbNo ? [r.data.awbNo] : []));
-  const used = await prisma.transaction.findFirst({
-    where: { awbNo: { in: awbNos } },
-    select: { awbNo: true },
-  });
-  if (used) invalid(`Connote No. ${used.awbNo} sudah dipakai.`);
+  if (awbNos.length) {
+    const used = await prisma.transaction.findMany({
+      where: { awbNo: { in: awbNos } },
+      select: { awbNo: true },
+    });
+    const usedSet = new Set(used.map((u) => u.awbNo));
+    for (const r of ready)
+      if (r.data.awbNo && usedSet.has(r.data.awbNo))
+        addIssue(
+          issues,
+          r.line,
+          COL.connote,
+          `Connote No. ${r.data.awbNo} sudah dipakai.`,
+        );
+  }
 
+  if (issues.length) {
+    return {
+      created: 0,
+      failed: [],
+      issues: [...issues].sort((a, b) => a.line - b.line),
+    };
+  }
+
+  // Saving still goes one AWB at a time (see step 2: one transaction).
   let created = 0;
   const failed: string[] = [];
   for (const row of ready) {
@@ -268,7 +441,7 @@ export async function importAwbs(actor: AccessActor, bytes: Uint8Array) {
       );
     }
   }
-  return { created, failed };
+  return { created, failed, issues: [] };
 }
 
 const NEED = "Wajib";
@@ -509,7 +682,7 @@ export async function awbTemplate(actor: AccessActor) {
       columns: AWB_GUIDE,
       rules: [
         `Maksimal ${MAX_ROWS} AWB per file dan ${AWB_IMPORT_MAX_BYTES / 1024 / 1024} MB.`,
-        "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
+        "Satu baris salah membatalkan seluruh file dan tidak ada AWB yang tersimpan. Daftar kesalahan menyebut baris dan kolom.",
         "Customer Code boleh kosong. Jika diisi, nama, alamat, dan telepon pengirim diambil dari customer kecuali kolom pengirim diisi.",
         "Tarif tidak ada di file, jadi Grand Total tetap kosong dan diisi lewat proses lain.",
         "Pickup Kode 0 berarti pelanggan mengantar ke kantor.",

@@ -42,13 +42,17 @@ const awb = {
 
 describe("AWB import file", () => {
   it("maps provider columns, koli dimensions and insurance percent", () => {
-    const [parsed, ...rest] = parseAwbFile(
+    const {
+      rows: [parsed, ...rest],
+      issues,
+    } = parseAwbFile(
       file([
         row(awb),
         row({ 38: "FAKE001", 40: 20, 41: 20, 42: 20, 43: 2 }),
         row({ 5: "#N/A", 7: "#N/A" }),
       ]),
     );
+    expect(issues).toEqual([]);
     expect(rest).toEqual([]);
     expect(parsed.input).toMatchObject({
       awbNo: "FAKE001",
@@ -62,11 +66,22 @@ describe("AWB import file", () => {
     });
     expect(JSON.parse(String(parsed.input.dimensionRows))).toHaveLength(2);
   });
-  it("rejects a duplicate number, a bad date and a wrong header", () => {
-    expect(() => parseAwbFile(file([row(awb), row(awb)]))).toThrow("ganda");
-    expect(() => parseAwbFile(file([row({ ...awb, 2: "1/2" })]))).toThrow(
-      "Tanggal",
-    );
+  it("lists a duplicate number and a bad date with row and column", () => {
+    const duplicate = parseAwbFile(file([row(awb), row(awb)])).issues;
+    expect(duplicate).toEqual([
+      {
+        line: 4,
+        column: "A",
+        header: "Connote No.",
+        message: "Connote No. FAKE001 ganda di file.",
+      },
+    ]);
+    const badDate = parseAwbFile(file([row({ ...awb, 2: "1/2" })])).issues;
+    expect(badDate).toEqual([
+      expect.objectContaining({ line: 3, column: "C", header: "Tanggal" }),
+    ]);
+  });
+  it("still stops the file for a wrong header", () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
       book,

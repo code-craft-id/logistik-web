@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as XLSX from "xlsx";
+import { prisma } from "@/lib/db";
+import {
+  AWB_COLUMNS,
+  columnLetter,
+  importAwbs,
+} from "../../src/features/bookings/server/awb-import";
+import { createTransaction } from "../../src/features/bookings/server/service";
+
+// Validation only: the database and the save service are mocked.
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    customer: { findMany: vi.fn(async () => []) },
+    transaction: { findMany: vi.fn(async () => []) },
+  },
+}));
+vi.mock("../../src/features/bookings/server/service", () => ({
+  createTransaction: vi.fn(async () => ({})),
+}));
+vi.mock("@/features/identity/server/access", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/identity/server/access")
+  >()),
+  assertPermission: vi.fn(),
+}));
+
+const actor = {
+  id: 1,
+  status: "ACTIVE",
+  group: {
+    id: 1,
+    name: "Operator",
+    status: "ACTIVE",
+    deletedAt: null,
+    permissions: [],
+  },
+  branchIds: [1, 2],
+} as unknown as Parameters<typeof importAwbs>[0];
+
+const row = (values: Record<number, unknown>) =>
+  AWB_COLUMNS.map((_, i) => values[i] ?? "");
+const file = (rows: unknown[][]) => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    book,
+    XLSX.utils.aoa_to_sheet([["", "Pickup BY"], [...AWB_COLUMNS], ...rows]),
+    "Sheet1",
+  );
+  return new Uint8Array(XLSX.write(book, { type: "buffer", bookType: "xlsx" }));
+};
+// A complete row that passes every check.
+const good = (awbNo: string) => ({
+  0: awbNo,
+  2: "2026-11-01",
+  6: 1,
+  8: 2,
+  14: 3,
+  17: 2,
+  19: 5,
+  20: "Pengirim",
+  24: "Penerima",
+  25: "Alamat penerima",
+  26: "0800000001",
+  36: 1,
+  38: awbNo,
+  40: 10,
+  41: 10,
+  42: 10,
+  43: 1,
+});
+
+beforeEach(() => {
+  vi.mocked(createTransaction).mockClear();
+});
+
+describe("columnLetter", () => {
+  it("names Excel columns past Z", () => {
+    expect(columnLetter(0)).toBe("A");
+    expect(columnLetter(25)).toBe("Z");
+    expect(columnLetter(26)).toBe("AA");
+    expect(columnLetter(35)).toBe("AJ");
+  });
+});
+
+describe("importAwbs all-or-nothing", () => {
+  it("saves every row when the file is valid", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row(good("FAKE001")), row(good("FAKE002"))]),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.created).toBe(2);
+    expect(createTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves nothing when one row has a branch outside the actor's access", async () => {
+    const result = await importAwbs(
+      actor,
+      file([
+        row(good("FAKE001")),
+        row({ ...good("FAKE002"), 6: 9 }),
+        row(good("FAKE003")),
+      ]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.created).toBe(0);
+    expect(result.issues).toEqual([
+      {
+        line: 4,
+        column: "G",
+        header: "Origin Code",
+        message: "Cabang ini di luar hak akses Anda.",
+      },
+    ]);
+  });
+
+  it("reports every bad row and column, not only the first", async () => {
+    const result = await importAwbs(
+      actor,
+      file([
+        row({ ...good("FAKE001"), 20: "" }),
+        row({ ...good("FAKE002"), 19: 0 }),
+      ]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues.map((i) => `${i.line}${i.column}`)).toEqual([
+      "3U",
+      "4T",
+    ]);
+  });
+
+  it("flags a Customer Code that does not exist", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 10: 77 })]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        line: 3,
+        column: "K",
+        header: "Customer Code",
+      }),
+    ]);
+  });
+
+  it("flags a Connote number already stored in the database", async () => {
+    vi.mocked(prisma.transaction.findMany).mockResolvedValueOnce([
+      { awbNo: "FAKE001" },
+    ] as never);
+    const result = await importAwbs(actor, file([row(good("FAKE001"))]));
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        line: 3,
+        column: "A",
+        message: "Connote No. FAKE001 sudah dipakai.",
+      }),
+    ]);
+  });
+});
