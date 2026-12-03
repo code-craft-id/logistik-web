@@ -9,7 +9,6 @@ import {
   importRegenciesAction,
   importVehiclesAction,
   importVendorTariffsAction,
-  importVillagesAction,
 } from "./actions";
 
 const targets = {
@@ -32,11 +31,6 @@ const targets = {
     template: "/logistics/areas/district-file",
     action: importDistrictsAction,
     button: "Import Kecamatan",
-  },
-  village: {
-    template: "/logistics/areas/village-file",
-    action: importVillagesAction,
-    button: "Import Kelurahan",
   },
   vendorTariff: {
     template: "/vendor/tariff-file",

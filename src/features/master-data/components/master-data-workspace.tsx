@@ -60,7 +60,7 @@ export function MasterDataWorkspace({
             onImported={() => setRevision((value) => value + 1)}
           />
         )}
-      {(kind === "regency" || kind === "district" || kind === "village") &&
+      {(kind === "regency" || kind === "district") &&
         capabilities[kind]?.create && (
           <div className="space-y-3 rounded-lg border bg-background p-4">
             <h2 className="font-semibold">Import {masterForms[kind].label}</h2>

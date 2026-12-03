@@ -1,7 +1,7 @@
 import { excelResponse } from "@/features/finance/server/excel-response";
 import { IdentityError } from "@/features/identity/server/access";
 import { currentIdentity } from "@/features/identity/server/context";
-import { districtTemplate } from "@/features/imports/server/areas";
+import { districtTemplate } from "@/features/imports/server/districts";
 
 export async function GET() {
   return excelResponse("Template_Import_Kecamatan.xlsx", async () => {

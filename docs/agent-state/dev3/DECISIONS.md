@@ -311,3 +311,13 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 |---|---|---|
 | List | DONE | Kode Pos table shows Id (database row id) and Kode Pos, as the provider. |
 | Uniqueness | DEVIATION from NEXT-STEPS text, per owner | NEXT-STEPS says "code unik per kelurahan, bukan global"; the owner chose "Kode pos di kelurahan" (2026-12-04): one distinct postal_codes row per code, linked from villages.postal_code_id, so a code is shared and not repeated per kelurahan. No unique index added (existing manual rows may repeat a code). |
+
+## 2026-12-04 — Owner: Kelurahan tanpa Excel, Id Kode Pos disembunyikan
+
+Source: owner chat 2026-12-04: "Kelurahan nggak ada fitur excel", "Id kode pos nggak usah ditampilkan", "crud area logistik kembalikan".
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Kelurahan Excel | CONFIRMED (owner, supersedes Langkah 3b for Kelurahan) | Village template, route `/logistics/areas/village-file` and import removed; Kelurahan is maintained with Tambah / Edit only. Kecamatan import stays (`src/features/imports/server/districts.ts`). |
+| Kode Pos Id | CONFIRMED (owner, supersedes Langkah 4 "List") | Kode Pos table shows Kode Pos only again; no Id column. |
+| Area CRUD | CONFIRMED (unchanged) | Tambah / Edit / Hapus / status stay on all five area tabs (b093c3a). |
