@@ -304,3 +304,10 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 | Import key | ASSUMPTION, owner to confirm | No provider template observed for these levels. Parent code (LMS id) is required and must be active; a row matches by name (case-insensitive) inside that parent only, because names repeat nationwide. Match = update name/status (and postal code); no match = create under that parent; two matches refused. The parent itself is never changed by a file. |
 | Kode Pos | DONE | Optional; must exist and be active in the Kode Pos tab (oldest live row with that code); unknown code refuses the file; empty keeps the stored one. |
 | Rights / audit | DONE | Administrators with create rights for the level; one transaction per file; REFERENCE_CREATED / REFERENCE_UPDATED per row. |
+
+## 2026-12-04 — Wilayah Langkah 4: Kode Pos
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| List | DONE | Kode Pos table shows Id (database row id) and Kode Pos, as the provider. |
+| Uniqueness | DEVIATION from NEXT-STEPS text, per owner | NEXT-STEPS says "code unik per kelurahan, bukan global"; the owner chose "Kode pos di kelurahan" (2026-12-04): one distinct postal_codes row per code, linked from villages.postal_code_id, so a code is shared and not repeated per kelurahan. No unique index added (existing manual rows may repeat a code). |

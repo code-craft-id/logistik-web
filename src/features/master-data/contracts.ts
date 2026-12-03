@@ -583,6 +583,11 @@ export const masterForms: Record<
     label: "Kode Pos",
     scoped: false,
     fields: [{ key: "code", label: "Kode Pos", type: "text", maxLength: 10 }],
+    // Web asli: kolom Id (id baris) dan Kode Pos.
+    columns: [
+      { key: "id", label: "Id" },
+      { key: "code", label: "Kode Pos" },
+    ],
   },
   transport_mode: {
     label: "Moda",
