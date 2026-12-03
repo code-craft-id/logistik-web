@@ -20,7 +20,9 @@ import {
   type CreateTransactionInput,
   createTransactionSchema,
 } from "../schemas";
-import { createTransaction } from "./service";
+import { calculateDimensionTotals, createTransaction } from "./service";
+
+type DimensionRowInput = Parameters<typeof calculateDimensionTotals>[0];
 
 /**
  * AWB Template Import / Import Data with the provider's columns (template
@@ -164,6 +166,9 @@ const COL = {
   packingFee: 33,
   pickupFee: 34,
   costType: 36,
+  length: 40,
+  width: 41,
+  height: 42,
 } as const;
 
 /** Schema field (internal name) -> column that holds it. */
@@ -357,6 +362,20 @@ export async function importAwbs(
       })
     ).map((c) => [c.id, c]),
   );
+  // Dimension rows are priced with the Moda divider, as the save step does.
+  const modeIds = rows.flatMap((r) =>
+    r.input.dimensionRows && r.input.transportModeId
+      ? [Number(r.input.transportModeId)]
+      : [],
+  );
+  const dividers = new Map(
+    (
+      await prisma.transportMode.findMany({
+        where: { id: { in: modeIds }, deletedAt: null, status: "ACTIVE" },
+        select: { id: true, divider: true },
+      })
+    ).map((m) => [m.id, m.divider]),
+  );
 
   const ready: { line: number; data: CreateTransactionInput }[] = [];
   for (const row of rows) {
@@ -375,6 +394,25 @@ export async function importAwbs(
     const defined = Object.fromEntries(
       Object.entries(input).filter(([, v]) => v !== undefined),
     );
+    if (defined.dimensionRows) {
+      try {
+        calculateDimensionTotals(
+          JSON.parse(String(defined.dimensionRows)) as DimensionRowInput,
+          dividers.get(Number(defined.transportModeId)),
+          Number(defined.koli),
+        );
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "";
+        if (code === "VALIDATION_MODE_DIVIDER")
+          flag(
+            COL.mode,
+            "Moda ini tidak punya pembagi volume angka, dimensi tidak bisa dihitung.",
+          );
+        else if (code === "VALIDATION_DIMENSION_KOLI")
+          flag(COL.koli, "Jumlah baris dimensi harus sama dengan Koli.");
+        else flag(COL.length, "Panjang, lebar, dan tinggi harus diisi semua.");
+      }
+    }
     const raw = Object.fromEntries(
       Object.entries(defined).map(([k, v]) => [k, String(v)]),
     );

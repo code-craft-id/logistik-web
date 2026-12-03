@@ -13,11 +13,20 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     customer: { findMany: vi.fn(async () => []) },
     transaction: { findMany: vi.fn(async () => []) },
+    transportMode: {
+      findMany: vi.fn(async () => [{ id: 1, divider: "4000" }]),
+    },
   },
 }));
-vi.mock("../../src/features/bookings/server/service", () => ({
-  createTransaction: vi.fn(async () => ({})),
-}));
+vi.mock(
+  "../../src/features/bookings/server/service",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../src/features/bookings/server/service")
+    >()),
+    createTransaction: vi.fn(async () => ({})),
+  }),
+);
 vi.mock("@/features/identity/server/access", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@/features/identity/server/access")
@@ -56,7 +65,8 @@ const good = (awbNo: string) => ({
   6: 1,
   8: 2,
   14: 3,
-  17: 2,
+  12: 1,
+  17: 1,
   19: 5,
   20: "Pengirim",
   24: "Penerima",
@@ -157,6 +167,28 @@ describe("importAwbs all-or-nothing", () => {
         column: "A",
         message: "Connote No. FAKE001 sudah dipakai.",
       }),
+    ]);
+  });
+
+  it("flags a Moda without a numeric divider at the save-time check", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 12: 9100001 })]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues).toEqual([
+      expect.objectContaining({ line: 3, column: "M", header: "Moda Code" }),
+    ]);
+  });
+
+  it("flags a Koli that does not match the dimension rows", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 17: 2 })]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues).toEqual([
+      expect.objectContaining({ line: 3, column: "R", header: "Koli" }),
     ]);
   });
 });
