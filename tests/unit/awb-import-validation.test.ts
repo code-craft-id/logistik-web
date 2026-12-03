@@ -9,16 +9,30 @@ import {
 import { createTransaction } from "../../src/features/bookings/server/service";
 
 // Validation only: the database and the save service are mocked.
-vi.mock("@/lib/db", () => ({
-  prisma: {
-    $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({})),
-    customer: { findMany: vi.fn(async () => []) },
-    transaction: { findMany: vi.fn(async () => []) },
-    transportMode: {
-      findMany: vi.fn(async () => [{ id: 1, divider: "4000" }]),
+// Masters behave like the database: only listed ids exist.
+vi.mock("@/lib/db", () => {
+  const table = (rows: { id: number; divider?: string }[]) => ({
+    findMany: vi.fn(async ({ where }: { where: { id: { in: number[] } } }) =>
+      rows.filter((r) => where.id.in.includes(r.id)),
+    ),
+  });
+  return {
+    prisma: {
+      $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({})),
+      branch: table([{ id: 1 }, { id: 2 }, { id: 9 }]),
+      customer: table([]),
+      courier: table([{ id: 5 }]),
+      transportMode: table([
+        { id: 1, divider: "4000" },
+        { id: 9100001, divider: "FAKE-UNITS-TBD" },
+      ]),
+      deliveryService: table([{ id: 3 }]),
+      goodsType: table([{ id: 1 }]),
+      costType: table([{ id: 1 }]),
+      transaction: { findMany: vi.fn(async () => []) },
     },
-  },
-}));
+  };
+});
 vi.mock(
   "../../src/features/bookings/server/service",
   async (importOriginal) => ({
@@ -209,6 +223,55 @@ describe("importAwbs all-or-nothing", () => {
         line: 4,
         message: expect.stringContaining("Semua baris dibatalkan"),
       }),
+    ]);
+  });
+
+  it("flags codes that are not in the master data, before saving", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 6: 999999, 14: 77, 4: 88, 36: 66 })]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues.map((i) => [i.column, i.message])).toEqual([
+      ["E", "Kode kurir tidak ditemukan atau di luar cabang Anda."],
+      ["G", "Kode cabang tidak ditemukan."],
+      ["O", "Kode service tidak ditemukan atau tidak aktif."],
+      ["AK", "Kode jenis pembayaran tidak ditemukan atau tidak aktif."],
+    ]);
+  });
+
+  it("flags an unknown branch code for an administrator too", async () => {
+    const admin = {
+      ...(actor as object),
+      group: {
+        id: 2,
+        name: "Admin",
+        status: "ACTIVE",
+        deletedAt: null,
+        permissions: [{ resource: "system_admin", action: "manage" }],
+      },
+    } as unknown as Parameters<typeof importAwbs>[0];
+    const result = await importAwbs(
+      admin,
+      file([row({ ...good("FAKE001"), 8: 999999 })]),
+    );
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        column: "I",
+        message: "Kode cabang tidak ditemukan.",
+      }),
+    ]);
+  });
+
+  it("names repeated headers by their group", async () => {
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 20: "", 24: "" })]),
+    );
+    expect(result.issues.map((i) => i.header)).toEqual([
+      "Pengirim: Name",
+      "Penerima: Name",
     ]);
   });
 });

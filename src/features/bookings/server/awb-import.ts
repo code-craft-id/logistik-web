@@ -3,6 +3,7 @@ import "server-only";
 import * as XLSX from "xlsx";
 import {
   type AccessActor,
+  isAdministrator,
   permitsBranch,
 } from "@/features/identity/permissions";
 import {
@@ -217,6 +218,26 @@ const REQUIRED_COLUMN: Record<string, number> = {
   "Berat (Kg)": COL.weight,
 };
 
+/** Sort key for a column letter: A < Z < AA. Empty (whole row) sorts first. */
+const letterOrder = (letters: string) =>
+  [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+
+/** Repeated provider headers ("Name", "Connote No.") named by their group. */
+const HEADER_GROUP: Record<number, string> = {
+  20: "Pengirim",
+  21: "Pengirim",
+  22: "Pengirim",
+  23: "Pengirim",
+  24: "Penerima",
+  25: "Penerima",
+  26: "Penerima",
+  38: "Dimensi",
+};
+export function headerOf(column: number) {
+  const group = HEADER_GROUP[column];
+  return group ? `${group}: ${AWB_COLUMNS[column]}` : AWB_COLUMNS[column];
+}
+
 /** Records one problem; a row keeps only its first problem per column. */
 function addIssue(
   issues: AwbImportIssue[],
@@ -226,7 +247,7 @@ function addIssue(
 ) {
   const letter = columnLetter(column);
   if (issues.some((i) => i.line === line && i.column === letter)) return;
-  issues.push({ line, column: letter, header: AWB_COLUMNS[column], message });
+  issues.push({ line, column: letter, header: headerOf(column), message });
 }
 
 export function parseAwbFile(bytes: Uint8Array): {
@@ -382,31 +403,121 @@ export async function importAwbs(
   assertPermission(actor, "create", "transaction");
   const { rows, issues } = parseAwbFile(bytes);
 
-  const customerIds = rows.flatMap((r) =>
-    r.customerId ? [Number(r.customerId)] : [],
-  );
-  const customers = new Map(
-    (
-      await prisma.customer.findMany({
-        where: { id: { in: customerIds }, deletedAt: null },
-        select: { id: true, name: true, address: true, phone: true },
-      })
-    ).map((c) => [c.id, c]),
-  );
-  // Dimension rows are priced with the Moda divider, as the save step does.
-  const modeIds = rows.flatMap((r) =>
-    r.input.dimensionRows && r.input.transportModeId
-      ? [Number(r.input.transportModeId)]
-      : [],
-  );
-  const dividers = new Map(
-    (
-      await prisma.transportMode.findMany({
-        where: { id: { in: modeIds }, deletedAt: null, status: "ACTIVE" },
-        select: { id: true, divider: true },
-      })
-    ).map((m) => [m.id, m.divider]),
-  );
+  // Every code in the file is looked up once per master, with the same
+  // rules the save step applies, so a bad code is reported before saving.
+  const codes = (field: string) => [
+    ...new Set(
+      rows.flatMap((r) => {
+        const value = Number(
+          field === "customerId" ? r.customerId : r.input[field],
+        );
+        return Number.isSafeInteger(value) && value > 0 ? [value] : [];
+      }),
+    ),
+  ];
+  const byId = async <T extends { id: number }>(
+    ids: number[],
+    find: (ids: number[]) => Promise<T[]>,
+  ) => new Map(ids.length ? (await find(ids)).map((x) => [x.id, x]) : []);
+  // Same branch scope as createTransaction for couriers and customers.
+  const scope = isAdministrator(actor)
+    ? {}
+    : {
+        OR: [{ branchId: { in: actor.branchIds } }, { branchId: null }],
+      };
+  const active = { deletedAt: null, status: "ACTIVE" as const };
+  const pick = { id: true } as const;
+  const [branches, customers, couriers, modes, services, goods, costs] =
+    await Promise.all([
+      byId(
+        [
+          ...new Set([
+            ...codes("originBranchId"),
+            ...codes("destinationBranchId"),
+          ]),
+        ],
+        (ids) =>
+          prisma.branch.findMany({
+            where: { id: { in: ids }, deletedAt: null },
+            select: pick,
+          }),
+      ),
+      byId(codes("customerId"), (ids) =>
+        prisma.customer.findMany({
+          where: { id: { in: ids }, deletedAt: null, ...scope },
+          select: { id: true, name: true, address: true, phone: true },
+        }),
+      ),
+      byId(codes("pickupCourierId"), (ids) =>
+        prisma.courier.findMany({
+          where: { id: { in: ids }, deletedAt: null, ...scope },
+          select: pick,
+        }),
+      ),
+      byId(codes("transportModeId"), (ids) =>
+        prisma.transportMode.findMany({
+          where: { id: { in: ids }, ...active },
+          select: { id: true, divider: true },
+        }),
+      ),
+      byId(codes("deliveryServiceId"), (ids) =>
+        prisma.deliveryService.findMany({
+          where: { id: { in: ids }, ...active },
+          select: pick,
+        }),
+      ),
+      byId(codes("goodsTypeId"), (ids) =>
+        prisma.goodsType.findMany({
+          where: { id: { in: ids }, ...active },
+          select: pick,
+        }),
+      ),
+      byId(codes("costTypeId"), (ids) =>
+        prisma.costType.findMany({
+          where: { id: { in: ids }, ...active },
+          select: pick,
+        }),
+      ),
+    ]);
+  const MASTER_CHECKS: [string, Map<number, unknown>, number, string][] = [
+    ["originBranchId", branches, COL.origin, "Kode cabang tidak ditemukan."],
+    [
+      "destinationBranchId",
+      branches,
+      COL.destination,
+      "Kode cabang tidak ditemukan.",
+    ],
+    [
+      "pickupCourierId",
+      couriers,
+      COL.pickupCourier,
+      "Kode kurir tidak ditemukan atau di luar cabang Anda.",
+    ],
+    [
+      "transportModeId",
+      modes,
+      COL.mode,
+      "Kode moda tidak ditemukan atau tidak aktif.",
+    ],
+    [
+      "deliveryServiceId",
+      services,
+      COL.service,
+      "Kode service tidak ditemukan atau tidak aktif.",
+    ],
+    [
+      "goodsTypeId",
+      goods,
+      COL.goods,
+      "Kode Doc/Pack tidak ditemukan atau tidak aktif.",
+    ],
+    [
+      "costTypeId",
+      costs,
+      COL.costType,
+      "Kode jenis pembayaran tidak ditemukan atau tidak aktif.",
+    ],
+  ];
 
   const ready: { line: number; data: CreateTransactionInput }[] = [];
   for (const row of rows) {
@@ -416,7 +527,10 @@ export async function importAwbs(
     if (row.customerId) {
       const customer = customers.get(Number(row.customerId));
       if (!customer)
-        flag(COL.customer, `Customer Code ${row.customerId} tidak ditemukan.`);
+        flag(
+          COL.customer,
+          `Customer Code ${row.customerId} tidak ditemukan atau di luar cabang Anda.`,
+        );
       input.customerId = row.customerId;
       input.senderName ??= customer?.name;
       input.senderAddress ??= customer?.address ?? undefined;
@@ -426,29 +540,44 @@ export async function importAwbs(
       Object.entries(input).filter(([, v]) => v !== undefined),
     );
     if (defined.dimensionRows) {
-      try {
-        calculateDimensionTotals(
-          JSON.parse(String(defined.dimensionRows)) as DimensionRowInput,
-          dividers.get(Number(defined.transportModeId)),
-          Number(defined.koli),
+      // A divider that is not a positive number (e.g. a TBD master value)
+      // cannot price dimensions; report the Moda column, not the sizes.
+      const divider = modes.get(Number(defined.transportModeId))?.divider;
+      if (!(Number(divider) > 0))
+        flag(
+          COL.mode,
+          "Moda ini tidak punya pembagi volume angka, dimensi tidak bisa dihitung.",
         );
-      } catch (error) {
-        const code = error instanceof Error ? error.message : "";
-        if (code === "VALIDATION_MODE_DIVIDER")
-          flag(
-            COL.mode,
-            "Moda ini tidak punya pembagi volume angka, dimensi tidak bisa dihitung.",
+      else
+        try {
+          calculateDimensionTotals(
+            JSON.parse(String(defined.dimensionRows)) as DimensionRowInput,
+            divider,
+            Number(defined.koli),
           );
-        else if (code === "VALIDATION_DIMENSION_KOLI")
-          flag(COL.koli, "Jumlah baris dimensi harus sama dengan Koli.");
-        else flag(COL.length, "Panjang, lebar, dan tinggi harus diisi semua.");
-      }
+        } catch (error) {
+          const code = error instanceof Error ? error.message : "";
+          if (code === "VALIDATION_DIMENSION_KOLI")
+            flag(COL.koli, "Jumlah baris dimensi harus sama dengan Koli.");
+          else
+            flag(COL.length, "Panjang, lebar, dan tinggi harus diisi semua.");
+        }
     }
     const raw = Object.fromEntries(
       Object.entries(defined).map(([k, v]) => [k, String(v)]),
     );
     for (const label of missingAwbFields(raw))
       flag(REQUIRED_COLUMN[label] ?? COL.connote, "Wajib diisi.");
+    // Unknown codes first, so the reason shown is "tidak ditemukan".
+    for (const [field, found, column, message] of MASTER_CHECKS) {
+      const id = Number(defined[field]);
+      if (
+        defined[field] !== undefined &&
+        Number.isSafeInteger(id) &&
+        !found.has(id)
+      )
+        flag(column, message);
+    }
     for (const [field, column] of [
       ["originBranchId", COL.origin],
       ["destinationBranchId", COL.destination],
@@ -488,7 +617,10 @@ export async function importAwbs(
   if (issues.length) {
     return {
       created: 0,
-      issues: [...issues].sort((a, b) => a.line - b.line),
+      issues: [...issues].sort(
+        (a, b) =>
+          a.line - b.line || letterOrder(a.column) - letterOrder(b.column),
+      ),
     };
   }
 
