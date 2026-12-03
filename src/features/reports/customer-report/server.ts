@@ -16,6 +16,7 @@ import {
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Report Customer (OBSERVED real web LP-R22, 2026-11-24): Periode Date,
@@ -259,5 +260,5 @@ export function customerReportWorkbook(
   sheet["!merges"] = merges;
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, `${input.from}-${input.to}`);
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

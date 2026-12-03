@@ -1,3 +1,10 @@
+## Latest checkpoint: 2026-12-03 16:20 WIB — tidy Excel files
+
+- Branch `dev3/ready-for-review`; by-name dropdowns `f85b001` and the tidy writer are local until the owner OKs a push. No migration, no new dependency.
+- Done: side-by-side Keterangan; one tidy writer for every .xlsx (DECISIONS.md "2026-12-03 — Tidy Excel files").
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; unit/UI 808/809 (pre-existing `foundation`); integration 226/227 (pre-existing `modul-workflows`); build pass; importers still read the downloaded templates.
+- Pending: owner check in Microsoft Excel; CSV exports; personnel .xls (Dev 1); aging "NAN%" with no invoices.
+
 ## Latest checkpoint: 2026-12-03 15:23 WIB — Excel dropdowns by name
 
 - Branch `dev3/ready-for-review`, base `4eff8c5` (pushed, Vercel success for both projects). The by-name change is local until the owner OKs a push. No migration, no new dependency.

@@ -16,6 +16,7 @@ import {
   writeWithDropdowns,
 } from "@/lib/excel/dropdowns";
 import { appendGuideSheets, type GuideSpec } from "@/lib/excel/template-guide";
+import { writeXlsx } from "@/lib/excel/tidy";
 import { accountKind } from "../accounting-contracts";
 import { accountingWrite } from "./accounting";
 
@@ -50,7 +51,7 @@ function workbook(rows: (string | number)[][]) {
     XLSX.utils.aoa_to_sheet([[...ACCOUNT_COLUMNS], ...rows]),
     "Perkiraan",
   );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }
 
 export async function accountsWorkbook(actor: AccessActor) {

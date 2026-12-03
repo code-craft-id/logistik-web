@@ -15,6 +15,7 @@ import {
   jakartaMonthStartUtc,
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Laporan Keuntungan / Daftar Rekap Laporan Laba (sandbox profit-report,
@@ -143,5 +144,5 @@ export function profitWorkbook(
   ]);
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Laporan Laba");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

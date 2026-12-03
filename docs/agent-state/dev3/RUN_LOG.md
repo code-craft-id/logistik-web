@@ -916,3 +916,10 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 800/801 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass. Local PostgreSQL had stopped once and was restarted.
 - Not verified: Microsoft Excel; SheetJS 0.20.3 (container uses 0.18.5).
 
+## 2026-12-03 16:20 WIB — tidy Excel files (base f85b001)
+
+- Owner asked for Keterangan lists side by side and tidy Excel exports. Added `src/lib/excel/tidy.ts`; all 11 export writers and the template writers use it; Keterangan rewritten side by side.
+- Verification: 11 templates and 8 parameterised reports plus 4 plain exports downloaded as dev2_admin; guessed headers checked for each (Report Customer uses a two-row header; Rekap Transaksi one-sheet styles each block header without freezing); LibreOffice renders styles; openpyxl reads bold headers and freeze panes; AWB, Customer export, Kasir and Status files still parse.
+- `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 808/809 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass.
+- Not verified: Microsoft Excel; SheetJS 0.20.3.
+

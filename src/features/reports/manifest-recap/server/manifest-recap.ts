@@ -17,6 +17,7 @@ import {
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Rekap Manifest (Laporan Cabang). Provider OBSERVED inputs: Bulan, Tahun,
@@ -244,5 +245,5 @@ export function manifestRecapWorkbook(recap: Recap) {
       "Rekap Manifest",
     );
   }
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

@@ -13,6 +13,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Hitung Rugi Laba as in the provider's hidden /rugi-laba page (OBSERVED
@@ -187,5 +188,5 @@ export function profitLossWorkbook(
     XLSX.utils.aoa_to_sheet(rows),
     "Rugi Laba",
   );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

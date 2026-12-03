@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { setLook } from "./tidy";
 
 /**
  * Shared layout for the two helper sheets of every import template:
@@ -61,31 +62,63 @@ export function guideRows(spec: GuideSpec): (string | number)[][] {
   return rows;
 }
 
-/** Rows of the Keterangan sheet: contents first, then one block per list. */
+/** Row (0-based) of the Code / Nama header on the Keterangan sheet. */
+export const LIST_HEADER_ROW = 5;
+
+/**
+ * Rows of the Keterangan sheet: every list side by side (Code, Nama, gap),
+ * title and "Dipakai di kolom" above each, so lists read across.
+ */
 export function codeListRows(lists: CodeList[]): (string | number)[][] {
   const shown = lists.filter((l) => l.items.length);
   const rows: (string | number)[][] = [
     ["Daftar Kode"],
     [
-      "Isi kolom bertanda Code di sheet isian dengan angka pada kolom Code di bawah. Nama hanya untuk membantu mencari.",
+      "Pilih dari dropdown di sheet isian, atau cari kode dan nama di sini. Sheet ini hanya bantuan dan tidak dibaca saat import.",
     ],
     [],
-    section("Isi sheet ini"),
-    ["Daftar", "Jumlah", "Dipakai di kolom"],
-    ...shown.map((l) => [l.title, l.items.length, l.usedBy ?? ""]),
-    [],
   ];
-  for (const list of shown) {
-    rows.push(
-      [`${list.title.toUpperCase()} (${list.items.length})`],
-      ...(list.usedBy ? [[`Dipakai di kolom: ${list.usedBy}`]] : []),
-      ["Code", "Nama"],
-      ...list.items.map((x) => [x.id, x.name]),
-      [],
-    );
+  if (!shown.length) {
+    rows.push(["Belum ada data master yang aktif."]);
+    return rows;
   }
-  if (!shown.length) rows.push(["Belum ada data master yang aktif."]);
+  const line = (cell: (list: CodeList) => [string | number, string | number]) =>
+    shown.flatMap((list, i) => [
+      ...cell(list),
+      ...(i < shown.length - 1 ? [""] : []),
+    ]);
+  rows.push(
+    line((l) => [`${l.title.toUpperCase()} (${l.items.length})`, ""]),
+    line((l) => [l.usedBy ? `Dipakai di kolom: ${l.usedBy}` : "", ""]),
+    line(() => ["Code", "Nama"]),
+  );
+  const longest = Math.max(...shown.map((l) => l.items.length));
+  for (let r = 0; r < longest; r++)
+    rows.push(
+      line((l) => {
+        const item = l.items[r];
+        return item ? [item.id, item.name] : ["", ""];
+      }),
+    );
   return rows;
+}
+
+/** Column widths for the side-by-side lists. */
+function listWidths(lists: CodeList[]) {
+  return lists
+    .filter((l) => l.items.length)
+    .flatMap((l) => {
+      const code = Math.max(4, ...l.items.map((x) => String(x.id).length));
+      const name = Math.max(
+        l.title.length + 6,
+        ...l.items.map((x) => x.name.length),
+      );
+      return [
+        { wch: Math.min(code + 2, 16) },
+        { wch: Math.min(Math.max(name + 2, 14), 40) },
+        { wch: 3 },
+      ];
+    });
 }
 
 /** Appends Petunjuk and, when lists exist, Keterangan after the data sheet. */
@@ -95,11 +128,33 @@ export function appendGuideSheets(
   lists: CodeList[] = [],
   names: { guide?: string; lists?: string } = {},
 ) {
-  const guide = XLSX.utils.aoa_to_sheet(guideRows(spec));
-  guide["!cols"] = [{ wch: 26 }, { wch: 22 }, { wch: 28 }, { wch: 70 }];
+  const rows = guideRows(spec);
+  const guide = XLSX.utils.aoa_to_sheet(rows);
+  guide["!cols"] = [{ wch: 28 }, { wch: 24 }, { wch: 26 }, { wch: 70 }];
+  const header = rows.findIndex((r) => r[0] === "Kolom" && r[1] === "Wajib?");
+  const sections = rows.flatMap((r, i) =>
+    r.length === 1 && i > 0 && r[0] === String(r[0]).toUpperCase() ? [i] : [],
+  );
+  setLook(guide, {
+    title: [0],
+    bold: sections,
+    header: header < 0 ? [] : [header],
+    // Only the column table wraps; steps and rules run across the row.
+    wrap: [0, 1, 2, 3],
+    wrapRows:
+      header < 0 ? [-1, -1] : [header + 1, header + spec.columns.length],
+  });
   XLSX.utils.book_append_sheet(book, guide, names.guide ?? "Petunjuk");
   if (!lists.length) return;
   const sheet = XLSX.utils.aoa_to_sheet(codeListRows(lists));
-  sheet["!cols"] = [{ wch: 30 }, { wch: 40 }, { wch: 28 }];
+  const shown = lists.some((l) => l.items.length);
+  if (shown) sheet["!cols"] = listWidths(lists);
+  else sheet["!cols"] = [{ wch: 60 }];
+  setLook(sheet, {
+    title: [0],
+    bold: shown ? [3] : [],
+    header: shown ? [LIST_HEADER_ROW] : [],
+    freeze: shown ? LIST_HEADER_ROW + 1 : 0,
+  });
   XLSX.utils.book_append_sheet(book, sheet, names.lists ?? "Keterangan");
 }

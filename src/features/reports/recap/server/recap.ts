@@ -12,6 +12,7 @@ import {
 } from "@/features/identity/server/access";
 import { jakartaMonthStartUtc } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Rekap Transaksi as exported by the provider (OBSERVED sample 2026-11-19,
@@ -239,5 +240,5 @@ export function recapWorkbook(
     sheet["!cols"] = COLS;
     XLSX.utils.book_append_sheet(book, sheet, "Rekap Transaksi");
   }
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

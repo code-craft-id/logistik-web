@@ -16,6 +16,7 @@ import {
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * On Site Agent list, Rekap Transaksi Agen and Rekap Komisi Agen (sandbox,
@@ -161,5 +162,5 @@ export function agentReportWorkbook(
     sheet,
     komisi ? "Komisi Agen" : "Transaksi Agen",
   );
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

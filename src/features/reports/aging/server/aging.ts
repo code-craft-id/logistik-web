@@ -12,6 +12,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Rekap Aging Pelanggan, Belum Lunas (provider Report AR, OBSERVED export
@@ -256,5 +257,5 @@ export function agingWorkbook(report: Awaited<ReturnType<typeof agingReport>>) {
   );
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Aging");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

@@ -175,3 +175,15 @@ Source: owner chat 2026-12-03 ("kenapa dropdown di Destination Code, bukan Desti
 | All templates | DONE except personnel | Status, Asset and Perkiraan templates now load their lists from the database. Driver/Kurir/Marketing stay without dropdowns: the provider format is .xls and the importer accepts only .xls (Dev 1); this writer handles .xlsx only. |
 | Sheet Keterangan | INFO | Reference only; importers never read it. The hidden "Pilihan" sheet must stay, the dropdowns and formulas use it. |
 
+## 2026-12-03 — Tidy Excel files and side-by-side Keterangan (owner = Dev 3)
+
+Source: owner chat 2026-12-03 ("Keterangan ... kesamping", "Export excel bisa nggak rapih semuanya").
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Keterangan layout | CONFIRMED (owner) | Code lists sit side by side (Code, Nama, gap), title and "Dipakai di kolom" above each, header row frozen. Replaces the stacked lists and the contents table. |
+| One Excel writer | DONE (engineering) | `src/lib/excel/tidy.ts` (`writeXlsx`) writes every .xlsx: templates, exports and reports (aging, AP aging, rekap transaksi/manifest, report customer, COD, laba, rugi laba, agen, status pengantaran, Perkiraan). Styles are added to the finished .xlsx (SheetJS Community writes none); cell values never change. |
+| Look | DONE (engineering) | Header rows bold with a light fill and thin border, frozen while scrolling (not when a sheet repeats its header per block); titles bold and larger; TOTAL / HASIL AKHIR / JUMLAH rows bold; columns sized to content where a report set no widths (reports with provider widths keep them). Petunjuk wraps the column table. |
+| Header detection | DONE (engineering) | First all-text row with two or more cells near the top; a following row with more labels (group row + column names) joins it. Sheets can set their look explicitly (`setLook`). |
+| Not changed | OPEN | CSV exports (AWB status/all-status, transaction details) stay CSV; Driver/Kurir/Marketing (.xls, Dev 1). Aging shows "NAN%" when there is no invoice (pre-existing, not part of this change). |
+

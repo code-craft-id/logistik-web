@@ -38,15 +38,33 @@ describe("template guide sheets", () => {
     ]);
   });
 
-  it("lists codes with a contents table and skips empty lists", () => {
+  it("puts the code lists side by side and skips empty lists", () => {
     const rows = codeListRows([
       { title: "Moda", usedBy: "Moda Code", items: [{ id: 1, name: "DARAT" }] },
       { title: "Kosong", items: [] },
+      {
+        title: "Service",
+        usedBy: "Service Code",
+        items: [
+          { id: 4, name: "Cargo" },
+          { id: 9, name: "EXPRESS" },
+        ],
+      },
     ]);
-    expect(rows).toContainEqual(["Moda", 1, "Moda Code"]);
-    expect(rows).toContainEqual(["Code", "Nama"]);
-    expect(rows).toContainEqual([1, "DARAT"]);
-    expect(JSON.stringify(rows)).not.toContain("Kosong");
+    expect(rows.slice(3)).toEqual([
+      ["MODA (1)", "", "", "SERVICE (2)", ""],
+      [
+        "Dipakai di kolom: Moda Code",
+        "",
+        "",
+        "Dipakai di kolom: Service Code",
+        "",
+      ],
+      ["Code", "Nama", "", "Code", "Nama"],
+      [1, "DARAT", "", 4, "Cargo"],
+      ["", "", "", 9, "EXPRESS"],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("KOSONG");
   });
 
   it("appends helper sheets after the data sheet", () => {

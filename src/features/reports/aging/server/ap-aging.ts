@@ -11,6 +11,7 @@ import { vendorBillScope } from "@/features/modul/server/vendor-bills";
 import { jakartaMonthStartUtc } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 
 /**
  * Rekap Aging Pemasok (Laporan AP; layout from the earlier prototype of
@@ -216,5 +217,5 @@ export function apAgingWorkbook(
   );
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Aging Pemasok");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }

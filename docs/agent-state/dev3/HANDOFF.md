@@ -1,3 +1,9 @@
+## 2026-12-03 16:20 WIB — handoff (tidy Excel files)
+
+- Resume on `dev3/ready-for-review`; check which of f85b001 and the tidy commit are pushed.
+- Code: `src/lib/excel/tidy.ts` (`writeXlsx`, `setLook`, `guessLook`), `template-guide.ts` (side-by-side Keterangan), `dropdowns.ts` now writes through `writeXlsx`. Tests `tests/unit/excel-tidy.test.ts`, `excel-dropdowns.test.ts`, `template-guide.test.ts`.
+- Do not push without owner OK (Production). No assistant attribution lines or author identity in commits.
+
 ## 2026-12-03 15:23 WIB — handoff (dropdowns by name, base 4eff8c5)
 
 - Resume on `dev3/ready-for-review`; check whether the by-name commit was pushed.

@@ -1,4 +1,7 @@
 import * as XLSX from "xlsx";
+import { setLook, writeXlsx } from "./tidy";
+
+export { withValidations } from "./tidy";
 
 /**
  * Excel dropdowns (list data validation) for import templates.
@@ -99,42 +102,6 @@ export function byCode(
   };
 }
 
-/** Minimal view of SheetJS's bundled zip/CFB container. */
-type ZipEntry = { content: Uint8Array; size: number };
-type Zip = object;
-const CFB = XLSX.CFB as {
-  read: (data: Uint8Array, options: { type: "buffer" }) => Zip;
-  find: (zip: Zip, path: string) => ZipEntry | null;
-  write: (
-    zip: Zip,
-    options: { fileType: "zip"; type: "buffer"; compression: boolean },
-  ) => Buffer;
-};
-
-/** Elements that must come after dataValidations in a worksheet. */
-const AFTER = [
-  "hyperlinks",
-  "printOptions",
-  "pageMargins",
-  "pageSetup",
-  "headerFooter",
-  "rowBreaks",
-  "colBreaks",
-  "customProperties",
-  "cellWatches",
-  "ignoredErrors",
-  "smartTags",
-  "drawing",
-  "legacyDrawing",
-  "legacyDrawingHF",
-  "picture",
-  "oleObjects",
-  "controls",
-  "webPublishItems",
-  "tableParts",
-  "extLst",
-];
-
 const xmlText = (text: string) =>
   text
     .replace(/&/g, "&amp;")
@@ -143,20 +110,6 @@ const xmlText = (text: string) =>
     .replace(/"/g, "&quot;");
 
 const letter = (index: number) => XLSX.utils.encode_col(index);
-
-/** Adds the validation block to one worksheet's XML. */
-export function withValidations(xml: string, validations: string[]) {
-  if (!validations.length) return xml;
-  if (xml.includes("<dataValidations"))
-    throw new Error("Sheet already has data validation.");
-  const block = `<dataValidations count="${validations.length}">${validations.join("")}</dataValidations>`;
-  const at = AFTER.map((tag) => xml.search(new RegExp(`<${tag}[\\s/>]`)))
-    .filter((i) => i >= 0)
-    .sort((a, b) => a - b)[0];
-  const end = at ?? xml.lastIndexOf("</worksheet>");
-  if (end < 0) throw new Error("Worksheet XML not recognised.");
-  return xml.slice(0, end) + block + xml.slice(end);
-}
 
 /** Excel literal for a kept value. */
 const literal = (value: unknown) =>
@@ -211,8 +164,7 @@ export function writeWithDropdowns(
 ): Buffer {
   const used = dropdowns.filter((d) => d.values.length);
   const position = book.SheetNames.indexOf(sheet);
-  if (!used.length || position < 0)
-    return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  if (!used.length || position < 0) return writeXlsx(book);
 
   // One hidden column per list title, plus a code column for byName lists.
   // Origin and Destination share one "Cabang" list.
@@ -254,7 +206,7 @@ export function writeWithDropdowns(
   }
   XLSX.utils.book_append_sheet(
     book,
-    XLSX.utils.aoa_to_sheet(grid),
+    setLook(XLSX.utils.aoa_to_sheet(grid), {}),
     CHOICE_SHEET,
   );
   book.Workbook ??= {};
@@ -285,19 +237,5 @@ export function writeWithDropdowns(
     );
   });
 
-  const written = XLSX.write(book, {
-    type: "buffer",
-    bookType: "xlsx",
-  }) as Buffer;
-  const zip = CFB.read(written, { type: "buffer" });
-  // SheetJS names worksheet parts by sheet order: sheet1.xml, sheet2.xml...
-  const entry = CFB.find(zip, `/xl/worksheets/sheet${position + 1}.xml`);
-  if (!entry) throw new Error("Worksheet part not found.");
-  const xml = withValidations(
-    Buffer.from(entry.content).toString("utf8"),
-    validations,
-  );
-  entry.content = Buffer.from(xml, "utf8");
-  entry.size = entry.content.length;
-  return CFB.write(zip, { fileType: "zip", type: "buffer", compression: true });
+  return writeXlsx(book, { [sheet]: validations });
 }

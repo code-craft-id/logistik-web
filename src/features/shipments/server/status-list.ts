@@ -10,6 +10,7 @@ import { transactionScope } from "@/features/modul/server/common";
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
+import { writeXlsx } from "@/lib/excel/tidy";
 import { slaLabel, slaTargetDays } from "../sla";
 import { firstInboundScans } from "./manifest-scan";
 
@@ -270,5 +271,5 @@ export async function shipmentStatusWorkbook(
   ]);
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Status Pengantaran");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsx(book);
 }
