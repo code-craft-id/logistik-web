@@ -1,11 +1,70 @@
 "use client";
 
+import {
+  Activity,
+  ArrowLeftRight,
+  BadgeCheck,
+  Ban,
+  Building2,
+  CalendarClock,
+  ChartColumn,
+  ChevronRight,
+  ClipboardList,
+  FilePlus2,
+  FileText,
+  Handshake,
+  History,
+  Landmark,
+  LayoutGrid,
+  type LucideIcon,
+  Package,
+  PackageOpen,
+  ReceiptText,
+  RotateCcw,
+  ScanLine,
+  Search,
+  Settings,
+  Truck,
+  Users,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { DashboardInsights } from "../contracts";
 
 const preferenceKey = "lms.dashboard.quick-actions.v1";
 const panel = "min-w-0 rounded-lg border bg-background p-4 sm:p-6";
+
+/** Icon per destination, most specific path first; decorative only. */
+const ICONS: [test: (href: string) => boolean, icon: LucideIcon][] = [
+  [(h) => h.startsWith("/bookings"), CalendarClock],
+  [(h) => h === "/transactions/new", FilePlus2],
+  [(h) => h.startsWith("/transactions/scan"), ScanLine],
+  [(h) => h.startsWith("/transactions/lookup"), Search],
+  [(h) => h.startsWith("/transactions/void"), Ban],
+  [(h) => h.startsWith("/transactions/history"), History],
+  [(h) => h.startsWith("/transactions/approvals"), BadgeCheck],
+  [(h) => h.includes("type=Transit"), ArrowLeftRight],
+  [(h) => h.includes("type=Inbound"), PackageOpen],
+  [(h) => h.startsWith("/manifest"), ClipboardList],
+  [(h) => /delivery|courier/.test(h), Truck],
+  [(h) => h.includes("status"), Activity],
+  [(h) => h.startsWith("/pod-returns"), RotateCcw],
+  [(h) => h.includes("payment=PAID"), BadgeCheck],
+  [(h) => h.startsWith("/finance/invoices"), FileText],
+  [(h) => h.startsWith("/agent"), Handshake],
+  [(h) => h.startsWith("/transactions"), Package],
+  [(h) => /reports|report-|rekap/.test(h), ChartColumn],
+  [(h) => h.startsWith("/finance") || h.startsWith("/cod"), Wallet],
+  [(h) => h.startsWith("/akunting"), Landmark],
+  [(h) => h.startsWith("/marketing"), Users],
+  [(h) => h.startsWith("/office"), Building2],
+  [(h) => /group-user|user-management|hak-akses/.test(h), Settings],
+  [(h) => /logistics|vendor|shipment-status/.test(h), ReceiptText],
+];
+export function quickActionIcon(href: string): LucideIcon {
+  return ICONS.find(([test]) => test(href))?.[1] ?? LayoutGrid;
+}
 
 /** Personal browser preference; the server supplies only authorized destinations. */
 export function DashboardQuickActions({
@@ -104,17 +163,27 @@ export function DashboardQuickActions({
       </div>
       {visible.length ? (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {visible.map((action) => (
-            <li key={action.href}>
-              <Link
-                prefetch={false}
-                href={action.href}
-                className="flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {action.label}
-              </Link>
-            </li>
-          ))}
+          {visible.map((action) => {
+            const Icon = quickActionIcon(action.href);
+            return (
+              <li key={action.href}>
+                <Link
+                  prefetch={false}
+                  href={action.href}
+                  className="group/action flex min-h-14 items-center gap-3 rounded-lg border bg-background px-3 py-2 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary transition-colors group-hover/action:bg-primary group-hover/action:text-primary-foreground">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/action:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">

@@ -945,3 +945,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - Fix: `src/features/dashboard/components/basic-dashboard.tsx`, `accessible-navigation.ts` (primary menu only, Dashboard always), `app-shell.tsx` (centred fixed panels). Tests updated for the new menu rule (accessible-navigation, operational-report-navigation, ticketing-navigation, dashboard-landing).
 - `tsc --noEmit` pass; `biome check .` only pre-existing; `npm test` 803/804; integration 218/219; `next build` pass; screenshots kurir dashboard, kurir Modul, admin menus.
 
+
+## 2026-12-03 20:10 WIB — ikon Quick Action (base 109267c)
+
+- `dashboard-quick-actions.tsx`: icon map by href, icon badge, chevron, hover/focus. Help text updated (standing guide rule). `tests/unit/help-ai.test.ts` assertion narrowed to the exact `## Dashboard` header, since the courier topic title also starts with "Dashboard".
+- `tsc --noEmit` pass; `biome check src tests` clean; `npm test` 803/804 (pre-existing `tests/ui/foundation.test.ts`); `next build` pass; screenshots kurir 1440/375 and admin 1440, no horizontal overflow.

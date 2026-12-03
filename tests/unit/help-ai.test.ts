@@ -104,7 +104,8 @@ describe("help chat AI", () => {
     );
     const system = JSON.parse(fetch.mock.calls[0][1].body).messages[0].content;
     expect(system).toContain("FAKE Kurir");
-    expect(system).not.toContain("## Dashboard");
+    expect(system).not.toContain("## Dashboard\n");
+    expect(system).toContain("## Dashboard untuk kurir");
   });
   it.each([
     ["a rejected key", () => Promise.resolve({ ok: false, status: 401 })],

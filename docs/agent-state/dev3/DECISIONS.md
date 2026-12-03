@@ -217,3 +217,4 @@ Source: owner chat 2026-12-03 with photos (kurir vs administrator: kurir menu dr
 | More / previews | DONE | Signed-in non-admin users now get only the primary (provider) menu, like administrators; the "More" group (More previews, Provider inventory) is gone. Ticketing, already off the admin menu, is consistently off for everyone. |
 | Menu panels | CONFIRMED (owner) | Desktop menu panels open centred on the screen right under the header (`fixed top-15 left-1/2`), so menus near the edge are not cut off. |
 
+| Quick Action look | DONE (owner request "lebih menarik, tambah icon") | Each Quick Action tile shows a lucide icon chosen from its href (`quickActionIcon`, fallback grid icon), a chevron, and a hover/focus state; the whole tile stays one link. Order, filtering and Atur menu unchanged. Help topics `dashboard` and `dashboard-tanpa-hak` mention the icons. |
