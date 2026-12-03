@@ -215,6 +215,29 @@ describe("Dev 1 persisted reference data", () => {
       service(adminId).list("goods_type", { sortDirection: "unsupported" }),
     ).rejects.toThrow();
   });
+  it("ships the Kepmendagri area data with codes, searchable by code", async () => {
+    const admin = service(adminId);
+    const aceh = await admin.list("province", { search: "11", pageSize: 5 });
+    expect(aceh.items).toContainEqual(
+      expect.objectContaining({ code: "11", name: "Aceh" }),
+    );
+    const villages = await admin.list("village", {
+      search: "11.01.01.2001",
+      pageSize: 5,
+    });
+    expect(
+      villages.items.map((row) => [
+        (row as Record<string, unknown>).code,
+        row.name,
+      ]),
+    ).toEqual([["11.01.01.2001", "Keude Bakongan"]]);
+    expect(await db.regency.count({ where: { code: { not: null } } })).toBe(
+      514,
+    );
+    expect(await db.village.count({ where: { code: { not: null } } })).toBe(
+      83762,
+    );
+  });
   it.each(
     areaKinds,
   )("only switches the status of area data %s", async (kind) => {

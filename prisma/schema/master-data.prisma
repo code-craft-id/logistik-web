@@ -5,6 +5,8 @@ model Province {
   updatedAt DateTime     @updatedAt @map("updated_at")
   createdAt DateTime     @default(now()) @map("created_at")
   id        Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code      String?      @unique @db.VarChar(13)
   name      String       @db.VarChar(100)
   status    RecordStatus @default(ACTIVE)
 
@@ -21,6 +23,8 @@ model Regency {
   updatedAt  DateTime     @updatedAt @map("updated_at")
   createdAt  DateTime     @default(now()) @map("created_at")
   id         Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code       String?      @unique @db.VarChar(13)
   name       String       @db.VarChar(100)
   status     RecordStatus @default(ACTIVE)
 
@@ -37,6 +41,8 @@ model District {
   updatedAt  DateTime     @updatedAt @map("updated_at")
   createdAt  DateTime     @default(now()) @map("created_at")
   id         Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code       String?      @unique @db.VarChar(13)
   name       String       @db.VarChar(100)
   status     RecordStatus @default(ACTIVE)
 
@@ -53,6 +59,8 @@ model Village {
   updatedAt  DateTime     @updatedAt @map("updated_at")
   createdAt  DateTime     @default(now()) @map("created_at")
   id         Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code       String?      @unique @db.VarChar(13)
   name       String       @db.VarChar(100)
   status     RecordStatus @default(ACTIVE)
 

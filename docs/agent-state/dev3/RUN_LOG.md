@@ -969,3 +969,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - `contracts.ts` (`areaKinds`, `statusOnly`), `server/service.ts` (`areaStatus`, remove guard), `master-data-page.tsx` (create/delete off), `reference-workspace.tsx` (status switch). Integration `master-data.test.ts` 31/31 (new area test per kind; CRUD loop skips area kinds). Help `data-area` and `master-data` updated.
 - `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); `next build` pass; screenshots 1440/375: no Tambah/Edit/Hapus, 20 switches, no overflow.
+
+## 2026-12-03 22:50 WIB — migrasi data wilayah Indonesia (base 50338a8)
+
+- Generated migration from cahyadsn/wilayah + wilayah_kodepos (generator kept in session scratchpad, not committed). Local apply ~3 s; idempotent rerun adds 0 rows; area tables match schema (`migrate diff` shows only older unrelated `updated_at` default drift on delivery_sheet_items/manifest_items).
+- `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); integration 227 run, 226 pass (pre-existing Rekap layout); master-data 32/32 incl. code search test; `next build` pass; Kelurahan screenshot shows Kode, search "Sidomulyo" distinguishes duplicates.

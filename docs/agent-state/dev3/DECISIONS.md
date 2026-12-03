@@ -246,3 +246,15 @@ Source: owner chat 2026-12-03: "data wilayah indonesia itu cuma bisa di on off n
 | Area data rights | CONFIRMED (owner) | Provinsi, Kabupaten, Kecamatan, Kelurahan and Kode Pos (`areaKinds`): no add, edit or delete in UI or server. Server: `save` with no id and `remove` throw `AREA_READ_ONLY` 403; `save` with an id changes only `status` (other fields ignored), with version conflict check, update permission, administrator rule and audit event. UI: `statusOnly` definitions show Nonaktifkan / Aktifkan per row; Tambah, Edit, Hapus hidden. |
 | Loading the data | OPEN | The Indonesian data must be loaded by the system (seed/migration or a future import). Inactive areas are still accepted by customer/consignee imports (they check `deletedAt` only); whether inactive should block new use is not decided. |
 | Ownership | NOTE | Master Data is Dev 1's domain; owner decision recorded here under Dev 3 per "Semua keputusan ditumpuk jadi dev3". Dev 1 to be told. |
+
+## 2026-12-03 — Data wilayah Indonesia dimuat otomatis (owner)
+
+Source: owner chat 2026-12-03: "fiturnya gitu aja, bisa tapi otomatis migrate data dari seluruh indonesia"; owner chose "Tambah kolom Kode" over names only.
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Area data load | DONE (owner) | Migration `20261203000100_wilayah_indonesia` adds nullable unique `code` (VARCHAR 13) to provinces, regencies, districts, villages and loads Kepmendagri No 300.2.2-2138/2025 data from github.com/cahyadsn/wilayah (38 / 514 / 7,285 / 83,762) plus 10,632 distinct postal codes from github.com/cahyadsn/wilayah_kodepos. Both MIT; notice kept in the migration header. Runs with `prisma migrate deploy` on deploy (~3 s locally). |
+| Existing rows | DONE | Kept. A row without code gets the official code only when its name matches exactly one official name at that level and exactly one live row (case-insensitive); otherwise the official row is inserted beside it. Customers/consignees keep their references. Rerun inserts nothing. |
+| Hierarchy D-27 | OPEN (unchanged) | No parent foreign keys added; the code shows the parent (11.01 under 11). Postal codes stay a flat list (no link to villages). |
+| UI | DONE | Area lists show Kode; search matches name or code prefix. Still only Aktifkan/Nonaktifkan. |
+| Review | NOTE | Schema change in Dev 1's domain (master-data.prisma) and a ~4 MB data migration: Dev 1 / migration coordinator review before production. Back up before deploy as usual. |

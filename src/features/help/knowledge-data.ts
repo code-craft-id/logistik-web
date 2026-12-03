@@ -65,9 +65,12 @@ export const dataEntries: HelpEntry[] = [
       "kelurahan",
       "kode pos",
       "wilayah",
+      "kode wilayah",
+      "kemendagri",
+      "desa",
     ],
     answer:
-      "Master Data > Area Logistik berisi wilayah bertingkat: Provinsi, Kabupaten, Kecamatan, Kelurahan dan Kode Pos. Kabupaten dipakai di alamat Customer dan Penerima (kolom Kode Kabupaten di template import); Penerima juga bisa menyimpan Kecamatan, Kelurahan dan Kode Pos. Area hanya menjelaskan alamat; tarif dan rute pengiriman memakai Cabang, bukan Kabupaten. Data wilayah adalah data seluruh Indonesia yang dimuat sistem: tidak ada tombol Tambah, Edit atau Hapus. Yang bisa dilakukan hanya Nonaktifkan / Aktifkan per baris (butuh hak ubah dan administrator). Status hanya menandai wilayah; data customer dan penerima yang sudah memakainya tidak berubah.",
+      "Master Data > Area Logistik berisi wilayah bertingkat: Provinsi, Kabupaten, Kecamatan, Kelurahan dan Kode Pos. Kabupaten dipakai di alamat Customer dan Penerima (kolom Kode Kabupaten di template import); Penerima juga bisa menyimpan Kecamatan, Kelurahan dan Kode Pos. Area hanya menjelaskan alamat; tarif dan rute pengiriman memakai Cabang, bukan Kabupaten. Data wilayah adalah data resmi seluruh Indonesia (Kepmendagri 2025: 38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, 83.762 kelurahan/desa dan 10.632 kode pos) yang dimasukkan otomatis oleh sistem saat pembaruan aplikasi. Setiap wilayah punya Kode Kemendagri, misalnya 11 = Aceh, 11.01 = Kabupaten Aceh Selatan, 11.01.01.2001 = Keude Bakongan; kode menunjukkan induknya dan membedakan nama yang sama (misalnya puluhan desa Sidomulyo). Kolom cari menerima nama atau awal kode (ketik 11.01 untuk semua wilayah di bawah Aceh Selatan). Data lama yang diisi manual tetap ada tanpa kode. Tidak ada tombol Tambah, Edit atau Hapus. Yang bisa dilakukan hanya Nonaktifkan / Aktifkan per baris (butuh hak ubah dan administrator). Status hanya menandai wilayah; data customer dan penerima yang sudah memakainya tidak berubah.",
     href: "/logistics/areas",
   },
   {

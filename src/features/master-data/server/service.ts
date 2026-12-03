@@ -251,6 +251,19 @@ export function createMasterDataService(
           : {}),
         ...(status ? { status } : {}),
       };
+      // Area data: search the name or the Kemendagri code (e.g. 11.01).
+      const areaWhere = {
+        deletedAt: null,
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: "insensitive" as const } },
+                { code: { startsWith: search } },
+              ],
+            }
+          : {}),
+        ...(status ? { status } : {}),
+      };
       const scoped = {
         ...common,
         ...(isAdministrator(current)
@@ -510,41 +523,65 @@ export function createMasterDataService(
         case "province":
           [items, total] = await Promise.all([
             db.province.findMany({
-              where: common,
+              where: areaWhere,
               ...paging,
-              select: { id: true, name: true, updatedAt: true, status: true },
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
-            db.province.count({ where: common }),
+            db.province.count({ where: areaWhere }),
           ]);
           break;
         case "regency":
           [items, total] = await Promise.all([
             db.regency.findMany({
-              where: common,
+              where: areaWhere,
               ...paging,
-              select: { id: true, name: true, updatedAt: true, status: true },
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
-            db.regency.count({ where: common }),
+            db.regency.count({ where: areaWhere }),
           ]);
           break;
         case "district":
           [items, total] = await Promise.all([
             db.district.findMany({
-              where: common,
+              where: areaWhere,
               ...paging,
-              select: { id: true, name: true, updatedAt: true, status: true },
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
-            db.district.count({ where: common }),
+            db.district.count({ where: areaWhere }),
           ]);
           break;
         case "village":
           [items, total] = await Promise.all([
             db.village.findMany({
-              where: common,
+              where: areaWhere,
               ...paging,
-              select: { id: true, name: true, updatedAt: true, status: true },
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
-            db.village.count({ where: common }),
+            db.village.count({ where: areaWhere }),
           ]);
           break;
         case "postal_code": {
@@ -793,25 +830,49 @@ export function createMasterDataService(
         case "province":
           record = await db.province.findFirst({
             where: common,
-            select: { id: true, name: true, updatedAt: true, status: true },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              updatedAt: true,
+              status: true,
+            },
           });
           break;
         case "regency":
           record = await db.regency.findFirst({
             where: common,
-            select: { id: true, name: true, updatedAt: true, status: true },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              updatedAt: true,
+              status: true,
+            },
           });
           break;
         case "district":
           record = await db.district.findFirst({
             where: common,
-            select: { id: true, name: true, updatedAt: true, status: true },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              updatedAt: true,
+              status: true,
+            },
           });
           break;
         case "village":
           record = await db.village.findFirst({
             where: common,
-            select: { id: true, name: true, updatedAt: true, status: true },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              updatedAt: true,
+              status: true,
+            },
           });
           break;
         case "postal_code": {
