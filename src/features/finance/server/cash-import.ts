@@ -10,7 +10,7 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
-import { writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { byName, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
@@ -71,7 +71,7 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
       "Membuat voucher kasir pembayaran (draft) dari satu file Excel. Baris dengan No. Bukti sama menjadi satu voucher.",
     steps: [
       "Isi sheet Import mulai di bawah judul kolom. Dua baris contoh menunjukkan satu voucher: satu baris D (biaya) dan satu baris K (Kas/Bank).",
-      "No. Akun dan Nama Akun dicari di sheet Master Akun. Hanya No. Akun yang dibaca.",
+      "Pilih Nama Akun dari dropdown; No. Akun terisi otomatis. Bisa juga mengetik No. Akun dari sheet Master Akun. Hanya No. Akun yang dibaca.",
       "Simpan sebagai .xlsx lalu unggah di halaman Import Kasir Pembayaran.",
     ],
     columns: [
@@ -91,13 +91,13 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
         name: "No. Akun",
         need: "Wajib",
         format: "Teks",
-        note: "Dari sheet Master Akun.",
+        note: "Terisi otomatis dari Nama Akun, atau ketik dari sheet Master Akun.",
       },
       {
         name: "Nama Akun",
         need: "Opsional",
         format: "Teks",
-        note: "Hanya catatan.",
+        note: "Pilih dari dropdown untuk mengisi No. Akun.",
       },
       { name: "Keterangan", need: "Opsional", format: "Teks", note: "" },
       {
@@ -121,12 +121,13 @@ export function cashTemplate(accounts: { code: string; name: string }[] = []) {
   // Title row, blank row, header row, then data from row 4.
   const span: [number, number] = [4, 3 + MAX_ROWS];
   return writeWithDropdowns(book, "Import", [
-    {
-      column: 2,
-      rows: span,
-      title: "No. Akun",
-      values: accounts.map((a) => a.code),
-    },
+    byName(
+      3,
+      2,
+      span,
+      "Akun",
+      accounts.map((a) => ({ id: a.code, name: a.name })),
+    ),
     {
       column: 6,
       rows: span,

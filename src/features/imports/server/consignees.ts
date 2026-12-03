@@ -177,7 +177,7 @@ export async function consigneeTemplate(actor: AccessActor) {
         "Menambah atau memperbarui data consignee (penerima) dari satu file Excel. Satu baris satu consignee.",
       steps: [
         "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
-        "Kolom bertipe kode (Customer ID, Branch, Kabupaten, Kecamatan, Kelurahan) diisi angka. Daftar Customer, Cabang, dan Kabupaten ada di sheet Keterangan.",
+        'Customer ID, Branch, dan Kabupaten: pilih "kode - nama" dari dropdown atau ketik kodenya. Kecamatan dan Kelurahan diisi angka. Daftar Customer, Cabang, dan Kabupaten ada di sheet Keterangan.',
         "Simpan sebagai .xlsx lalu unggah di halaman Import Consignee.",
       ],
       columns: [

@@ -1,3 +1,10 @@
+## 2026-12-03 15:23 WIB — handoff (dropdowns by name, base 4eff8c5)
+
+- Resume on `dev3/ready-for-review`; check whether the by-name commit was pushed.
+- Code: `src/lib/excel/dropdowns.ts` (`byName`, `byCode`, `codeOf`, `writeWithDropdowns`); template builders and the Status/Asset/Perkiraan template routes. Tests `tests/unit/excel-dropdowns.test.ts`.
+- Next: owner opens templates in Microsoft Excel; personnel .xls templates need a Dev 1 decision.
+- Do not push without owner OK (Production). No assistant attribution lines or author identity in commits.
+
 ## 2026-12-03 14:47 WIB — handoff (dropdowns, base a62be05)
 
 - Resume on `dev3/ready-for-review`; verify `git status`, HEAD and whether the dropdown commit was pushed. Read DECISIONS.md "2026-12-03 — Excel dropdowns".

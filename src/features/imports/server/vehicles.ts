@@ -185,7 +185,7 @@ export async function vehicleTemplate(actor: AccessActor) {
         "Menambah atau memperbarui data kendaraan dari satu file Excel. Satu baris satu kendaraan.",
       steps: [
         "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
-        "Kolom ber-ID (Jenis ID, Branch ID) diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan.",
+        "Pilih nama di kolom Jenis dan Branch dari dropdown; Jenis ID dan Branch ID terisi otomatis. Daftar lengkap ada di sheet Keterangan.",
         "Simpan sebagai .xlsx lalu unggah di halaman Import Kendaraan.",
       ],
       columns: [
@@ -264,8 +264,8 @@ export async function vehicleTemplate(actor: AccessActor) {
     },
     // Title row, blank row, header row, then data from row 4.
     [
-      { list: "Jenis Kendaraan", column: 2, firstRow: 4 },
-      { list: "Cabang", column: 22, firstRow: 4 },
+      { list: "Jenis Kendaraan", column: 2, firstRow: 4, nameColumn: 1 },
+      { list: "Cabang", column: 22, firstRow: 4, nameColumn: 21 },
     ],
   );
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import * as XLSX from "xlsx";
 import { IdentityError } from "@/features/identity/server/access";
-import { writeWithDropdowns } from "./dropdowns";
+import { byCode, byName, codeOf, writeWithDropdowns } from "./dropdowns";
 import { appendGuideSheets, type GuideSpec } from "./template-guide";
 
 /** Sample data (prisma/seed-data.mjs) uses ids from here up; not "last". */
@@ -53,7 +53,7 @@ export function readRows(
       return t;
     };
     const whole = (i: number) => {
-      const t = cell(r[i]);
+      const t = codeOf(cell(r[i]));
       if (!t) return undefined;
       if (!/^[1-9]\d{0,8}$/.test(t)) bad(`${columns[i]} harus angka bulat.`);
       return Number(t);
@@ -78,14 +78,20 @@ export function readRows(
 /**
  * Template or export workbook: the data sheet, then (for templates) Petunjuk
  * and Keterangan. The data sheet stays first because importers read it.
- * `dropdowns` puts a list's codes in a dropdown on a data column, from
- * `firstRow` (1-based) for as many rows as an import accepts.
+ * `dropdowns` adds a dropdown for a list, from `firstRow` (1-based) for as
+ * many rows as an import accepts: on `nameColumn` with the code written to
+ * `column`, or as "kode - nama" on `column` when there is no name column.
  */
 export function workbook(
   rows: unknown[][],
   lists: [string, { id: number; name: string }[]][] = [],
   guide?: GuideSpec & { listColumns?: Record<string, string> },
-  dropdowns: { list: string; column: number; firstRow: number }[] = [],
+  dropdowns: {
+    list: string;
+    column: number;
+    firstRow: number;
+    nameColumn?: number;
+  }[] = [],
 ) {
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -116,12 +122,13 @@ export function workbook(
   return writeWithDropdowns(
     book,
     "Data",
-    dropdowns.map((d) => ({
-      column: d.column,
-      rows: [d.firstRow, d.firstRow + MAX_ROWS - 1],
-      title: d.list,
-      values: (listed.get(d.list) ?? []).map((x) => x.id),
-    })),
+    dropdowns.map((d) => {
+      const rows: [number, number] = [d.firstRow, d.firstRow + MAX_ROWS - 1];
+      const items = listed.get(d.list) ?? [];
+      return d.nameColumn === undefined
+        ? byCode(d.column, rows, d.list, items)
+        : byName(d.nameColumn, d.column, rows, d.list, items);
+    }),
   );
 }
 

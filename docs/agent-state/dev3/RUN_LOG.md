@@ -908,3 +908,11 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 797/798 (pre-existing `tests/ui/foundation.test.ts`); integration before test update 225/227 (`finance` sheet-name assertion, expected change, updated and now 14/14; pre-existing `modul-workflows` Rekap Transaksi); `next build` pass.
 - Not verified: Microsoft Excel (not available in the container) and SheetJS 0.20.3 (container has 0.18.5 stand-in; CDN blocked).
 
+## 2026-12-03 15:23 WIB — Excel dropdowns by name (base 4eff8c5)
+
+- 4eff8c5 pushed at owner request; GitHub statuses: Vercel logistik-web and logistik-web-9stg success.
+- Owner asked for the dropdown on the name column (Destination, not Destination Code) and on every template. Added `byName` (name dropdown, code by INDEX/MATCH formula, existing code kept as fallback) and `byCode` ("kode - nama", importers use `codeOf`). Status, Asset and Perkiraan templates load lists from the database.
+- Verification: 11 template routes downloaded as dev2_admin; openpyxl lists the validations; names picked in the AWB template and recalculated in LibreOffice give Origin 9100005, Destination 2, Moda 2; `parseAwbFile` reads those codes with no issues; Customer export still parses 31 rows; Kasir and Status samples parse.
+- `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `vitest run` 800/801 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass. Local PostgreSQL had stopped once and was restarted.
+- Not verified: Microsoft Excel; SheetJS 0.20.3 (container uses 0.18.5).
+

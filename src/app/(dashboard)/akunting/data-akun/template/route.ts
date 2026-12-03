@@ -1,4 +1,7 @@
-import { accountTemplate } from "@/features/finance/server/account-excel";
+import {
+  accountTemplate,
+  accountTemplateLists,
+} from "@/features/finance/server/account-excel";
 import { permits } from "@/features/identity/permissions";
 import { currentIdentity } from "@/features/identity/server/context";
 
@@ -13,12 +16,15 @@ export async function GET() {
         headers: { "Cache-Control": "private, no-store" },
       },
     );
-  return new Response(new Uint8Array(accountTemplate()), {
-    headers: {
-      "Cache-Control": "private, no-store",
-      "Content-Type":
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": 'attachment; filename="Template_Perkiraan.xlsx"',
+  return new Response(
+    new Uint8Array(accountTemplate(await accountTemplateLists())),
+    {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": 'attachment; filename="Template_Perkiraan.xlsx"',
+      },
     },
-  });
+  );
 }

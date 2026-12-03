@@ -162,3 +162,16 @@ Source: owner chat 2026-12-03 ("Yang bisa pakai dropdown terapkan, pakai yang bu
 | Not given dropdowns | OPEN | Status import Status (accepts any M.Shipment Status code, not only 1/2); Asset Kategori and Kode Cabang, Perkiraan category/parent/branch codes (templates load no master list today; adding queries is a separate change); Driver/Kurir/Marketing (Dev 1, written as .xls, which this writer does not handle). |
 | Server checks | UNCHANGED | A dropdown only helps while typing; a pasted value skips it. Every importer still validates every value. |
 
+## 2026-12-03 — Excel dropdowns by name (owner = Dev 3)
+
+Source: owner chat 2026-12-03 ("kenapa dropdown di Destination Code, bukan Destination ... terapkan di semua template excel"). Supersedes the code-only dropdown rows of the section above where they differ.
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Name columns | CONFIRMED (owner) | Where the provider layout has a name column next to the code column (AWB Pickup BY, Origin, Destination, Customer, Moda, Service, Doc/Pack, Jenis Pembayaran; Customer Kabupaten; Tarif Service, Moda By, Asal Code (Branch Office), Tujuan; Kendaraan Jenis, Branch; Kasir Nama Akun), the dropdown lists names and a formula writes the code into the code column the importer reads. Layout and importer columns unchanged. |
+| Duplicate names | DONE (engineering) | Names shared by two items (case-insensitive) show " (kode)", e.g. "Trucking (5)" and "Trucking (1)". The master duplicates themselves remain a Dev 1 item. |
+| Code columns without a name column | DONE (engineering) | The dropdown shows "kode - nama" (Customer Marketing/Branch/Termin, Tarif ID Customer, Tarif Vendor, Consignee, Status, Asset Kode Cabang, Perkiraan category/parent/P&L/branch codes). Importers read the part before " - " (`codeOf`); a bare code still works, so these warn instead of refusing. |
+| Existing values | DONE (engineering) | Export rows and sample rows keep their code as the formula's fallback, so an unknown or empty name never wipes a stored code. |
+| All templates | DONE except personnel | Status, Asset and Perkiraan templates now load their lists from the database. Driver/Kurir/Marketing stay without dropdowns: the provider format is .xls and the importer accepts only .xls (Dev 1); this writer handles .xlsx only. |
+| Sheet Keterangan | INFO | Reference only; importers never read it. The hidden "Pilihan" sheet must stay, the dropdowns and formulas use it. |
+

@@ -1,3 +1,10 @@
+## Latest checkpoint: 2026-12-03 15:23 WIB — Excel dropdowns by name
+
+- Branch `dev3/ready-for-review`, base `4eff8c5` (pushed, Vercel success for both projects). The by-name change is local until the owner OKs a push. No migration, no new dependency.
+- Done: dropdowns on names with the code filled by formula, "kode - nama" where no name column exists, and lists for Status, Asset and Perkiraan (DECISIONS.md "2026-12-03 — Excel dropdowns by name").
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; unit/UI 800/801 (pre-existing `foundation`); integration 226/227 (pre-existing `modul-workflows` Rekap Transaksi); build pass. LibreOffice: choosing a name fills the code; the importer reads it.
+- Pending: Microsoft Excel check by the owner; personnel templates (.xls, Dev 1).
+
 ## Latest checkpoint: 2026-12-03 14:47 WIB — Excel dropdowns
 
 - Branch `dev3/ready-for-review`, base `a62be05`; dropdown commit is local until the owner OKs a push (this branch deploys Vercel Production). No migration, no new dependency.

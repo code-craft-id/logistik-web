@@ -145,7 +145,7 @@ export async function vendorTariffTemplate(actor: AccessActor) {
         "Menambah atau memperbarui tarif vendor dari satu file Excel. Satu baris satu tarif.",
       steps: [
         "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom.",
-        "Semua kolom selain Unique, Min KG, Tarif Pertama, Tarif Selanjutnya, dan Lead Time diisi kode angka dari sheet Keterangan.",
+        'Kolom ID Vendor, Service, Moda By, Asal, dan Tujuan: pilih "kode - nama" dari dropdown atau ketik kodenya. Daftar lengkap ada di sheet Keterangan.',
         "Simpan sebagai .xlsx lalu unggah di halaman Import Tarif Vendor.",
       ],
       columns: [

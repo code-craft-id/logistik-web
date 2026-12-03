@@ -7,7 +7,12 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
-import { writeWithDropdowns } from "@/lib/excel/dropdowns";
+import {
+  byCode,
+  byName,
+  codeOf,
+  writeWithDropdowns,
+} from "@/lib/excel/dropdowns";
 import { SAMPLE_ID_FLOOR } from "@/lib/excel/import-sheet";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { customerInput, readable, writableBranch } from "./parties";
@@ -71,7 +76,7 @@ export function parseCustomerFile(bytes: Uint8Array) {
     const line = headerAt + index + 2;
     const bad = (message: string) => invalid(`Baris ${line}: ${message}`);
     const code = (i: number) => {
-      const t = text(r[i]);
+      const t = codeOf(text(r[i]));
       if (!t) return undefined;
       if (!/^[1-9]\d{0,8}$/.test(t))
         bad(`${CUSTOMER_COLUMNS[i]} harus angka bulat.`);
@@ -279,7 +284,7 @@ export async function customerWorkbook(actor: AccessActor, withData: boolean) {
       steps: [
         "Isi sheet Customer mulai di bawah judul kolom. Jangan mengubah judul kolom.",
         "Unique adalah nomor customer. Memakai nomor yang sudah ada berarti memperbarui customer itu; nomor baru menambah customer.",
-        "Kolom kode (Kode Kabupaten, Kode Marketing, Kode Branch, Termin) diisi angka dari sheet Keterangan. Kolom Kabupaten hanya catatan.",
+        'Kabupaten: pilih nama dari dropdown, Kode Kabupaten terisi otomatis. Kode Marketing, Kode Branch, dan Termin: pilih "kode - nama" dari dropdown atau ketik kodenya. Daftar lengkap ada di sheet Keterangan.',
         "Simpan sebagai .xlsx lalu unggah di halaman Import Customer.",
       ],
       columns: [
@@ -354,12 +359,11 @@ export async function customerWorkbook(actor: AccessActor, withData: boolean) {
   );
   // Title row, header row, then data from row 3 (an export may be longer).
   const span: [number, number] = [3, 2 + Math.max(MAX_ROWS, rows.length)];
-  const ids = (list: { id: number }[]) => list.map((x) => x.id);
   return writeWithDropdowns(book, "Customer", [
-    { column: 4, rows: span, title: "Kabupaten", values: ids(regencies) },
-    { column: 10, rows: span, title: "Marketing", values: ids(marketing) },
-    { column: 11, rows: span, title: "Cabang", values: ids(branches) },
-    { column: 12, rows: span, title: "Termin", values: ids(terms) },
+    byName(5, 4, span, "Kabupaten", regencies),
+    byCode(10, span, "Marketing", marketing),
+    byCode(11, span, "Cabang", branches),
+    byCode(12, span, "Termin", terms),
     { column: 13, rows: span, title: "POD", values: [0, 1] },
   ]);
 }

@@ -13,7 +13,7 @@ import {
 import { readable } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
-import { writeWithDropdowns } from "@/lib/excel/dropdowns";
+import { byName, nameLabels, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import {
   appendGuideSheets,
   type GuideColumn,
@@ -874,6 +874,9 @@ const AWB_GUIDE: GuideColumn[] = [
   },
 ];
 
+/** Pickup BY name for Pickup Kode 0 (customer brings the goods). */
+const PICKUP_AT_OFFICE = "Delivery to Office";
+
 /** Template with the provider's two sheets; codes come from LMS masters. */
 export async function awbTemplate(actor: AccessActor) {
   assertPermission(actor, "create", "transaction");
@@ -907,6 +910,9 @@ export async function awbTemplate(actor: AccessActor) {
         take: 5000,
       }),
     ]);
+  // Sample row: each name is the dropdown label of the code next to it.
+  const label = (list: { id: number; name: string }[], at: number) =>
+    nameLabels(list)[at] ?? "";
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet([
     [...AWB_COLUMNS],
@@ -914,19 +920,19 @@ export async function awbTemplate(actor: AccessActor) {
       "CONTOH001",
       "REF-1",
       "2026-11-27",
-      "Delivery to Office",
+      PICKUP_AT_OFFICE,
       0,
-      "Asal",
+      label(branches, 0),
       branches[0]?.id ?? "",
-      "Tujuan",
+      label(branches, 1),
       branches[1]?.id ?? "",
       "",
       "",
-      "",
+      label(modes, 0),
       modes[0]?.id ?? "",
-      "",
+      label(services, 0),
       services[0]?.id ?? "",
-      "",
+      label(goods, 0),
       goods[0]?.id ?? "",
       1,
       0,
@@ -946,7 +952,7 @@ export async function awbTemplate(actor: AccessActor) {
       0,
       0,
       0,
-      "",
+      label(costs, 0),
       costs[0]?.id ?? "",
       "",
       "CONTOH001",
@@ -967,7 +973,7 @@ export async function awbTemplate(actor: AccessActor) {
         "Membuat banyak AWB sekaligus dari satu file Excel. Setiap baris menjadi satu AWB.",
       steps: [
         "Isi sheet Import AWB mulai dari baris di bawah judul kolom. Baris contoh boleh diganti atau dihapus.",
-        "Kolom bertanda Code diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan dan tidak dibaca.",
+        "Pilih nama dari dropdown di kolom Pickup BY, Origin, Destination, Customer, Moda, Service, Doc/Pack, dan Jenis Pembayaran; kolom Code di sebelahnya terisi otomatis. Bisa juga mengetik kode langsung di kolom Code (daftar di sheet Keterangan).",
         "Satu AWB satu baris. Untuk dimensi per koli, isi tabel di kanan (kolom Connote No. sampai Actual Weight), satu baris per koli.",
         "Simpan sebagai .xlsx lalu unggah di halaman Import AWB. Jangan mengubah judul kolom.",
       ],
@@ -1002,22 +1008,21 @@ export async function awbTemplate(actor: AccessActor) {
       },
     ],
   );
-  // Rows 2.. are AWB rows; dimension rows only use the right-hand table.
-  const rows: [number, number] = [2, MAX_SHEET_ROWS + 1];
-  const ids = (list: { id: number }[]) => list.map((x) => x.id);
+  // The dropdowns sit on the name columns (Origin, Moda, ...); a formula
+  // writes the code into the Code column next to it, which the import reads.
+  // One AWB per row, so the first MAX_ROWS rows below the header.
+  const rows: [number, number] = [2, MAX_ROWS + 1];
   return writeWithDropdowns(book, "Import AWB", [
-    {
-      column: COL.pickupCourier,
-      rows,
-      title: "Pickup Kode",
-      values: [0, ...ids(couriers)],
-    },
-    { column: COL.origin, rows, title: "Cabang", values: ids(branches) },
-    { column: COL.destination, rows, title: "Cabang", values: ids(branches) },
-    { column: COL.customer, rows, title: "Customer", values: ids(customers) },
-    { column: COL.mode, rows, title: "Moda", values: ids(modes) },
-    { column: COL.service, rows, title: "Service", values: ids(services) },
-    { column: COL.goods, rows, title: "Doc/Pack", values: ids(goods) },
+    byName(COL.pickupCourier - 1, COL.pickupCourier, rows, "Pickup BY", [
+      { id: 0, name: PICKUP_AT_OFFICE },
+      ...couriers,
+    ]),
+    byName(COL.origin - 1, COL.origin, rows, "Cabang", branches),
+    byName(COL.destination - 1, COL.destination, rows, "Cabang", branches),
+    byName(COL.customer - 1, COL.customer, rows, "Customer", customers),
+    byName(COL.mode - 1, COL.mode, rows, "Moda", modes),
+    byName(COL.service - 1, COL.service, rows, "Service", services),
+    byName(COL.goods - 1, COL.goods, rows, "Doc/Pack", goods),
     {
       column: COL.insured,
       rows,
@@ -1025,11 +1030,6 @@ export async function awbTemplate(actor: AccessActor) {
       values: ["Y", "N"],
       style: "warning",
     },
-    {
-      column: COL.costType,
-      rows,
-      title: "Jenis Pembayaran",
-      values: ids(costs),
-    },
+    byName(COL.costType - 1, COL.costType, rows, "Jenis Pembayaran", costs),
   ]);
 }

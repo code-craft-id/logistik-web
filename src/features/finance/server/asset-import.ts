@@ -9,6 +9,7 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { accountingWrite } from "./accounting";
 
@@ -31,7 +32,32 @@ export const ASSET_COLUMNS = [
 ] as const;
 const MAX_ROWS = 500;
 
-export function assetTemplate() {
+/** Lists for the Assets template dropdowns. */
+export async function assetTemplateLists() {
+  const [categories, branches] = await Promise.all([
+    prisma.finAssetCategory.findMany({
+      where: { active: true, deletedAt: null },
+      select: { name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.branch.findMany({
+      where: { deletedAt: null },
+      select: { code: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return {
+    categories: categories.map((c) => c.name),
+    branches: branches.map((b) => ({ id: b.code, name: b.name })),
+  };
+}
+
+export function assetTemplate(
+  lists: { categories: string[]; branches: { id: string; name: string }[] } = {
+    categories: [],
+    branches: [],
+  },
+) {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(
     book,
@@ -44,7 +70,7 @@ export function assetTemplate() {
       "Menambah aset baru dari satu file Excel. Satu baris satu aset. Import hanya menambah, tidak mengubah aset yang sudah ada.",
     steps: [
       "Isi sheet Assets mulai di baris 2, di bawah judul kolom. Jangan mengubah judul kolom.",
-      "Kategori dan Kode Cabang diisi nama atau kode, bukan angka ID.",
+      'Kategori: pilih nama dari dropdown. Kode Cabang: pilih "kode - nama" dari dropdown atau ketik kodenya.',
       "Simpan sebagai .xlsx lalu unggah di halaman Import Aset.",
     ],
     columns: [
@@ -109,7 +135,18 @@ export function assetTemplate() {
       "Satu baris salah membatalkan seluruh file. Pesan kesalahan menyebut nomor baris.",
     ],
   });
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  // Header row, then data from row 2. Categories are matched by name.
+  const span: [number, number] = [2, 1 + MAX_ROWS];
+  return writeWithDropdowns(book, "Assets", [
+    {
+      column: 1,
+      rows: span,
+      title: "Kategori",
+      values: lists.categories,
+      style: "warning",
+    },
+    byCode(2, span, "Cabang", lists.branches),
+  ]);
 }
 
 const text = (v: unknown) =>
@@ -167,7 +204,7 @@ export async function importAssets(actor: AccessActor, bytes: Uint8Array) {
           invalid(`Baris ${index + 2}: ${message}`);
         const categoryId = category.get(text(r[1]).toUpperCase());
         if (!categoryId) bad(`Kategori "${text(r[1])}" tidak ditemukan.`);
-        const code = text(r[2]).toUpperCase();
+        const code = codeOf(text(r[2])).toUpperCase();
         const branchId = code ? branch.get(code) : undefined;
         if (code && !branchId) bad(`Kode Cabang "${code}" tidak ditemukan.`);
         try {

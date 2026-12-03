@@ -7,7 +7,12 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
-import { writeWithDropdowns } from "@/lib/excel/dropdowns";
+import {
+  byCode,
+  byName,
+  codeOf,
+  writeWithDropdowns,
+} from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 import { readable, writableBranch } from "./parties";
 
@@ -80,7 +85,7 @@ export function parseTariffFile(bytes: Uint8Array, pricing: TariffPricing) {
     if (!r || (!text(r[0]) && !text(r[1]))) continue;
     const line = headerAt + index + 2;
     const whole = (i: number) => {
-      const t = text(r[i]);
+      const t = codeOf(text(r[i]));
       if (!/^[1-9]\d{0,8}$/.test(t))
         invalid(`Baris ${line}: ${columns[i]} harus angka bulat.`);
       return Number(t);
@@ -349,7 +354,7 @@ export async function tariffWorkbook(
       steps: [
         "Isi sheet Tarif mulai di bawah judul kolom. Jangan mengubah judul kolom.",
         "Unique adalah nomor tarif. Memakai nomor yang sudah ada berarti memperbarui tarif itu.",
-        "Kolom bertanda ID atau Code diisi angka dari sheet Keterangan. Kolom nama di sebelahnya hanya catatan.",
+        'Pilih nama di kolom Service, Moda By, Asal Code (Branch Office), dan Tujuan dari dropdown; kolom ID/Code di sebelahnya terisi otomatis. ID Customer: pilih "kode - nama" atau ketik kodenya. Daftar lengkap ada di sheet Keterangan.',
         "Simpan sebagai .xlsx lalu unggah di halaman Import Tarif.",
       ],
       columns: [
@@ -381,7 +386,7 @@ export async function tariffWorkbook(
           name: "Asal (Branch Office)",
           need: "Wajib",
           format: "Angka",
-          note: "Isi kode cabang asal (kolom ke-8). Kolom Asal Code di sebelah kirinya tidak dibaca.",
+          note: "Kode cabang asal (kolom ke-8), terisi otomatis dari nama cabang yang dipilih di kolom Asal Code di sebelah kirinya.",
         },
         {
           name: "Tujuan Code",
@@ -415,12 +420,14 @@ export async function tariffWorkbook(
   );
   // Title row, header row, then data from row 3 (an export may be longer).
   const span: [number, number] = [3, 2 + Math.max(MAX_ROWS, rows.length)];
-  const ids = (list: { id: number }[]) => list.map((x) => x.id);
+  // Name columns get the dropdown; the ID/Code column next to each is filled.
+  // "Asal Code (Branch Office)" holds the origin name, "Asal (Branch
+  // Office)" the code the import reads (provider layout).
   return writeWithDropdowns(book, "Tarif", [
-    { column: 1, rows: span, title: "Customer", values: ids(customers) },
-    { column: 3, rows: span, title: serviceTitle, values: ids(services) },
-    { column: 5, rows: span, title: "Moda", values: ids(modes) },
-    { column: 7, rows: span, title: "Cabang", values: ids(branches) },
-    { column: 9, rows: span, title: "Cabang", values: ids(branches) },
+    byCode(1, span, "Customer", customers),
+    byName(2, 3, span, serviceTitle, services),
+    byName(4, 5, span, "Moda", modes),
+    byName(6, 7, span, "Cabang", branches),
+    byName(8, 9, span, "Cabang", branches),
   ]);
 }

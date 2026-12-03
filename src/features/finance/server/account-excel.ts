@@ -9,7 +9,12 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
-import { writeWithDropdowns } from "@/lib/excel/dropdowns";
+import {
+  byCode,
+  codeOf,
+  type DropdownItem,
+  writeWithDropdowns,
+} from "@/lib/excel/dropdowns";
 import { appendGuideSheets, type GuideSpec } from "@/lib/excel/template-guide";
 import { accountKind } from "../accounting-contracts";
 import { accountingWrite } from "./accounting";
@@ -168,7 +173,53 @@ const ACCOUNT_GUIDE: GuideSpec = {
   ],
 };
 
-export function accountTemplate() {
+type AccountLists = Record<
+  "categories" | "parents" | "plCategories" | "branches",
+  DropdownItem[]
+>;
+
+/** Code lists for the Perkiraan template dropdowns. */
+export async function accountTemplateLists(): Promise<AccountLists> {
+  const live = { deletedAt: null };
+  const pick = { code: true, name: true } as const;
+  const order = { code: "asc" as const };
+  const [categories, parents, plCategories, branches] = await Promise.all([
+    prisma.finCategory.findMany({
+      where: { ...live, kind: "ACCOUNT" },
+      select: pick,
+      orderBy: order,
+    }),
+    prisma.finAccount.findMany({
+      where: live,
+      select: pick,
+      orderBy: order,
+      take: 5000,
+    }),
+    prisma.finPlCategory.findMany({
+      where: live,
+      select: pick,
+      orderBy: order,
+    }),
+    prisma.branch.findMany({ where: live, select: pick, orderBy: order }),
+  ]);
+  const items = (list: { code: string; name: string }[]) =>
+    list.map((x) => ({ id: x.code, name: x.name }));
+  return {
+    categories: items(categories),
+    parents: items(parents),
+    plCategories: items(plCategories),
+    branches: items(branches),
+  };
+}
+
+export function accountTemplate(
+  lists: AccountLists = {
+    categories: [],
+    parents: [],
+    plCategories: [],
+    branches: [],
+  },
+) {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(
     book,
@@ -202,6 +253,10 @@ export function accountTemplate() {
       values: accountKind.options,
       style: "warning",
     },
+    byCode(4, span, "Kategori Akun", lists.categories),
+    byCode(5, span, "Akun Induk", lists.parents),
+    byCode(6, span, "Kategori Rugi Laba", lists.plCategories),
+    byCode(7, span, "Cabang", lists.branches),
     { column: 8, title: "Kas/Bank", ...yesNo },
     { column: 9, title: "Tampil", ...yesNo },
     { column: 10, title: "Aktif", ...yesNo },
@@ -299,10 +354,10 @@ export async function importAccounts(actor: AccessActor, bytes: Uint8Array) {
         };
         const code = text(r[0]);
         if (!code) bad("Kode Akun wajib diisi.");
-        const categoryId = category.get(text(r[4]).toUpperCase());
+        const categoryId = category.get(codeOf(text(r[4])).toUpperCase());
         if (!categoryId)
           bad(`Kode Kategori Akun "${text(r[4])}" tidak ditemukan.`);
-        const parentCode = text(r[5]);
+        const parentCode = codeOf(text(r[5]));
         const parentId = parentCode
           ? (
               await tx.finAccount.findFirst({
@@ -315,11 +370,11 @@ export async function importAccounts(actor: AccessActor, bytes: Uint8Array) {
           bad(
             `Kode Induk "${parentCode}" tidak ditemukan (isi induk di baris sebelumnya).`,
           );
-        const plCode = text(r[6]).toUpperCase();
+        const plCode = codeOf(text(r[6])).toUpperCase();
         const plCategoryId = plCode ? pl.get(plCode) : undefined;
         if (plCode && !plCategoryId)
           bad(`Kode Kategori Rugi Laba "${text(r[6])}" tidak ditemukan.`);
-        const branchCode = text(r[7]).toUpperCase();
+        const branchCode = codeOf(text(r[7])).toUpperCase();
         const branchId = branchCode ? branch.get(branchCode) : undefined;
         if (branchCode && !branchId)
           bad(`Kode Cabang "${text(r[7])}" tidak ditemukan.`);

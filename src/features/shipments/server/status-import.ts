@@ -7,6 +7,7 @@ import { ModulError, transactionScope } from "@/features/modul/server/common";
 import { writeProof } from "@/features/modul/server/proof";
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
 
 /**
@@ -127,9 +128,7 @@ export function parseStatusFile(bytes: Uint8Array, name: string) {
     received: String(r[2] ?? "")
       .trim()
       .slice(0, 150),
-    status: String(r[3] ?? "")
-      .trim()
-      .replace(/^0+(?=\d)/, ""),
+    status: codeOf(String(r[3] ?? "").trim()).replace(/^0+(?=\d)/, ""),
     remarks: String(r[4] ?? "")
       .trim()
       .slice(0, 500),
@@ -308,8 +307,19 @@ export async function applyStatusRows(
   return results;
 }
 
+/** Status choices for the template: 2 and 1 first, then journey codes. */
+export async function statusTemplateCodes() {
+  const journey = await journeyStatuses();
+  return [
+    ...Object.entries(CODES)
+      .reverse()
+      .map(([code, c]) => ({ id: code, name: c.label })),
+    ...[...journey.values()].map((s) => ({ id: s.code, name: s.name })),
+  ];
+}
+
 /** Template workbook with the provider's columns and one sample row. */
-export function statusTemplate() {
+export function statusTemplate(codes: { id: string; name: string }[] = []) {
   const sheet = XLSX.utils.aoa_to_sheet([
     IMPORT_HEADERS,
     [
@@ -329,7 +339,7 @@ export function statusTemplate() {
       "Memperbarui status banyak AWB sekaligus (diterima atau retur) dari satu file Excel. Satu baris satu AWB.",
     steps: [
       "Isi sheet Import Status mulai di bawah judul kolom. Baris contoh boleh diganti. Jangan mengubah judul kolom.",
-      "Status diisi angka, bukan nama: 2 = diterima, 1 = retur.",
+      'Status: pilih "kode - nama" dari dropdown atau ketik angkanya: 2 = diterima, 1 = retur.',
       "Simpan sebagai .xlsx lalu unggah di halaman Status Pengantaran.",
     ],
     columns: [
@@ -364,5 +374,7 @@ export function statusTemplate() {
       "Sheet Petunjuk ini boleh dibiarkan; import hanya membaca sheet pertama.",
     ],
   });
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeWithDropdowns(book, "Import Status", [
+    byCode(3, [2, MAX_ROWS + 1], "Status", codes),
+  ]);
 }

@@ -1,4 +1,7 @@
-import { assetTemplate } from "@/features/finance/server/asset-import";
+import {
+  assetTemplate,
+  assetTemplateLists,
+} from "@/features/finance/server/asset-import";
 import { excelResponse } from "@/features/finance/server/excel-response";
 import {
   assertPermission,
@@ -12,6 +15,6 @@ export async function GET() {
     const current = await currentIdentity();
     if (!current) throw new IdentityError("UNAUTHENTICATED", 401);
     assertPermission(current.actor, "manage", "finance_account");
-    return assetTemplate();
+    return assetTemplate(await assetTemplateLists());
   });
 }
