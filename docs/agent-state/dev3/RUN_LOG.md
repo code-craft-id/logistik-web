@@ -934,3 +934,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - Owner clarified the fuller guide is for the help chat AI. Facts taken from Prisma relations and existing help text; added 14 topics and 5 search tests.
 - `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 815/816 (pre-existing `tests/ui/foundation.test.ts`); `next build` pass.
 
+## 2026-12-03 18:30 WIB — Excel Divisi Logistik dihapus (base 918d412)
+
+- Owner first noted no Excel on Divisi Logistik (tools existed but need create rights); an .xlsx upgrade was started, then the owner asked to remove the feature. In-progress edit reverted; personnel Excel files and tests deleted; workspace no longer renders import tools.
+- `tsc --noEmit` pass (after clearing stale `.next` types); `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 803/804; integration 218/219; `next build` pass.
+

@@ -1,3 +1,8 @@
+## 2026-12-03 18:30 WIB — handoff (Excel Divisi Logistik dihapus)
+
+- Personnel Excel removed by owner request; tell Dev 1 (their DEV1-2026-10-25 note still describes it).
+- Do not push without owner OK (Production). No assistant attribution lines in commits.
+
 ## 2026-12-03 17:10 WIB — handoff (Petunjuk data dan relasi)
 
 - Standing owner rule: each change updates the Petunjuk sheets (`GuideSpec.data/related`, `guide-data.ts`) and `src/features/help/knowledge.ts` in the same commit.

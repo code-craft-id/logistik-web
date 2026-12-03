@@ -198,3 +198,11 @@ Source: owner chat 2026-12-03 ("Panduan buatkan lebih lengkap dari penjelasan da
 | Petunjuk sections | DONE (engineering) | New "DATA YANG DIPAKAI" table (Data, Diambil dari menu, Untuk apa di file ini, Hubungan dengan fitur lain) and "HUBUNGAN DENGAN FITUR LAIN" (what happens after import) on all 10 template guides. Master descriptions live once in `guide-data.ts`. Text states current behavior only (for example Tarif Customer/Vendor not yet used for pricing, asset depreciation not posted). |
 | Help chat data topics | DONE (engineering) | Owner asked the fuller data/relation guide for the help chat AI. `src/features/help/knowledge-data.ts` adds 14 topics (setup order, data relation map, cabang, area, divisi, layanan/moda, jenis barang/biaya/termin, kendaraan, vendor, shipment status, customer/penerima, three tariff kinds, akun/cost centre, nonaktif vs hapus), appended to `helpEntries` so both the AI material and the local search use them. Current behavior only; unused tariffs stated as such. |
 
+## 2026-12-03 — Excel Divisi Logistik dihapus (owner)
+
+Source: owner chat 2026-12-03 ("Fitur excel di divisi logistik hilangkan").
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Personnel Excel | CONFIRMED (owner) | Template download and .xls import for Marketing, Driver and Kurir removed: UI tools, route `/logistics/division/template/[kind]`, server actions, service, spreadsheet parser, contracts and their tests. Records are added one by one with Tambah. Supersedes the personnel import in `docs/decisions/DEV1-2026-10-25.md` (Dev 1 record left unchanged; Dev 1 to be told). No schema or data change; existing personnel and audit events stay. |
+

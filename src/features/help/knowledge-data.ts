@@ -83,7 +83,7 @@ export const dataEntries: HelpEntry[] = [
       "data kurir",
     ],
     answer:
-      "Master Data > Divisi Logistik. Marketing (Pemasaran): penanggung jawab customer (kolom Marketing di Customer) dan dipilih per AWB di Entry AWB. Kurir: menjemput dan mengantar; dipakai sebagai Pickup BY di AWB, kurir booking (ditugaskan dan scan jemput), kurir manifest (kolom Driver di Cek Transit/Inbound) dan kurir DRS; hasil kerjanya tampil di Harian Kurir dan Laporan Detail Kurir. Driver: pengemudi di DRS (Kurir Kota) dan POD Kembali. Ketiganya bisa dimiliki cabang: pengguna cabang memilih orang dari cabangnya (atau yang tidak terikat cabang), dan kurir booking harus dari cabang asal booking.",
+      "Master Data > Divisi Logistik. Marketing (Pemasaran): penanggung jawab customer (kolom Marketing di Customer) dan dipilih per AWB di Entry AWB. Kurir: menjemput dan mengantar; dipakai sebagai Pickup BY di AWB, kurir booking (ditugaskan dan scan jemput), kurir manifest (kolom Driver di Cek Transit/Inbound) dan kurir DRS; hasil kerjanya tampil di Harian Kurir dan Laporan Detail Kurir. Driver: pengemudi di DRS (Kurir Kota) dan POD Kembali. Ketiganya bisa dimiliki cabang: pengguna cabang memilih orang dari cabangnya (atau yang tidak terikat cabang), dan kurir booking harus dari cabang asal booking. Divisi Logistik tidak punya template, import atau export Excel: data Marketing, Driver dan Kurir ditambah satu per satu lewat tombol Tambah.",
     href: "/logistics/division",
   },
   {

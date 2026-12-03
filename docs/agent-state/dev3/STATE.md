@@ -1,3 +1,9 @@
+## Latest checkpoint: 2026-12-03 18:30 WIB — Excel Divisi Logistik dihapus
+
+- Branch `dev3/ready-for-review`; 918d412 pushed (Vercel success). This change local until the owner OKs a push.
+- Done: personnel Excel removed on owner request; help topic "Divisi Logistik" says there is no Excel.
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 803/804 (pre-existing `foundation`); integration 218/219 (pre-existing `modul-workflows`); build pass.
+
 ## Latest checkpoint: 2026-12-03 17:45 WIB — help chat data topics
 
 - Branch `dev3/ready-for-review`; 1576848 (Petunjuk) and this commit local until the owner OKs a push.
