@@ -27,6 +27,8 @@ const records: { kind: MasterKind; id: number }[] = [];
 let companyId: number, officeId: number, adminId: number, operatorId: number;
 const service = (id: number) =>
   createMasterDataService(db, () => loadAccessActor(db, id));
+// License plates are unique (2026-11-27): every fixture vehicle gets its own.
+let plate = 0;
 function input(kind: MasterKind): Record<string, unknown> {
   return {
     ...Object.fromEntries(
@@ -34,17 +36,19 @@ function input(kind: MasterKind): Record<string, unknown> {
         field.key,
         field.key === "name"
           ? `FAKE MASTER ${tag} ${kind}`
-          : field.type === "boolean"
-            ? false
-            : field.type === "date" || field.type === "choice"
-              ? null
-              : field.type === "integer"
-                ? 2026
-                : field.type === "email"
-                  ? `${tag}@example.invalid`
-                  : kind === "postal_code"
-                    ? `F${tag}`
-                    : "INVALID-FAKE",
+          : field.key === "licensePlate"
+            ? `FK${Date.now() % 1e9}${++plate}`.slice(0, 20)
+            : field.type === "boolean"
+              ? false
+              : field.type === "date" || field.type === "choice"
+                ? null
+                : field.type === "integer"
+                  ? 2026
+                  : field.type === "email"
+                    ? `${tag}@example.invalid`
+                    : kind === "postal_code"
+                      ? `F${tag}`
+                      : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
       ]),
     ),
     status: "ACTIVE",
@@ -153,11 +157,12 @@ afterAll(async () => {
   await db.shipmentStatus.deleteMany({
     where: { id: { in: ids("shipment_status") } },
   });
-  await db.province.deleteMany({ where: { id: { in: ids("province") } } });
-  await db.regency.deleteMany({ where: { id: { in: ids("regency") } } });
-  await db.district.deleteMany({ where: { id: { in: ids("district") } } });
+  // Children before parents: kelurahan, kecamatan, kode pos, kabupaten.
   await db.village.deleteMany({ where: { id: { in: ids("village") } } });
+  await db.district.deleteMany({ where: { id: { in: ids("district") } } });
   await db.postalCode.deleteMany({ where: { id: { in: ids("postal_code") } } });
+  await db.regency.deleteMany({ where: { id: { in: ids("regency") } } });
+  await db.province.deleteMany({ where: { id: { in: ids("province") } } });
   await db.transportMode.deleteMany({
     where: { id: { in: ids("transport_mode") } },
   });
@@ -208,6 +213,185 @@ describe("Dev 1 persisted reference data", () => {
     await expect(
       service(adminId).list("goods_type", { sortDirection: "unsupported" }),
     ).rejects.toThrow();
+  });
+  it("links a regency to a province and a branch, refusing inactive ones", async () => {
+    const admin = service(adminId);
+    const province = await db.province.create({
+      data: { name: `FAKE PROV ${tag}` },
+    });
+    const closed = await db.province.create({
+      data: { name: `FAKE PROV OFF ${tag}`, status: "INACTIVE" },
+    });
+    records.push(
+      { kind: "province", id: province.id },
+      { kind: "province", id: closed.id },
+    );
+    const base = {
+      name: `FAKE REG ${tag}`,
+      initialAirport: " cgk ",
+      provinceId: province.id,
+      branchId: branches[0],
+      status: "ACTIVE",
+    };
+    const made = await admin.save("regency", null, base);
+    records.push({ kind: "regency", id: made.id });
+    const [row] = (
+      await admin.list("regency", { search: base.name, pageSize: 1 })
+    ).items as Record<string, unknown>[];
+    expect(row).toMatchObject({
+      initialAirport: "CGK",
+      provinceId: province.id,
+      provinceIdLabel: province.name,
+      branchId: branches[0],
+      branchIdLabel: `FAKE ${tag} 0`,
+    });
+    expect(
+      (await admin.detail("regency", made.id)) as Record<string, unknown>,
+    ).toMatchObject({ provinceIdLabel: province.name });
+    await expect(
+      admin.save("regency", null, {
+        ...base,
+        name: `${base.name} 2`,
+        provinceId: closed.id,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
+    // Choices for the form list active provinces only.
+    const choices = await admin.choices("regency", "province", {
+      search: `FAKE PROV`,
+      pageSize: 50,
+    });
+    expect(choices.items.map((item) => item.id)).toContain(province.id);
+    expect(choices.items.map((item) => item.id)).not.toContain(closed.id);
+    await expect(
+      admin.choices("district", "province", {}),
+    ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
+  });
+  it("links kecamatan to kabupaten and kelurahan to kecamatan and kode pos", async () => {
+    const admin = service(adminId);
+    const province = await db.province.create({
+      data: { name: `FAKE PROV H ${tag}` },
+    });
+    const regency = await db.regency.create({
+      data: { name: `FAKE REG H ${tag}`, provinceId: province.id },
+    });
+    const postal = await db.postalCode.create({ data: { code: "99998" } });
+    const shut = await db.postalCode.create({
+      data: { code: "99997", status: "INACTIVE" },
+    });
+    records.push(
+      { kind: "province", id: province.id },
+      { kind: "regency", id: regency.id },
+      { kind: "postal_code", id: postal.id },
+      { kind: "postal_code", id: shut.id },
+    );
+    const district = await admin.save("district", null, {
+      name: `FAKE KEC ${tag}`,
+      regencyId: regency.id,
+      status: "ACTIVE",
+    });
+    records.push({ kind: "district", id: district.id });
+    const village = await admin.save("village", null, {
+      name: `FAKE KEL ${tag}`,
+      districtId: district.id,
+      postalCodeId: postal.id,
+      status: "ACTIVE",
+    });
+    records.push({ kind: "village", id: village.id });
+    const [row] = (
+      await admin.list("village", { search: `FAKE KEL ${tag}`, pageSize: 1 })
+    ).items as Record<string, unknown>[];
+    expect(row).toMatchObject({
+      provinceLabel: province.name,
+      regencyLabel: regency.name,
+      districtIdLabel: `FAKE KEC ${tag}`,
+      postalCodeIdLabel: "99998",
+    });
+    expect(
+      (await admin.detail("village", village.id)) as Record<string, unknown>,
+    ).toMatchObject({
+      districtIdLabel: `FAKE KEC ${tag}, ${regency.name}`,
+      postalCodeIdLabel: "99998",
+    });
+    const [kec] = (
+      await admin.list("district", { search: `FAKE KEC ${tag}`, pageSize: 1 })
+    ).items as Record<string, unknown>[];
+    expect(kec).toMatchObject({
+      provinceLabel: province.name,
+      regencyIdLabel: regency.name,
+    });
+    await expect(
+      admin.save("village", null, {
+        name: `FAKE KEL ${tag} 2`,
+        districtId: null,
+        postalCodeId: shut.id,
+        status: "ACTIVE",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
+    // Choices name the kabupaten, since kecamatan names repeat.
+    const kecChoices = await admin.choices("village", "district", {
+      search: `FAKE KEC ${tag}`,
+    });
+    expect(kecChoices.items).toEqual([
+      { id: district.id, name: `FAKE KEC ${tag}, ${regency.name}` },
+    ]);
+    const codes = await admin.choices("village", "postal_code", {
+      search: "9999",
+    });
+    expect(codes.items.map((item) => item.name)).toContain("99998");
+    expect(codes.items.map((item) => item.name)).not.toContain("99997");
+    await expect(admin.choices("village", "branch", {})).rejects.toMatchObject({
+      code: "INVALID_REFERENCE",
+    });
+  });
+  it("links the Kepmendagri data by code, with postal codes per kelurahan", async () => {
+    const [row] = (
+      await service(adminId).list("village", {
+        search: "11.01.01.2001",
+        pageSize: 1,
+      })
+    ).items as Record<string, unknown>[];
+    expect(row).toMatchObject({
+      provinceLabel: "Aceh",
+      regencyLabel: "Kabupaten Aceh Selatan",
+      districtIdLabel: "Bakongan",
+      postalCodeIdLabel: "23773",
+    });
+    expect(
+      await db.village.count({
+        where: {
+          code: { not: null },
+          OR: [{ districtId: null }, { postalCodeId: null }],
+        },
+      }),
+    ).toBe(0);
+    expect(
+      await db.district.count({
+        where: { code: { not: null }, regencyId: null },
+      }),
+    ).toBe(0);
+  });
+  it("ships the Kepmendagri area data with codes, searchable by code", async () => {
+    const admin = service(adminId);
+    const aceh = await admin.list("province", { search: "11", pageSize: 5 });
+    expect(aceh.items).toContainEqual(
+      expect.objectContaining({ code: "11", name: "Aceh" }),
+    );
+    const villages = await admin.list("village", {
+      search: "11.01.01.2001",
+      pageSize: 5,
+    });
+    expect(
+      villages.items.map((row) => [
+        (row as Record<string, unknown>).code,
+        row.name,
+      ]),
+    ).toEqual([["11.01.01.2001", "Keude Bakongan"]]);
+    expect(await db.regency.count({ where: { code: { not: null } } })).toBe(
+      514,
+    );
+    expect(await db.village.count({ where: { code: { not: null } } })).toBe(
+      83762,
+    );
   });
   it.each(
     masterKinds,

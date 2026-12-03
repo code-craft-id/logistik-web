@@ -269,6 +269,32 @@ describe("PLT-01 persistent groups and permission inheritance", () => {
       branchIds: [branches[0]],
     });
   });
+  it("hides the HELP_AI_ADMIN account from other administrators but not from itself", async () => {
+    const hidden = await db.user.findUniqueOrThrow({
+      where: { id: readerId },
+      select: { username: true },
+    });
+    process.env.HELP_AI_ADMIN = String(hidden.username);
+    try {
+      const search = { search: String(hidden.username) };
+      expect((await service(adminId).getUsers(search)).items).toEqual([]);
+      await expect(
+        service(adminId).getUserById(readerId),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        service(adminId).updateUser(readerId, { password: "FAKE-password-1" }),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(service(adminId).deleteUser(readerId)).rejects.toMatchObject(
+        {
+          status: 404,
+        },
+      );
+      process.env.HELP_AI_ADMIN = "";
+      expect((await service(adminId).getUsers(search)).items).toHaveLength(1);
+    } finally {
+      delete process.env.HELP_AI_ADMIN;
+    }
+  });
   it("revokes an entire group's permission live and does not infer privileges from its name", async () => {
     await service(adminId).updateUserGroup(readerGroupId, {
       name: `Administrator-${randomUUID().slice(0, 8)}`,
@@ -380,7 +406,7 @@ describe("PLT-01 persistent groups and permission inheritance", () => {
     expect(dto.group?.id).toBe(readerGroupId);
     expect(JSON.stringify(dto)).not.toMatch(/password|authAccounts|token/);
   });
-  it("retains a user's identity but blocks it and revokes sessions when disabled", async () => {
+  it("retains a user's identity but blocks it and revokes sessions when deleted", async () => {
     await db.session.create({
       data: {
         userId: memberId,
@@ -388,10 +414,25 @@ describe("PLT-01 persistent groups and permission inheritance", () => {
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
-    await service(adminId).deleteUser(memberId);
+    await service(adminId).updateUser(memberId, { status: "INACTIVE" });
+    // Inactive stays listed; deleted does not.
     expect(
-      (await db.user.findUniqueOrThrow({ where: { id: memberId } })).status,
-    ).toBe("INACTIVE");
+      (await service(adminId).getUsers({ pageSize: 100 })).items.map(
+        (entry) => entry.id,
+      ),
+    ).toContain(memberId);
+    await service(adminId).deleteUser(memberId);
+    const row = await db.user.findUniqueOrThrow({ where: { id: memberId } });
+    expect(row).toMatchObject({ status: "INACTIVE", groupId: null });
+    expect(row.deletedAt).not.toBeNull();
+    expect(
+      (await service(adminId).getUsers({ pageSize: 100 })).items.map(
+        (entry) => entry.id,
+      ),
+    ).not.toContain(memberId);
+    await expect(
+      service(adminId).updateUser(memberId, { status: "ACTIVE" }),
+    ).rejects.toMatchObject({ status: 404 });
     expect(await db.session.count({ where: { userId: memberId } })).toBe(0);
     await expect(service(memberId).getUsers({})).rejects.toMatchObject({
       status: 401,

@@ -1,6 +1,7 @@
 "use client";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadingState } from "@/components/patterns/content-state";
 import { SearchSelect } from "@/components/patterns/search-select";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +45,8 @@ export type ReferenceDefinition = {
   label: string;
   fields: ReferenceField[];
   status?: boolean;
+  /** Table columns when they differ from the form; shows `${key}Label` first. */
+  columns?: { key: string; label: string }[];
 };
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 export type ReferenceApi = {
@@ -120,12 +123,14 @@ export function ReferenceWorkspace({
         field.type === "choice" && fixedValues?.[field.key] === undefined,
     )
     .every((field) => choiceReady[field.key]);
-  const fields = config.fields.filter(
-    (field) =>
-      !field.private &&
-      field.table !== false &&
-      fixedValues?.[field.key] === undefined,
-  );
+  const fields: { key: string; label: string }[] =
+    config.columns ??
+    config.fields.filter(
+      (field) =>
+        !field.private &&
+        field.table !== false &&
+        fixedValues?.[field.key] === undefined,
+    );
   const [items, setItems] = useState<ReferenceRow[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
@@ -376,7 +381,7 @@ export function ReferenceWorkspace({
         </p>
       )}
       {loading ? (
-        <output>Memuat data…</output>
+        <LoadingState label="Memuat data…" />
       ) : error && editing === undefined && !removing ? (
         <Button
           className="min-h-11"

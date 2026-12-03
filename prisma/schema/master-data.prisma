@@ -1,10 +1,13 @@
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model Province {
+  regencies Regency[]
   deletedAt DateTime?    @map("deleted_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
   createdAt DateTime     @default(now()) @map("created_at")
   id        Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code      String?      @unique @db.VarChar(13)
   name      String       @db.VarChar(100)
   status    RecordStatus @default(ACTIVE)
 
@@ -13,52 +16,85 @@ model Province {
 }
 
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model Regency {
-  customers  Customer[]
+  customers      Customer[]
+  consignees     Consignee[]
+  districts      District[]
+  deletedAt      DateTime?    @map("deleted_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  id             Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code           String?      @unique @db.VarChar(13)
+  name           String       @db.VarChar(100)
+  status         RecordStatus @default(ACTIVE)
+  /// Web asli: kolom Initial Airport (kode bandara), diisi manual.
+  initialAirport String?      @map("initial_airport") @db.VarChar(10)
+  /// Web asli: kolom Provinsi pada Kabupaten.
+  provinceId     Int?         @map("province_id")
+  province       Province?    @relation(fields: [provinceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Web asli: Branch Group (kode cabang dari Kantor Cabang).
+  branchId       Int?         @map("branch_id")
+  branch         Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status])
+  @@index([name])
+  @@index([provinceId])
+  @@index([branchId])
+  @@map("regencies")
+}
+
+/// Area hierarchy (owner 2026-12-03, NEXT-STEPS-WILAYAH Langkah 3): links are
+/// filled from the Kemendagri code prefix only, never guessed from names.
+model District {
   consignees Consignee[]
+  villages   Village[]
   deletedAt  DateTime?    @map("deleted_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
   createdAt  DateTime     @default(now()) @map("created_at")
   id         Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code       String?      @unique @db.VarChar(13)
   name       String       @db.VarChar(100)
   status     RecordStatus @default(ACTIVE)
+  regencyId  Int?         @map("regency_id")
+  regency    Regency?     @relation(fields: [regencyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status])
-  @@map("regencies")
-}
-
-/// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
-model District {
-  deletedAt DateTime?    @map("deleted_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  createdAt DateTime     @default(now()) @map("created_at")
-  id        Int          @id @default(autoincrement())
-  name      String       @db.VarChar(100)
-  status    RecordStatus @default(ACTIVE)
-
-  @@index([status])
+  @@index([name])
+  @@index([regencyId])
   @@map("districts")
 }
 
-/// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Kelurahan: one postal code each; a postal code is shared by many kelurahan
+/// (owner 2026-12-04).
 model Village {
-  deletedAt DateTime?    @map("deleted_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  createdAt DateTime     @default(now()) @map("created_at")
-  id        Int          @id @default(autoincrement())
-  name      String       @db.VarChar(100)
-  status    RecordStatus @default(ACTIVE)
+  consignees   Consignee[]
+  deletedAt    DateTime?    @map("deleted_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  id           Int          @id @default(autoincrement())
+  /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
+  code         String?      @unique @db.VarChar(13)
+  name         String       @db.VarChar(100)
+  status       RecordStatus @default(ACTIVE)
+  districtId   Int?         @map("district_id")
+  district     District?    @relation(fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postalCodeId Int?         @map("postal_code_id")
+  postalCode   PostalCode?  @relation(fields: [postalCodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status])
+  @@index([name])
+  @@index([districtId])
+  @@index([postalCodeId])
   @@map("villages")
 }
 
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model PostalCode {
+  villages  Village[]
   deletedAt DateTime?    @map("deleted_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
   createdAt DateTime     @default(now()) @map("created_at")
@@ -67,22 +103,25 @@ model PostalCode {
   status    RecordStatus @default(ACTIVE)
 
   @@index([status])
+  @@index([code])
   @@map("postal_codes")
 }
 
 model Driver {
-  deletedAt           DateTime?    @map("deleted_at")
-  updatedAt           DateTime     @updatedAt @map("updated_at")
-  createdAt           DateTime     @default(now()) @map("created_at")
-  id                  Int          @id @default(autoincrement())
-  name                String       @db.VarChar(100)
+  deliverySheets      DeliverySheet[]
+  podReturns          PodReturn[]
+  deletedAt           DateTime?       @map("deleted_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  id                  Int             @id @default(autoincrement())
+  name                String          @db.VarChar(100)
   address             String
-  nationalIdNumber    String       @map("national_id_number") @db.VarChar(20)
-  driverLicenseNumber String       @map("driver_license_number") @db.VarChar(20)
-  phone               String       @db.VarChar(20)
-  branchId            Int?         @map("branch_id")
-  branch              Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  status              RecordStatus @default(ACTIVE)
+  nationalIdNumber    String          @map("national_id_number") @db.VarChar(20)
+  driverLicenseNumber String          @map("driver_license_number") @db.VarChar(20)
+  phone               String          @db.VarChar(20)
+  branchId            Int?            @map("branch_id")
+  branch              Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status              RecordStatus    @default(ACTIVE)
 
   @@index([branchId])
   @@index([status])
@@ -90,19 +129,22 @@ model Driver {
 }
 
 model Courier {
-  deletedAt        DateTime?    @map("deleted_at")
-  updatedAt        DateTime     @updatedAt @map("updated_at")
-  createdAt        DateTime     @default(now()) @map("created_at")
-  id               Int          @id @default(autoincrement())
-  name             String       @db.VarChar(100)
-  address          String
-  nationalIdNumber String       @map("national_id_number") @db.VarChar(20)
-  phone            String       @db.VarChar(20)
-  branchId         Int?         @map("branch_id")
-  branch           Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  status           RecordStatus @default(ACTIVE)
-  transactions     Transaction[]
-  manifests        Manifest[]
+  deliverySheets     DeliverySheet[]
+  bookings           Booking[]       @relation("BookingCourier")
+  pickupTransactions Transaction[]   @relation("TransactionPickupCourier")
+  deletedAt          DateTime?       @map("deleted_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  id                 Int             @id @default(autoincrement())
+  name               String          @db.VarChar(100)
+  address            String
+  nationalIdNumber   String          @map("national_id_number") @db.VarChar(20)
+  phone              String          @db.VarChar(20)
+  branchId           Int?            @map("branch_id")
+  branch             Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status             RecordStatus    @default(ACTIVE)
+  transactions       Transaction[]
+  manifests          Manifest[]
 
   @@index([branchId])
   @@index([status])
@@ -110,15 +152,19 @@ model Courier {
 }
 
 model TransportMode {
+  vendorTariffs    VendorTariff[]
+  customerTariffs  CustomerTariff[]
+  bookings         Booking[]         @relation("BookingTransportMode")
   deletedAt        DateTime?         @map("deleted_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
   createdAt        DateTime          @default(now()) @map("created_at")
   id               Int               @id @default(autoincrement())
   name             String            @db.VarChar(100)
-  /// DRAFT: Legacy text maintenance approved by coordinator in chat, 2026-10-25. Numeric interpretation remains TBD, D-26; never calculate charges from this field.
+  /// DRAFT: legacy text (2026-10-25), D-26. OBSERVED 2026-11-19 and owner-approved for the Dimensi volume only (P x L x T cm / divider), pending Dev 2 review; non-numeric or zero disables it.
   divider          String            @db.VarChar(100)
   status           RecordStatus      @default(ACTIVE)
   deliveryServices DeliveryService[]
+  transactions     Transaction[]
 
   @@index([status])
   @@map("transport_modes")
@@ -139,6 +185,10 @@ model ServiceCategory {
 
 /// Service dictionary only; this is not an operational delivery model.
 model DeliveryService {
+  vendorTariffs     VendorTariff[]
+  customerTariffs   CustomerTariff[]
+  bookings          Booking[]        @relation("BookingDeliveryService")
+  tariffs           Tariff[]
   deletedAt         DateTime?        @map("deleted_at")
   updatedAt         DateTime         @updatedAt @map("updated_at")
   createdAt         DateTime         @default(now()) @map("created_at")
@@ -149,6 +199,7 @@ model DeliveryService {
   transportModeId   Int?             @map("transport_mode_id")
   transportMode     TransportMode?   @relation(fields: [transportModeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   status            RecordStatus     @default(ACTIVE)
+  transactions      Transaction[]
 
   @@index([serviceCategoryId])
   @@index([transportModeId])
@@ -157,25 +208,29 @@ model DeliveryService {
 }
 
 model GoodsType {
-  deletedAt DateTime?    @map("deleted_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  createdAt DateTime     @default(now()) @map("created_at")
-  id        Int          @id @default(autoincrement())
-  name      String       @db.VarChar(100)
-  status    RecordStatus @default(ACTIVE)
+  bookings     Booking[]     @relation("BookingGoodsType")
+  deletedAt    DateTime?     @map("deleted_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(100)
+  status       RecordStatus  @default(ACTIVE)
+  transactions Transaction[]
 
   @@index([status])
   @@map("goods_types")
 }
 
 model CostType {
-  customers Customer[]
-  deletedAt DateTime?    @map("deleted_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  createdAt DateTime     @default(now()) @map("created_at")
-  id        Int          @id @default(autoincrement())
-  name      String       @db.VarChar(100)
-  status    RecordStatus @default(ACTIVE)
+  bookings     Booking[]     @relation("BookingCostType")
+  customers    Customer[]
+  transactions Transaction[]
+  deletedAt    DateTime?     @map("deleted_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(100)
+  status       RecordStatus  @default(ACTIVE)
 
   @@index([status])
   @@map("cost_types")
@@ -196,31 +251,42 @@ model Term {
 }
 
 model Vehicle {
-  deletedAt              DateTime?     @map("deleted_at")
-  updatedAt              DateTime      @updatedAt @map("updated_at")
-  createdAt              DateTime      @default(now()) @map("created_at")
-  id                     Int           @id @default(autoincrement())
-  name                   String        @db.VarChar(100)
-  truckingTypeId         Int?          @map("trucking_type_id")
-  truckingType           TruckingType? @relation(fields: [truckingTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  code                   String?         @unique @db.VarChar(50)
+  bodyType               String?         @map("body_type") @db.VarChar(100)
+  brand                  String?         @db.VarChar(100)
+  plateColor             String?         @map("plate_color") @db.VarChar(50)
+  length                 Decimal?        @db.Decimal(10, 2)
+  width                  Decimal?        @db.Decimal(10, 2)
+  height                 Decimal?        @db.Decimal(10, 2)
+  share                  VehicleShare?
+  charterOrders          CharterOrder[]
+  deliverySheets         DeliverySheet[]
+  deletedAt              DateTime?       @map("deleted_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+  createdAt              DateTime        @default(now()) @map("created_at")
+  id                     Int             @id @default(autoincrement())
+  name                   String          @db.VarChar(100)
+  truckingTypeId         Int?            @map("trucking_type_id")
+  truckingType           TruckingType?   @relation(fields: [truckingTypeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   year                   Int
-  licensePlate           String        @map("license_plate") @db.VarChar(20)
-  registrationHolderName String        @map("registration_holder_name") @db.VarChar(100)
-  registrationNumber     String        @map("registration_number") @db.VarChar(50)
-  registrationDate       DateTime?     @map("registration_date") @db.Date
-  cylinderCapacity       String        @map("cylinder_capacity") @db.VarChar(50)
-  color                  String        @db.VarChar(50)
-  insuranceName          String        @map("insurance_name") @db.VarChar(100)
-  insuranceExpiry        DateTime?     @map("insurance_expiry") @db.Date
+  licensePlate           String          @map("license_plate") @db.VarChar(20)
+  registrationHolderName String          @map("registration_holder_name") @db.VarChar(100)
+  registrationNumber     String          @map("registration_number") @db.VarChar(50)
+  registrationDate       DateTime?       @map("registration_date") @db.Date
+  cylinderCapacity       String          @map("cylinder_capacity") @db.VarChar(50)
+  color                  String          @db.VarChar(50)
+  insuranceName          String          @map("insurance_name") @db.VarChar(100)
+  insuranceExpiry        DateTime?       @map("insurance_expiry") @db.Date
   description            String
-  chassisNumber          String        @map("chassis_number") @db.VarChar(100)
-  engineNumber           String        @map("engine_number") @db.VarChar(100)
-  status                 RecordStatus  @default(ACTIVE)
-  serviceTrucking        Boolean       @default(false) @map("service_trucking")
-  branchId               Int?          @map("branch_id")
-  branch                 Branch?       @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  chassisNumber          String          @map("chassis_number") @db.VarChar(100)
+  engineNumber           String          @map("engine_number") @db.VarChar(100)
+  status                 RecordStatus    @default(ACTIVE)
+  serviceTrucking        Boolean         @default(false) @map("service_trucking")
+  branchId               Int?            @map("branch_id")
+  branch                 Branch?         @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   manifests              Manifest[]
 
+  @@unique([licensePlate])
   @@index([truckingTypeId])
   @@index([branchId])
   @@index([status])
@@ -241,13 +307,14 @@ model VehicleType {
 }
 
 model TruckingType {
-  deletedAt DateTime?    @map("deleted_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  createdAt DateTime     @default(now()) @map("created_at")
-  id        Int          @id @default(autoincrement())
-  name      String       @db.VarChar(100)
-  status    RecordStatus @default(ACTIVE)
-  vehicles  Vehicle[]
+  customerTariffs CustomerTariff[]
+  deletedAt       DateTime?        @map("deleted_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  id              Int              @id @default(autoincrement())
+  name            String           @db.VarChar(100)
+  status          RecordStatus     @default(ACTIVE)
+  vehicles        Vehicle[]
 
   @@index([status])
   @@map("trucking_types")
@@ -263,31 +330,39 @@ model ShipmentStatus {
   name      String       @db.VarChar(100)
   status    RecordStatus @default(ACTIVE)
 
+  @@unique([code])
   @@index([status])
   @@map("shipment_statuses")
 }
 
 model Vendor {
-  deletedAt   DateTime?         @map("deleted_at")
-  id          Int               @id @default(autoincrement())
-  name        String
-  address1    String
-  address2    String
-  city        String
-  postalCode  String            @map("postal_code")
-  phone       String
-  fax         String
-  email       String
-  contactName String            @map("contact_name")
-  branch      String
-  status      RecordStatus      @default(ACTIVE)
-  services    VendorService[]
-  taxProfile  VendorTaxProfile?
-  accounting  VendorAccounting?
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
+  tariffs         VendorTariff[]
+  charterOrders   CharterOrder[]
+  finJournals     FinJournal[]      @relation("FinJournalVendor")
+  vendorProcesses VendorProcess[]
+  vendorBills     VendorBill[]
+  manifests       Manifest[]
+  deletedAt       DateTime?         @map("deleted_at")
+  id              Int               @id @default(autoincrement())
+  name            String
+  address1        String
+  address2        String
+  city            String
+  postalCode      String            @map("postal_code")
+  phone           String
+  fax             String
+  email           String
+  contactName     String            @map("contact_name")
+  branch          String
+  status          RecordStatus      @default(ACTIVE)
+  services        VendorService[]
+  taxProfile      VendorTaxProfile?
+  accounting      VendorAccounting?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
 
   @@index([status])
+  @@index([name])
   @@map("vendors")
 }
 
@@ -324,4 +399,31 @@ model VendorService {
   @@index([vendorId])
   @@index([status])
   @@map("vendor_services")
+}
+
+/// Vendor price list (provider pricelist import, OBSERVED 2026-11-27). A flat
+/// price uses nextPrice only. Reference data: not applied to vendor bills.
+model VendorTariff {
+  id                  Int             @id @default(autoincrement())
+  uniqueNo            Int             @unique @map("unique_no")
+  vendorId            Int             @map("vendor_id")
+  vendor              Vendor          @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deliveryServiceId   Int             @map("delivery_service_id")
+  deliveryService     DeliveryService @relation(fields: [deliveryServiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transportModeId     Int             @map("transport_mode_id")
+  transportMode       TransportMode   @relation(fields: [transportModeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  originBranchId      Int             @map("origin_branch_id")
+  originBranch        Branch          @relation("VendorTariffOrigin", fields: [originBranchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  destinationBranchId Int             @map("destination_branch_id")
+  destinationBranch   Branch          @relation("VendorTariffDestination", fields: [destinationBranchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  minWeight           Decimal?        @map("min_weight") @db.Decimal(10, 2)
+  firstPrice          Decimal?        @map("first_price") @db.Decimal(15, 2)
+  nextPrice           Decimal         @map("next_price") @db.Decimal(15, 2)
+  leadTimeDays        Int?            @map("lead_time_days")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  deletedAt           DateTime?       @map("deleted_at")
+
+  @@index([vendorId])
+  @@map("vendor_tariffs")
 }

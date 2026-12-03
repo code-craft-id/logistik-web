@@ -39,10 +39,39 @@ describe("SCH-01 preservation and adapter contract", () => {
   });
 
   it("keeps domain lifecycles, narrow keys, draft guards and auth exceptions", () => {
+    // FIN parent-owned rows and immutable events use their audited document lifecycle.
+    const parentOwned = ["FinInvoiceItem", "FinReservation", "FinLine"];
+    const immutable = [
+      "TicketMessage",
+      "FinReceipt",
+      "FinCommand",
+      "FinMapping",
+      "FinCost",
+      "FinClosedPeriod",
+      // Append-only koli scan log (Cek Transit / Cek Inbound).
+      "ManifestScan",
+      // Append-only agent deposit history (D-41).
+      "AgentDepositMovement",
+      // Append-only charter trip status history (D-43).
+      "CharterStatusLog",
+    ];
+    const noSoftDelete = [
+      ...parentOwned,
+      ...immutable,
+      "FinInvoice",
+      "FinJournal",
+      "FinCostState",
+      // Ready Truck offer: 1:1 with a vehicle, withdrawn via active=false.
+      "VehicleShare",
+    ];
     expect(source).not.toMatch(/\bBigInt\b|\/\/\/ (?:Prototype:|PII)/);
     for (const [, name, body] of models) {
-      expect(body, name).toMatch(/\bid\s+Int\s+@id/);
-      if (!["IdentityAuditEvent"].includes(name)) {
+      expect(body, name).toMatch(
+        ["FinReservation", "FinCostState"].includes(name)
+          ? /\btransactionId\s+Int\s+@id/
+          : /\bid\s+Int\s+@id/,
+      );
+      if (!["IdentityAuditEvent", ...parentOwned].includes(name)) {
         expect(body, name).toMatch(
           /\bcreatedAt\s+DateTime\s+@default\(now\(\)\)/,
         );
@@ -58,6 +87,8 @@ describe("SCH-01 preservation and adapter contract", () => {
           "IdentityAuditEvent",
           "ManifestItem",
           "DeliverySheetItem",
+          ...parentOwned,
+          ...immutable,
         ].includes(name)
       ) {
         expect(body, name).toMatch(/\bupdatedAt\s+DateTime\s+@updatedAt/);
@@ -75,12 +106,20 @@ describe("SCH-01 preservation and adapter contract", () => {
           "DeliverySheetItem",
           "TransactionStatusHistory",
           "DeliverySheet",
+          // D-37: one template row per kind is edited in place (switched off,
+          // never deleted); the outbox is a delivery log.
+          "WhatsAppTemplate",
+          "WhatsAppOutbox",
+          // Single configuration row, edited in place.
+          "HelpAiSetting",
+          ...noSoftDelete,
         ].includes(name)
       ) {
         expect(body, name).toMatch(/\bdeletedAt\s+DateTime\?/);
       }
     }
-    expect(source).toMatch(/DRAFT:.*D-27/);
+    // D-27: owner replaced the flat v1 dictionaries with a coded hierarchy.
+    expect(source).toMatch(/Hierarchy decided by owner 2026-12-03 \(D-27/);
     expect(source).toMatch(/DRAFT:.*D-26/);
     expect(source).toMatch(/DRAFT:.*D-11, D-13/);
     expectTypeOf<Vehicle["id"]>().toEqualTypeOf<number>();
