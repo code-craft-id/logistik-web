@@ -206,3 +206,14 @@ Source: owner chat 2026-12-03 ("Fitur excel di divisi logistik hilangkan").
 |---|---|---|
 | Personnel Excel | CONFIRMED (owner) | Template download and .xls import for Marketing, Driver and Kurir removed: UI tools, route `/logistics/division/template/[kind]`, server actions, service, spreadsheet parser, contracts and their tests. Records are added one by one with Tambah. Supersedes the personnel import in `docs/decisions/DEV1-2026-10-25.md` (Dev 1 record left unchanged; Dev 1 to be told). No schema or data change; existing personnel and audit events stay. |
 
+## 2026-12-03 — Menu dan Dashboard untuk kurir / grup tanpa hak Dashboard (owner)
+
+Source: owner chat 2026-12-03 with photos (kurir vs administrator: kurir menu dropdown wrong, "ubah menu jadi tengah", kurir dashboard looks like the old view).
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Kurir dashboard | DONE (owner request) | Users without `dashboard_report.view` no longer get the FND-03 "UI preview" overview; they get `BasicDashboard`: title plus Quick Action of every page their group may open (same filtered menu as the header), no statistics. Statistics rules unchanged. |
+| Dashboard menu item | DONE | Dashboard is always in the menu for an active signed-in user (it was hidden without `dashboard_report`). Inactive or anonymous actors still get no menu. |
+| More / previews | DONE | Signed-in non-admin users now get only the primary (provider) menu, like administrators; the "More" group (More previews, Provider inventory) is gone. Ticketing, already off the admin menu, is consistently off for everyone. |
+| Menu panels | CONFIRMED (owner) | Desktop menu panels open centred on the screen right under the header (`fixed top-15 left-1/2`), so menus near the edge are not cut off. |
+

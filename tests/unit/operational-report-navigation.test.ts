@@ -33,7 +33,8 @@ it("registers read-only rights and exposes exactly their implemented routes", ()
   // Manifest Vendor is now a live report under the same permission.
   expect(nav).toContain('"href":"/branch-reports/manifest-vendor"');
   expect(nav).not.toContain('"href":"/branch-reports/delivery"');
-  expect(nav).not.toContain('"href":"/dashboard"');
+  // Dashboard is always listed; its statistics still need dashboard_report.
+  expect(nav).toContain('"href":"/dashboard"');
   if (!actor.group) throw new Error("Missing fixture group");
   actor.group.permissions = [{ resource: "dashboard_report", action: "view" }];
   expect(JSON.stringify(accessibleNavigation(actor))).toContain(

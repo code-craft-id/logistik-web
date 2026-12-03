@@ -939,3 +939,9 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - Owner first noted no Excel on Divisi Logistik (tools existed but need create rights); an .xlsx upgrade was started, then the owner asked to remove the feature. In-progress edit reverted; personnel Excel files and tests deleted; workspace no longer renders import tools.
 - `tsc --noEmit` pass (after clearing stale `.next` types); `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 803/804; integration 218/219; `next build` pass.
 
+## 2026-12-03 19:20 WIB — menu dan dashboard kurir (base 79eb468)
+
+- Reproduced owner photos with local `demo_kurir`: FND-03 preview dashboard, "More" with previews, Modul panel cut off at the left edge (Radix List wrapper is the positioned ancestor).
+- Fix: `src/features/dashboard/components/basic-dashboard.tsx`, `accessible-navigation.ts` (primary menu only, Dashboard always), `app-shell.tsx` (centred fixed panels). Tests updated for the new menu rule (accessible-navigation, operational-report-navigation, ticketing-navigation, dashboard-landing).
+- `tsc --noEmit` pass; `biome check .` only pre-existing; `npm test` 803/804; integration 218/219; `next build` pass; screenshots kurir dashboard, kurir Modul, admin menus.
+

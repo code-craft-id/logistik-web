@@ -1,3 +1,9 @@
+## Latest checkpoint: 2026-12-03 19:20 WIB — menu dan dashboard kurir
+
+- Branch `dev3/ready-for-review`; 79eb468 (Excel Divisi dihapus) and this change local until the owner OKs a push.
+- Done: BasicDashboard for users without dashboard rights; Dashboard always in menu; no More group; centred menu panels; help topic `dashboard-tanpa-hak`.
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 803/804 (pre-existing `foundation`, same message on HEAD); integration 218/219 (pre-existing `modul-workflows`); build pass; demo_kurir and dev2_admin checked in the browser at 1440px.
+
 ## Latest checkpoint: 2026-12-03 18:30 WIB — Excel Divisi Logistik dihapus
 
 - Branch `dev3/ready-for-review`; 918d412 pushed (Vercel success). This change local until the owner OKs a push.

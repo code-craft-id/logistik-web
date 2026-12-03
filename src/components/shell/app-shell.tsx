@@ -53,6 +53,13 @@ const PREVIEW_ONLY_ROUTES = new Set([
   "/master-data/units",
 ]);
 
+/**
+ * Menu panels open in the middle of the screen, right under the header row
+ * (min-h-15), instead of under their trigger, so a menu near the left or
+ * right edge is never cut off.
+ */
+const CENTRED = "fixed top-15 left-1/2 mt-0 -translate-x-1/2";
+
 function DesktopNavigation({
   value,
   onValueChange,
@@ -98,7 +105,7 @@ function DesktopNavigation({
     return (
       <NavigationMenuContent
         aria-label={`${group.providerLabel} destinations`}
-        className={`left-1/2 -translate-x-1/2 p-2 ${wide ? "w-xl" : "w-64"}`}
+        className={`${CENTRED} p-2 ${wide ? "w-xl" : "w-64"}`}
       >
         <ul className={wide ? "columns-2 gap-2" : undefined}>
           {entries.map((entry) => (
@@ -131,11 +138,7 @@ function DesktopNavigation({
     >
       <NavigationMenuList>
         {primary.map((group) => (
-          <NavigationMenuItem
-            key={group.label}
-            value={group.label}
-            className="relative"
-          >
+          <NavigationMenuItem key={group.label} value={group.label}>
             {group.href ? (
               <NavigationMenuLink
                 asChild
@@ -157,13 +160,16 @@ function DesktopNavigation({
           </NavigationMenuItem>
         ))}
         {additional.length > 0 && (
-          <NavigationMenuItem value="supplementary" className="relative">
+          <NavigationMenuItem value="supplementary">
             <NavigationMenuTrigger
               data-active={current && additional.includes(current.group)}
             >
               More
             </NavigationMenuTrigger>
-            <NavigationMenuContent aria-label="Supplementary navigation">
+            <NavigationMenuContent
+              aria-label="Supplementary navigation"
+              className={CENTRED}
+            >
               <h2 className="px-3 pt-1 text-sm font-semibold">
                 Supplementary navigation
               </h2>

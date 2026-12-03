@@ -1,5 +1,6 @@
 import {
   type AccessActor,
+  activeActor,
   isAdministrator,
   permits,
 } from "@/features/identity/permissions";
@@ -8,7 +9,6 @@ import {
   type NavigationGroup,
   type NavigationLeaf,
   type NavigationSection,
-  navigation,
   navigationEntries,
   primaryNavigation,
 } from "./navigation";
@@ -157,9 +157,8 @@ export function accessibleNavigation(
     const { href, ...presentation } = item;
     return allowed(href) ? item : presentation;
   };
-  return (
-    showInventory ? primaryNavigation : navigation
-  ).flatMap<NavigationGroup>((group) => {
+  // Supplementary preview groups (More) are never shown to signed-in users.
+  return primaryNavigation.flatMap<NavigationGroup>((group) => {
     if (group.href === "/office") {
       const entries = [
         {
@@ -179,6 +178,8 @@ export function accessibleNavigation(
         ? [{ label: group.label, providerLabel: group.providerLabel, entries }]
         : [];
     }
+    // Dashboard is everyone's landing page (with or without its statistics).
+    if (group.href === "/dashboard") return activeActor(actor) ? [group] : [];
     if (group.href)
       return allowed(group.href)
         ? [group]

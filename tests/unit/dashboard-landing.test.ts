@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import DashboardPage from "../../src/app/(dashboard)/dashboard/page";
-import { DashboardOverview } from "../../src/features/dashboard/components/dashboard-overview";
+import { BasicDashboard } from "../../src/features/dashboard/components/basic-dashboard";
 import { OperationalReportPage } from "../../src/features/reports/operational/components/report-page";
 
 const { currentIdentity, redirect } = vi.hoisted(() => ({
@@ -39,7 +39,7 @@ it("keeps /dashboard reachable for users without dashboard_report rights", async
   currentIdentity.mockResolvedValue({
     actor: actor([{ resource: "ticket", action: "view" }]),
   });
-  expect((await render()).type).toBe(DashboardOverview);
+  expect((await render()).type).toBe(BasicDashboard);
 });
 
 it("shows operational counts only with dashboard_report.view", async () => {

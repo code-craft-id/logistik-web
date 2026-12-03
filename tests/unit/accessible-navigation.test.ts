@@ -82,7 +82,9 @@ describe("available navigation", () => {
       navigationDestinations(accessibleNavigation(actor(resources))).map(
         ({ item }) => item.href,
       );
+    // Dashboard is every signed-in user's landing page.
     expect(hrefs(["transaction"])).toEqual([
+      "/dashboard",
       "/transactions",
       "/transactions/void",
       // Status Pengantaran = Kelola Status Pengiriman (provider /shipment-status).
@@ -92,10 +94,14 @@ describe("available navigation", () => {
       "/agent-awb",
       "/agent-reports",
     ]);
-    expect(hrefs(["booking"])).toEqual(["/bookings"]);
-    expect(hrefs(["awb_change"])).toEqual(["/transactions/approvals"]);
-    expect(hrefs(["pod_return"])).toEqual(["/pod-returns"]);
+    expect(hrefs(["booking"])).toEqual(["/dashboard", "/bookings"]);
+    expect(hrefs(["awb_change"])).toEqual([
+      "/dashboard",
+      "/transactions/approvals",
+    ]);
+    expect(hrefs(["pod_return"])).toEqual(["/dashboard", "/pod-returns"]);
     expect(hrefs(["transaction_report"])).toEqual([
+      "/dashboard",
       "/branch-reports/transaction-details",
       "/branch-reports/rekap-transaksi",
       "/branch-reports/rekap-transaksi-harian",
@@ -111,9 +117,12 @@ describe("available navigation", () => {
   });
   it("prunes empty groups and includes only granted view routes", () => {
     const groups = accessibleNavigation(actor(["driver"]));
-    expect(groups.map((group) => group.label)).toEqual(["Master Data"]);
+    expect(groups.map((group) => group.label)).toEqual([
+      "Dashboard",
+      "Master Data",
+    ]);
     expect(navigationDestinations(groups).map(({ item }) => item.href)).toEqual(
-      ["/logistics/division"],
+      ["/dashboard", "/logistics/division"],
     );
     expect(accessibleNavigation(null)).toEqual([]);
     expect(
@@ -125,19 +134,23 @@ describe("available navigation", () => {
       navigationDestinations(
         accessibleNavigation(actor(["vendor_service"])),
       ).map(({ item }) => item.href),
-    ).toEqual(["/vendor"]);
+    ).toEqual(["/dashboard", "/vendor"]);
     expect(
       navigationDestinations(
         accessibleNavigation(actor(["marketing_person"])),
       ).map(({ item }) => item.href),
-    ).toEqual(["/logistics/division"]);
+    ).toEqual(["/dashboard", "/logistics/division"]);
   });
   it("honors configuration-only readers without requiring company view", () => {
     expect(
       navigationDestinations(accessibleNavigation(actor(["company_bank"]))).map(
         ({ item }) => item.href,
       ),
-    ).toEqual(["/office/company"]);
-    expect(accessibleNavigation(actor(["vendor_tax"]))).toEqual([]);
+    ).toEqual(["/dashboard", "/office/company"]);
+    expect(
+      navigationDestinations(accessibleNavigation(actor(["vendor_tax"]))).map(
+        ({ item }) => item.href,
+      ),
+    ).toEqual(["/dashboard"]);
   });
 });
