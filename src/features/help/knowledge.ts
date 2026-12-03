@@ -1,3 +1,5 @@
+import { dataEntries } from "./knowledge-data";
+
 /**
  * Single source of feature explanations for the in-app help chat.
  * Add or edit entries here; the chat searches titles, keywords and answers.
@@ -938,4 +940,5 @@ export const helpEntries: HelpEntry[] = [
     answer:
       "Chat ini menjawab dari daftar penjelasan fitur di aplikasi (tidak dikirim ke layanan luar). Riwayat chat tersimpan di browser Anda dan terhapus otomatis setelah 10 menit.",
   },
+  ...dataEntries,
 ];

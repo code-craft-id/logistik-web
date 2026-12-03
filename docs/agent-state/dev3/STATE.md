@@ -1,3 +1,9 @@
+## Latest checkpoint: 2026-12-03 17:45 WIB — help chat data topics
+
+- Branch `dev3/ready-for-review`; 1576848 (Petunjuk) and this commit local until the owner OKs a push.
+- Done: 14 help topics on master data and relations (`src/features/help/knowledge-data.ts`).
+- Checks: typecheck pass; lint only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 815/816 (pre-existing `foundation`); build pass.
+
 ## Latest checkpoint: 2026-12-03 17:10 WIB — Petunjuk: data dan relasi
 
 - Branch `dev3/ready-for-review`; f85b001 and 0a03bc4 pushed (Vercel success). This change is local until the owner OKs a push.

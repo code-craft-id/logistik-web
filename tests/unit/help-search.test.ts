@@ -16,6 +16,14 @@ describe("feature help chat", () => {
     ["kenapa akses ditolak", "users"],
     ["void invoice", "invoice"],
     ["barcode awb", "awb-detail"],
+    ["urutan isi data master awal", "data-urutan-setup"],
+    ["pembagi volume moda untuk apa", "data-layanan"],
+    ["beda tarif customer dan tarif vendor", "data-tarif"],
+    [
+      "jenis biaya cash kredit dipakai dimana",
+      "data-jenis-barang-biaya-termin",
+    ],
+    ["bedanya nonaktif dan hapus master", "data-nonaktif-hapus"],
   ])("answers %s with %s", (question, id) => {
     expect(searchHelp(question)[0]?.id).toBe(id);
   });

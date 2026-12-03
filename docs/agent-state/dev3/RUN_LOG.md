@@ -929,3 +929,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - Verification: 11 templates downloaded as dev2_admin, both sections present with header style and wrapping; AWB Petunjuk rendered in LibreOffice and sent to owner.
 - `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 810/811 (pre-existing `tests/ui/foundation.test.ts`); integration 226/227 (pre-existing `modul-workflows`); `next build` pass.
 
+## 2026-12-03 17:45 WIB — help chat data topics (base 1576848)
+
+- Owner clarified the fuller guide is for the help chat AI. Facts taken from Prisma relations and existing help text; added 14 topics and 5 search tests.
+- `tsc --noEmit` pass; `biome check .` only pre-existing `prisma/seed-migrasi.mjs`; `npm test` 815/816 (pre-existing `tests/ui/foundation.test.ts`); `next build` pass.
+
