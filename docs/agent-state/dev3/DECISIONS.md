@@ -321,3 +321,11 @@ Source: owner chat 2026-12-04: "Kelurahan nggak ada fitur excel", "Id kode pos n
 | Kelurahan Excel | CONFIRMED (owner, supersedes Langkah 3b for Kelurahan) | Village template, route `/logistics/areas/village-file` and import removed; Kelurahan is maintained with Tambah / Edit only. Kecamatan import stays (`src/features/imports/server/districts.ts`). |
 | Kode Pos Id | CONFIRMED (owner, supersedes Langkah 4 "List") | Kode Pos table shows Kode Pos only again; no Id column. |
 | Area CRUD | CONFIRMED (unchanged) | Tambah / Edit / Hapus / status stay on all five area tabs (b093c3a). |
+
+## 2026-12-04 — Owner: hanya Kabupaten yang punya Excel di Area Logistik
+
+Source: owner chat 2026-12-04: "Kecamatan nggak ada fitur excel, di area logistik cuma kabupaten yang ada fitur excel".
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Kecamatan Excel | CONFIRMED (owner, supersedes Langkah 3b) | District template route, import and test removed. Provinsi, Kecamatan, Kelurahan and Kode Pos are maintained with Tambah / Edit only; Kabupaten keeps Template Import + Import. Hierarchy links and forms from Langkah 3a stay. |

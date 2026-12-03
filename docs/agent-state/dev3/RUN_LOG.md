@@ -1001,3 +1001,4 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - 2026-12-04 Langkah 3b: Kecamatan/Kelurahan template + import. area-import.test 3/3; unit 815/816 (pre-existing foundation.test); integration 238/239 (pre-existing Rekap layout); next build OK; templates download 51 KB / 663 KB; no overflow at 375.
 - 2026-12-04 Langkah 4: Kode Pos list shows Id + Kode Pos. UI/help tests 35/35, master-data integration 35/35, build OK, screenshot 1440 checked, no overflow at 375.
 - 2026-12-04 Owner: removed Kelurahan Excel and Kode Pos Id column. district-import + master-data 38/38, unit 815/816 (pre-existing foundation.test), next build OK.
+- 2026-12-04 Owner: removed Kecamatan Excel; only Kabupaten has Excel in Area Logistik. master-data + regency-import 40/40, unit 815/816 (pre-existing foundation.test), next build OK.

@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   importConsigneesAction,
-  importDistrictsAction,
   importRegenciesAction,
   importVehiclesAction,
   importVendorTariffsAction,
@@ -26,11 +25,6 @@ const targets = {
     template: "/logistics/areas/regency-file",
     action: importRegenciesAction,
     button: "Import Kabupaten",
-  },
-  district: {
-    template: "/logistics/areas/district-file",
-    action: importDistrictsAction,
-    button: "Import Kecamatan",
   },
   vendorTariff: {
     template: "/vendor/tariff-file",

@@ -6,7 +6,6 @@ import { identityAction } from "@/features/identity/server/action";
 import { currentIdentity } from "@/features/identity/server/context";
 import { IMPORT_MAX_BYTES } from "@/lib/excel/import-sheet";
 import { importConsignees } from "./server/consignees";
-import { importDistricts } from "./server/districts";
 import { importRegencies } from "./server/regencies";
 import { importVehicles } from "./server/vehicles";
 import { importVendorTariffs } from "./server/vendor-tariffs";
@@ -55,9 +54,6 @@ export async function importVehiclesAction(form: FormData) {
 }
 export async function importRegenciesAction(form: FormData) {
   return run(form, "/logistics/areas", importRegencies);
-}
-export async function importDistrictsAction(form: FormData) {
-  return run(form, "/logistics/areas", importDistricts);
 }
 export async function importVendorTariffsAction(form: FormData) {
   return run(form, "/vendor", importVendorTariffs);
