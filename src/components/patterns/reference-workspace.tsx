@@ -45,6 +45,8 @@ export type ReferenceDefinition = {
   label: string;
   fields: ReferenceField[];
   status?: boolean;
+  /** Table columns when they differ from the form; shows `${key}Label` first. */
+  columns?: { key: string; label: string }[];
 };
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 export type ReferenceApi = {
@@ -121,12 +123,14 @@ export function ReferenceWorkspace({
         field.type === "choice" && fixedValues?.[field.key] === undefined,
     )
     .every((field) => choiceReady[field.key]);
-  const fields = config.fields.filter(
-    (field) =>
-      !field.private &&
-      field.table !== false &&
-      fixedValues?.[field.key] === undefined,
-  );
+  const fields: { key: string; label: string }[] =
+    config.columns ??
+    config.fields.filter(
+      (field) =>
+        !field.private &&
+        field.table !== false &&
+        fixedValues?.[field.key] === undefined,
+    );
   const [items, setItems] = useState<ReferenceRow[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");

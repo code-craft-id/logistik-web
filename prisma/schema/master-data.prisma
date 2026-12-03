@@ -1,5 +1,5 @@
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model Province {
   regencies Regency[]
   deletedAt DateTime?    @map("deleted_at")
@@ -16,10 +16,11 @@ model Province {
 }
 
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model Regency {
   customers      Customer[]
   consignees     Consignee[]
+  districts      District[]
   deletedAt      DateTime?    @map("deleted_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
   createdAt      DateTime     @default(now()) @map("created_at")
@@ -44,10 +45,11 @@ model Regency {
   @@map("regencies")
 }
 
-/// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Area hierarchy (owner 2026-12-03, NEXT-STEPS-WILAYAH Langkah 3): links are
+/// filled from the Kemendagri code prefix only, never guessed from names.
 model District {
   consignees Consignee[]
+  villages   Village[]
   deletedAt  DateTime?    @map("deleted_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
   createdAt  DateTime     @default(now()) @map("created_at")
@@ -56,33 +58,43 @@ model District {
   code       String?      @unique @db.VarChar(13)
   name       String       @db.VarChar(100)
   status     RecordStatus @default(ACTIVE)
+  regencyId  Int?         @map("regency_id")
+  regency    Regency?     @relation(fields: [regencyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status])
   @@index([name])
+  @@index([regencyId])
   @@map("districts")
 }
 
-/// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Kelurahan: one postal code each; a postal code is shared by many kelurahan
+/// (owner 2026-12-04).
 model Village {
-  consignees Consignee[]
-  deletedAt  DateTime?    @map("deleted_at")
-  updatedAt  DateTime     @updatedAt @map("updated_at")
-  createdAt  DateTime     @default(now()) @map("created_at")
-  id         Int          @id @default(autoincrement())
+  consignees   Consignee[]
+  deletedAt    DateTime?    @map("deleted_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  id           Int          @id @default(autoincrement())
   /// Kemendagri area code (e.g. 11.01.01.2001); null for rows entered by hand.
-  code       String?      @unique @db.VarChar(13)
-  name       String       @db.VarChar(100)
-  status     RecordStatus @default(ACTIVE)
+  code         String?      @unique @db.VarChar(13)
+  name         String       @db.VarChar(100)
+  status       RecordStatus @default(ACTIVE)
+  districtId   Int?         @map("district_id")
+  district     District?    @relation(fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postalCodeId Int?         @map("postal_code_id")
+  postalCode   PostalCode?  @relation(fields: [postalCodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status])
   @@index([name])
+  @@index([districtId])
+  @@index([postalCodeId])
   @@map("villages")
 }
 
 /// Flat dictionary maintenance approved by coordinator in chat, 2026-10-25.
-/// DRAFT: Hierarchy remains TBD, D-27; no parent relationships are inferred.
+/// Hierarchy decided by owner 2026-12-03 (D-27, Dev 3 DECISIONS); links come from Kemendagri codes.
 model PostalCode {
+  villages  Village[]
   deletedAt DateTime?    @map("deleted_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
   createdAt DateTime     @default(now()) @map("created_at")

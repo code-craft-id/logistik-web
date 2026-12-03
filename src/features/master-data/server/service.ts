@@ -46,6 +46,35 @@ export type MasterRow = {
   [key: string]: unknown;
 };
 /** Dev 1 reference dictionaries/personnel/vehicles only. No DRAFT, financial, or operational models. */
+/** List labels for the Provinsi > Kabupaten > Kecamatan > Kelurahan chain. */
+function areaChain(item: {
+  regency?: { name: string; province: { name: string } | null } | null;
+  district?: {
+    name: string;
+    regency: { name: string; province: { name: string } | null } | null;
+  } | null;
+  postalCode?: { code: string } | null;
+}) {
+  const regency = item.regency ?? item.district?.regency;
+  return {
+    provinceLabel: regency?.province?.name,
+    ...(item.regency ? { regencyIdLabel: item.regency.name } : {}),
+    ...(item.district
+      ? {
+          regencyLabel: item.district.regency?.name,
+          districtIdLabel: item.district.name,
+        }
+      : {}),
+    ...(item.postalCode ? { postalCodeIdLabel: item.postalCode.code } : {}),
+  };
+}
+/** Kecamatan names repeat across Indonesia, so choices name the Kabupaten. */
+function districtName(
+  value: { name: string; regency: { name: string } | null } | null,
+) {
+  if (!value) return undefined;
+  return value.regency ? `${value.name}, ${value.regency.name}` : value.name;
+}
 function referenceName(value: unknown) {
   return value &&
     typeof value === "object" &&
@@ -153,6 +182,24 @@ export function createMasterDataService(
         break;
       case "province":
         found = await tx.province.findFirst({
+          where: { id, ...activeStatus, deletedAt: null },
+          select: { id: true },
+        });
+        break;
+      case "regency":
+        found = await tx.regency.findFirst({
+          where: { id, ...activeStatus, deletedAt: null },
+          select: { id: true },
+        });
+        break;
+      case "district":
+        found = await tx.district.findFirst({
+          where: { id, ...activeStatus, deletedAt: null },
+          select: { id: true },
+        });
+        break;
+      case "postal_code":
+        found = await tx.postalCode.findFirst({
           where: { id, ...activeStatus, deletedAt: null },
           select: { id: true },
         });
@@ -501,6 +548,10 @@ export function createMasterDataService(
                 name: true,
                 updatedAt: true,
                 status: true,
+                regencyId: true,
+                regency: {
+                  select: { name: true, province: { select: { name: true } } },
+                },
               },
             }),
             db.district.count({ where: areaWhere }),
@@ -517,6 +568,20 @@ export function createMasterDataService(
                 name: true,
                 updatedAt: true,
                 status: true,
+                districtId: true,
+                postalCodeId: true,
+                postalCode: { select: { code: true } },
+                district: {
+                  select: {
+                    name: true,
+                    regency: {
+                      select: {
+                        name: true,
+                        province: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
               },
             }),
             db.village.count({ where: areaWhere }),
@@ -569,6 +634,7 @@ export function createMasterDataService(
           transportModeIdLabel: referenceName(item.transportMode),
           truckingTypeIdLabel: referenceName(item.truckingType),
           provinceIdLabel: referenceName(item.province),
+          ...areaChain(item as Parameters<typeof areaChain>[0]),
         })),
         pagination: {
           page,
@@ -801,8 +867,8 @@ export function createMasterDataService(
               branchIdLabel: referenceName(record.branch),
             };
           break;
-        case "district":
-          record = await db.district.findFirst({
+        case "district": {
+          const value = await db.district.findFirst({
             where: common,
             select: {
               id: true,
@@ -810,11 +876,17 @@ export function createMasterDataService(
               name: true,
               updatedAt: true,
               status: true,
+              regencyId: true,
+              regency: { select: { name: true } },
             },
           });
+          record = value
+            ? { ...value, regencyIdLabel: referenceName(value.regency) }
+            : null;
           break;
-        case "village":
-          record = await db.village.findFirst({
+        }
+        case "village": {
+          const value = await db.village.findFirst({
             where: common,
             select: {
               id: true,
@@ -822,9 +894,23 @@ export function createMasterDataService(
               name: true,
               updatedAt: true,
               status: true,
+              districtId: true,
+              district: {
+                select: { name: true, regency: { select: { name: true } } },
+              },
+              postalCodeId: true,
+              postalCode: { select: { code: true } },
             },
           });
+          record = value
+            ? {
+                ...value,
+                districtIdLabel: districtName(value.district),
+                postalCodeIdLabel: value.postalCode?.code,
+              }
+            : null;
           break;
+        }
         case "postal_code": {
           const value = await db.postalCode.findFirst({
             where: common,
@@ -1557,14 +1643,27 @@ export function createMasterDataService(
             }
             case "district": {
               const data = districtInput.parse(input);
-              if (
-                id !== null &&
-                !(await tx.district.findFirst({
-                  where: common,
-                  select: { id: true },
-                }))
-              )
+              const previous =
+                id === null
+                  ? null
+                  : await tx.district.findFirst({
+                      where: common,
+                      select: { status: true, regencyId: true },
+                    });
+              if (id !== null && !previous)
                 throw new IdentityError("NOT_FOUND", 404);
+              // An unchanged link to a now-inactive kabupaten may stay.
+              await reference(
+                tx,
+                "regency",
+                data.regencyId,
+                current,
+                previous !== null &&
+                  !(
+                    previous.status === "INACTIVE" && data.status === "ACTIVE"
+                  ) &&
+                  previous.regencyId === data.regencyId,
+              );
               if (
                 id !== null &&
                 version &&
@@ -1590,14 +1689,37 @@ export function createMasterDataService(
             }
             case "village": {
               const data = villageInput.parse(input);
-              if (
-                id !== null &&
-                !(await tx.village.findFirst({
-                  where: common,
-                  select: { id: true },
-                }))
-              )
+              const previous =
+                id === null
+                  ? null
+                  : await tx.village.findFirst({
+                      where: common,
+                      select: {
+                        status: true,
+                        districtId: true,
+                        postalCodeId: true,
+                      },
+                    });
+              if (id !== null && !previous)
                 throw new IdentityError("NOT_FOUND", 404);
+              // Unchanged links to now-inactive rows may stay.
+              const maintaining =
+                previous !== null &&
+                !(previous.status === "INACTIVE" && data.status === "ACTIVE");
+              await reference(
+                tx,
+                "district",
+                data.districtId,
+                current,
+                maintaining && previous?.districtId === data.districtId,
+              );
+              await reference(
+                tx,
+                "postal_code",
+                data.postalCodeId,
+                current,
+                maintaining && previous?.postalCodeId === data.postalCodeId,
+              );
               if (
                 id !== null &&
                 version &&
@@ -1867,6 +1989,9 @@ export function createMasterDataService(
           "trucking_type",
           "vendor",
           "province",
+          "regency",
+          "district",
+          "postal_code",
         ])
         .parse(inputType);
       const allowed: Record<string, string[]> = {
@@ -1877,6 +2002,8 @@ export function createMasterDataService(
         marketing_person: ["branch"],
         vehicle: ["branch", "trucking_type"],
         regency: ["province", "branch"],
+        district: ["regency"],
+        village: ["district", "postal_code"],
       };
       if (!allowed[kind]?.includes(type))
         throw new IdentityError("INVALID_REFERENCE", 400);
@@ -1945,6 +2072,55 @@ export function createMasterDataService(
             db.province.count({ where }),
           ]);
           break;
+        case "regency":
+          [items, total] = await Promise.all([
+            db.regency.findMany({ where, ...paging }),
+            db.regency.count({ where }),
+          ]);
+          break;
+        case "district":
+          [items, total] = await Promise.all([
+            db.district
+              .findMany({
+                where,
+                ...paging,
+                select: {
+                  id: true,
+                  name: true,
+                  regency: { select: { name: true } },
+                },
+              })
+              .then((rows) =>
+                rows.map((row) => ({
+                  id: row.id,
+                  name: districtName(row) ?? "",
+                })),
+              ),
+            db.district.count({ where }),
+          ]);
+          break;
+        case "postal_code": {
+          const codes = {
+            deletedAt: null,
+            status: "ACTIVE" as const,
+            ...(search ? { code: { startsWith: search } } : {}),
+          };
+          [items, total] = await Promise.all([
+            db.postalCode
+              .findMany({
+                where: codes,
+                skip: paging.skip,
+                take: paging.take,
+                orderBy: [{ code: "asc" }, { id: "asc" }],
+                select: { id: true, code: true },
+              })
+              .then((rows) =>
+                rows.map((row) => ({ id: row.id, name: row.code })),
+              ),
+            db.postalCode.count({ where: codes }),
+          ]);
+          break;
+        }
       }
       return {
         items,

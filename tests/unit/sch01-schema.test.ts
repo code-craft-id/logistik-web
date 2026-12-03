@@ -118,7 +118,8 @@ describe("SCH-01 preservation and adapter contract", () => {
         expect(body, name).toMatch(/\bdeletedAt\s+DateTime\?/);
       }
     }
-    expect(source).toMatch(/DRAFT:.*D-27/);
+    // D-27: owner replaced the flat v1 dictionaries with a coded hierarchy.
+    expect(source).toMatch(/Hierarchy decided by owner 2026-12-03 \(D-27/);
     expect(source).toMatch(/DRAFT:.*D-26/);
     expect(source).toMatch(/DRAFT:.*D-11, D-13/);
     expectTypeOf<Vehicle["id"]>().toEqualTypeOf<number>();

@@ -286,3 +286,12 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 | Rights / audit | DONE | Administrators with regency create rights only (shared master rule); each row writes REFERENCE_CREATED / REFERENCE_UPDATED. One transaction per file. |
 | Import key (update) | CONFIRMED (owner 2026-12-04, refines "Import key" above) | With no exact match, a file name without prefix is compared without "Kabupaten" / "Kota" (and "Administrasi"); one match is updated (official name kept), two (Kabupaten and Kota Bandung) are refused with both names. ~25 bare names are ambiguous in the Kepmendagri data. |
 | Postal code link | CONFIRMED (owner 2026-12-04) | Langkah 3: `villages.postal_code_id` → the distinct `postal_codes` rows (one postal code per village, one code shared by many villages). Table stays ~10.6k rows. |
+
+## 2026-12-04 — Wilayah Langkah 3a: hirarki wilayah (skema dan UI)
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Migration | DONE | `20261203200000_area_hierarchy`: nullable, indexed, ON DELETE RESTRICT FKs `districts.regency_id`, `villages.district_id`, `villages.postal_code_id`. Back-fill by Kemendagri code prefix only (province = code[:2], regency = code[:5], district = code[:8]); also fills the empty `regencies.province_id` of coded rows. Postal code per kelurahan from wilayah_kodepos (83,762 pairs, none with two codes), joined to the oldest live `postal_codes` row with that code. Only NULL links are filled; re-running changes nothing. Local: all coded rows linked; 30 uncoded districts / villages and 30 uncoded regencies stay unlinked (no name guessing). |
+| D-27 | UPDATED | PRD D-27 "flat v1" replaced by the owner's coded hierarchy (NEXT-STEPS-WILAYAH). DRAFT hierarchy guards in master-data.prisma and the SCH-01 test now name the owner decision. Dev 1 (domain owner) should be told. |
+| UI | DONE | Kecamatan form: Kabupaten choice. Kelurahan form: Kecamatan choice (label "Kecamatan, Kabupaten" since names repeat) and Kode Pos choice (search by leading digits). Tables: Kecamatan = Provinsi / Kabupaten / Kecamatan; Kelurahan = Provinsi / Kabupaten / Kecamatan / Kelurahan / Kode Pos. New optional `columns` on the reference definition for read-only chain columns. Unchanged links to since-inactive rows may stay (regency pattern). |
+| Excel | NEXT (3b) | No provider column evidence for Kecamatan / Kelurahan templates; 3b follows the Kabupaten pattern with an explicit parent column, as an ASSUMPTION for the owner to confirm. |

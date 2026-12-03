@@ -149,12 +149,17 @@ export const regencyInput = z.strictObject({
   branchId: identityId.nullable(),
   status,
 });
+/** Kecamatan belongs to one Kabupaten (owner 2026-12-03). */
 export const districtInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
+  regencyId: identityId.nullable(),
   status,
 });
+/** Kelurahan: Kecamatan and its one postal code (owner 2026-12-04). */
 export const villageInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
+  districtId: identityId.nullable(),
+  postalCodeId: identityId.nullable(),
   status,
 });
 export const postalCodeInput = z.strictObject({
@@ -177,7 +182,13 @@ export type MasterField = {
 };
 export const masterForms: Record<
   MasterKind,
-  { label: string; scoped: boolean; fields: MasterField[] }
+  {
+    label: string;
+    scoped: boolean;
+    fields: MasterField[];
+    /** Table columns when they differ from the form (read-only chain). */
+    columns?: { key: string; label: string }[];
+  }
 > = {
   service_category: {
     label: "Kategori Layanan",
@@ -523,6 +534,17 @@ export const masterForms: Record<
         required: true,
         maxLength: 100,
       },
+      {
+        key: "regencyId",
+        label: "Kabupaten",
+        type: "choice",
+        choice: "regency",
+      },
+    ],
+    columns: [
+      { key: "province", label: "Provinsi" },
+      { key: "regencyId", label: "Kabupaten" },
+      { key: "name", label: "Kecamatan" },
     ],
   },
   village: {
@@ -536,6 +558,25 @@ export const masterForms: Record<
         required: true,
         maxLength: 100,
       },
+      {
+        key: "districtId",
+        label: "Kecamatan",
+        type: "choice",
+        choice: "district",
+      },
+      {
+        key: "postalCodeId",
+        label: "Kode Pos",
+        type: "choice",
+        choice: "postal_code",
+      },
+    ],
+    columns: [
+      { key: "province", label: "Provinsi" },
+      { key: "regency", label: "Kabupaten" },
+      { key: "districtId", label: "Kecamatan" },
+      { key: "name", label: "Kelurahan" },
+      { key: "postalCodeId", label: "Kode Pos" },
     ],
   },
   postal_code: {
