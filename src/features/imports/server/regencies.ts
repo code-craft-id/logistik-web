@@ -24,11 +24,26 @@ import { cell, invalid, readRows, workbook } from "@/lib/excel/import-sheet";
  * Branch Group is the LMS branch id.
  */
 export const REGENCY_COLUMNS = [
-  "Unique No",
+  "Unique No.",
   "Nama Kabupaten",
   "Branch Group",
   "Status",
 ];
+/** LMS templates before 2026-12-04 wrote "Unique No" without the dot. */
+const OLD_COLUMNS = ["Unique No", ...REGENCY_COLUMNS.slice(1)];
+
+function regencyRows(bytes: Uint8Array) {
+  try {
+    return readRows(bytes, REGENCY_COLUMNS);
+  } catch (error) {
+    if (
+      error instanceof IdentityError &&
+      error.message.startsWith("Judul kolom tidak cocok")
+    )
+      return readRows(bytes, OLD_COLUMNS);
+    throw error;
+  }
+}
 const live = { deletedAt: null };
 const PREFIX = /^(KABUPATEN|KOTA)(\s+ADMINISTRASI)?\s+/;
 const bare = (key: string) => key.replace(PREFIX, "");
@@ -36,7 +51,7 @@ const bare = (key: string) => key.replace(PREFIX, "");
 export function parseRegencyFile(bytes: Uint8Array) {
   const numbers = new Set<number>();
   const names = new Set<string>();
-  return readRows(bytes, REGENCY_COLUMNS).map((r) => {
+  return regencyRows(bytes).map((r) => {
     const unique = r.required(r.whole(0), 0);
     if (numbers.has(unique)) r.bad(`Unique No ${unique} ganda di file.`);
     numbers.add(unique);
@@ -153,21 +168,34 @@ export async function regencyTemplate(actor: AccessActor) {
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });
+  // Same layout as the provider template: title row, header, and the
+  // "Ket" notes with Contoh Pengisian beside the table (owner 2026-12-04).
+  const side = (row: string[]) => ["", "", "", "", "", ...row];
   return workbook(
-    [REGENCY_COLUMNS],
+    [
+      ["Kabupaten"],
+      [...REGENCY_COLUMNS, "", "Ket:"],
+      side([
+        "1. Branch Group Silakan kode nya mengikuti kode yang ada di menu master kantor cabang",
+      ]),
+      side(["2. Status Y=aktif, N=nonaktif"]),
+      side(["Contoh Pengisian"]),
+      side(REGENCY_COLUMNS),
+      ["", "", "", "", "", "1", "Gianyar", "1", "Y"],
+    ],
     [["Cabang", branches]],
     {
       title: "Petunjuk Import Kabupaten",
       purpose:
         "Menambah atau memperbarui data kabupaten dari satu file Excel. Satu baris satu kabupaten.",
       steps: [
-        "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom. Contoh satu baris: 1 | Kabupaten Gianyar | 1 | Y.",
+        "Isi sheet Data mulai di bawah judul kolom. Jangan mengubah judul kolom. Contoh satu baris: 1 | Gianyar | 1 | Y (lihat Contoh Pengisian di samping tabel).",
         'Silakan kode nya mengikuti kode yang ada di menu master kantor cabang: pilih "kode - nama" di kolom Branch Group dari dropdown, atau ketik kodenya. Daftar Cabang ada di sheet Keterangan.',
         "Simpan sebagai .xlsx lalu unggah lewat tombol Import Kabupaten di Master Data > Area Logistik, tab Kabupaten.",
       ],
       columns: [
         {
-          name: "Unique No",
+          name: "Unique No.",
           need: "Wajib",
           format: "Angka bulat",
           note: "Nomor urut baris. Tidak boleh ganda di file; tidak mengubah ID di aplikasi.",
@@ -206,6 +234,6 @@ export async function regencyTemplate(actor: AccessActor) {
       ],
       listColumns: { Cabang: "Branch Group" },
     },
-    [{ list: "Cabang", column: 2, firstRow: 2 }],
+    [{ list: "Cabang", column: 2, firstRow: 3 }],
   );
 }

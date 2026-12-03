@@ -329,3 +329,13 @@ Source: owner chat 2026-12-04: "Kecamatan nggak ada fitur excel, di area logisti
 | Item | Status | Decision / consequence |
 |---|---|---|
 | Kecamatan Excel | CONFIRMED (owner, supersedes Langkah 3b) | District template route, import and test removed. Provinsi, Kecamatan, Kelurahan and Kode Pos are maintained with Tambah / Edit only; Kabupaten keeps Template Import + Import. Hierarchy links and forms from Langkah 3a stay. |
+
+## 2026-12-04 — Template Kabupaten mengikuti template web asli
+
+Source: owner screenshot of the provider Template Import Kabupaten, 2026-12-04 (OBSERVED).
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Header | DONE | Provider header is "Unique No." (with dot) under a "Kabupaten" title row. LMS template now writes the same; import reads "Unique No." and still accepts the older LMS "Unique No". |
+| Layout | DONE | Notes beside the table as provider: "Ket:", "1. Branch Group Silakan kode nya mengikuti kode yang ada di menu master kantor cabang", "2. Status Y=aktif, N=nonaktif", Contoh Pengisian 1 / Gianyar / 1 / Y. Side notes are ignored by the import. Branch Group dropdown now from row 3. The provider's example header shows "zz" for Branch Group (provider typo); LMS writes "Branch Group". |
+| Langkah 5 | OPEN | A provider export with filled rows is still needed to load Branch Group per kabupaten; the template screenshot has no data. |

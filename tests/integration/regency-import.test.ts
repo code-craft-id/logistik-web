@@ -204,6 +204,39 @@ describe("Kabupaten import", () => {
     ).toBe("0 kabupaten dibuat, 1 diperbarui.");
   });
 
+  it("reads the provider file layout and the older LMS header", async () => {
+    await db.regency.create({ data: { name: `Kabupaten ${tag}Lay` } });
+    // Title row above the header and "Ket" notes beside the data, as the
+    // provider template has them.
+    expect(
+      await lib.importRegencies(
+        actor(true),
+        file([
+          ["Kabupaten"],
+          [...lib.REGENCY_COLUMNS, "", "Ket:"],
+          [1, `${tag}Lay`, ids.branch, "N", "", "1. Branch Group ..."],
+          ["", "", "", "", "", "Contoh Pengisian"],
+          ["", "", "", "", "", 1, "Gianyar", 1, "Y"],
+        ]),
+      ),
+    ).toBe("0 kabupaten dibuat, 1 diperbarui.");
+    expect(
+      await lib.importRegencies(
+        actor(true),
+        file([
+          ["Unique No", "Nama Kabupaten", "Branch Group", "Status"],
+          [1, `${tag}Lay`, "", "Y"],
+        ]),
+      ),
+    ).toBe("0 kabupaten dibuat, 1 diperbarui.");
+    expect(
+      await db.regency.findFirst({
+        where: { name: `Kabupaten ${tag}Lay` },
+        select: { status: true, branchId: true },
+      }),
+    ).toEqual({ status: "ACTIVE", branchId: ids.branch });
+  });
+
   it("refuses a name that appears twice in the data", async () => {
     await db.regency.createMany({
       data: [{ name: `${tag} Kembar` }, { name: `${tag} kembar` }],
@@ -232,12 +265,15 @@ describe("Kabupaten import", () => {
       "Petunjuk",
       "Keterangan",
     ]);
-    const [header, ...rest] = XLSX.utils.sheet_to_json<unknown[]>(
+    const [title, header, ...rest] = XLSX.utils.sheet_to_json<unknown[]>(
       book.Sheets.Data,
-      { header: 1 },
+      { header: 1, blankrows: false },
     );
-    expect(header).toEqual(lib.REGENCY_COLUMNS);
-    expect(rest).toEqual([]);
+    // Provider layout: title row, header, notes beside the table only.
+    expect(title).toEqual(["Kabupaten"]);
+    expect(header?.slice(0, 4)).toEqual(lib.REGENCY_COLUMNS);
+    for (const row of rest)
+      expect((row as unknown[]).slice(0, 4).filter(Boolean)).toEqual([]);
     expect(
       JSON.stringify(XLSX.utils.sheet_to_json(book.Sheets.Petunjuk)),
     ).toContain(
