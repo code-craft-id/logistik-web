@@ -60,7 +60,7 @@ const MASTER = {
   kabupaten: {
     name: "Kabupaten",
     menu: "Master Data > Area Logistik > Kabupaten",
-    link: "Wilayah alamat; dipakai saat mencari dan mengelompokkan customer/penerima.",
+    link: "Wilayah alamat; dipakai saat mencari dan mengelompokkan customer/penerima. Di menu Kabupaten tiap kabupaten bisa diberi Provinsi, Cabang (Branch Group) dan Initial Airport.",
   },
   vendor: {
     name: "Vendor",

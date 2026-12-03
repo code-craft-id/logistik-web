@@ -48,7 +48,7 @@ function input(kind: MasterKind): Record<string, unknown> {
                     ? `${tag}@example.invalid`
                     : kind === "postal_code"
                       ? `F${tag}`
-                      : "INVALID-FAKE",
+                      : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
       ]),
     ),
     status: "ACTIVE",
@@ -157,8 +157,9 @@ afterAll(async () => {
   await db.shipmentStatus.deleteMany({
     where: { id: { in: ids("shipment_status") } },
   });
-  await db.province.deleteMany({ where: { id: { in: ids("province") } } });
+  // Regencies reference provinces and branches: remove them first.
   await db.regency.deleteMany({ where: { id: { in: ids("regency") } } });
+  await db.province.deleteMany({ where: { id: { in: ids("province") } } });
   await db.district.deleteMany({ where: { id: { in: ids("district") } } });
   await db.village.deleteMany({ where: { id: { in: ids("village") } } });
   await db.postalCode.deleteMany({ where: { id: { in: ids("postal_code") } } });
@@ -212,6 +213,58 @@ describe("Dev 1 persisted reference data", () => {
     await expect(
       service(adminId).list("goods_type", { sortDirection: "unsupported" }),
     ).rejects.toThrow();
+  });
+  it("links a regency to a province and a branch, refusing inactive ones", async () => {
+    const admin = service(adminId);
+    const province = await db.province.create({
+      data: { name: `FAKE PROV ${tag}` },
+    });
+    const closed = await db.province.create({
+      data: { name: `FAKE PROV OFF ${tag}`, status: "INACTIVE" },
+    });
+    records.push(
+      { kind: "province", id: province.id },
+      { kind: "province", id: closed.id },
+    );
+    const base = {
+      name: `FAKE REG ${tag}`,
+      initialAirport: " cgk ",
+      provinceId: province.id,
+      branchId: branches[0],
+      status: "ACTIVE",
+    };
+    const made = await admin.save("regency", null, base);
+    records.push({ kind: "regency", id: made.id });
+    const [row] = (
+      await admin.list("regency", { search: base.name, pageSize: 1 })
+    ).items as Record<string, unknown>[];
+    expect(row).toMatchObject({
+      initialAirport: "CGK",
+      provinceId: province.id,
+      provinceIdLabel: province.name,
+      branchId: branches[0],
+      branchIdLabel: `FAKE ${tag} 0`,
+    });
+    expect(
+      (await admin.detail("regency", made.id)) as Record<string, unknown>,
+    ).toMatchObject({ provinceIdLabel: province.name });
+    await expect(
+      admin.save("regency", null, {
+        ...base,
+        name: `${base.name} 2`,
+        provinceId: closed.id,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
+    // Choices for the form list active provinces only.
+    const choices = await admin.choices("regency", "province", {
+      search: `FAKE PROV`,
+      pageSize: 50,
+    });
+    expect(choices.items.map((item) => item.id)).toContain(province.id);
+    expect(choices.items.map((item) => item.id)).not.toContain(closed.id);
+    await expect(
+      admin.choices("district", "province", {}),
+    ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
   });
   it("ships the Kepmendagri area data with codes, searchable by code", async () => {
     const admin = service(adminId);

@@ -983,3 +983,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - Pulled owner commit 9b3e52d. `git revert --no-commit 50338a8` (Dev 3 state files kept at HEAD; help conflict resolved by hand). Local and test DB migrated.
 - tsc pass; biome clean; `npm test` 815/816 (pre-existing foundation); master-data integration 32/32; build pass; area page shows Tambah, Edit, Hapus at 1440/375, no overflow.
+
+## 2026-12-04 00:20 WIB — Wilayah Langkah 1 form Kabupaten (base df51cce: merge of owner handoff f615a6f / 1a575b1)
+
+- `contracts.ts` (regencyInput, masterForms.regency), `server/service.ts` (reference `province`, list/detail/save, choices). Help `data-area` and `guide-data.ts` kabupaten updated.
+- master-data integration 33/33 (new regency link test; cleanup order fixed: regencies before provinces; stale FAKE fixtures of an aborted run removed from logistik_web_test only). `npm test` 815/816 (pre-existing foundation). tsc pass; biome clean; build pass. Browser: edit Kabupaten Gianyar (local DB) with DPS / Bali / BANDUNG, list shows the three columns at 1440/768/375, no page overflow (table scrolls).

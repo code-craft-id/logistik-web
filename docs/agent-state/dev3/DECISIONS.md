@@ -268,3 +268,10 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 |---|---|---|
 | Area CRUD | CONFIRMED (owner, supersedes "Area data rights" above) | Commit 50338a8 reverted: Provinsi, Kabupaten, Kecamatan, Kelurahan and Kode Pos are again add / edit / delete / status like other shared masters (administrator + permission). The Kepmendagri data, hidden code and code search from 76dfe85 / 067a7bb stay; rows added by hand have no code. |
 | Owner schema 9b3e52d | NOTED | Owner added `initial_airport`, `province_id`, `branch_id` to regencies from their terminal; not wired into forms by Dev 3 (owner is editing). |
+
+## 2026-12-03 — Wilayah Langkah 1: form Kabupaten (NEXT-STEPS-WILAYAH.md)
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Kabupaten fields | DONE | Form and list show Initial Airport (text, max 10, stored upper-case, empty = null), Provinsi (choice `province`, active only) and Cabang (choice `branch`). Server validates both references in the same transaction; an unchanged link to a since-inactive province/branch may stay (vehicle pattern). Choices endpoint allows `regency: ["province", "branch"]`. |
+| Kode column | KEPT HIDDEN | NEXT-STEPS lists "Kode" among the provider columns, but the owner said earlier "Kolom kode nggak ditampilkan"; the code stays hidden and searchable. Ask owner if the provider column should come back. |

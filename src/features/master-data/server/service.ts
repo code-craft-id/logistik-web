@@ -151,6 +151,12 @@ export function createMasterDataService(
           select: { id: true },
         });
         break;
+      case "province":
+        found = await tx.province.findFirst({
+          where: { id, ...activeStatus, deletedAt: null },
+          select: { id: true },
+        });
+        break;
     }
     if (!found)
       throw new IdentityError(
@@ -474,6 +480,11 @@ export function createMasterDataService(
                 name: true,
                 updatedAt: true,
                 status: true,
+                initialAirport: true,
+                provinceId: true,
+                province: { select: { name: true } },
+                branchId: true,
+                branch: { select: { name: true } },
               },
             }),
             db.regency.count({ where: areaWhere }),
@@ -557,6 +568,7 @@ export function createMasterDataService(
           serviceCategoryIdLabel: referenceName(item.serviceCategory),
           transportModeIdLabel: referenceName(item.transportMode),
           truckingTypeIdLabel: referenceName(item.truckingType),
+          provinceIdLabel: referenceName(item.province),
         })),
         pagination: {
           page,
@@ -775,8 +787,19 @@ export function createMasterDataService(
               name: true,
               updatedAt: true,
               status: true,
+              initialAirport: true,
+              provinceId: true,
+              province: { select: { name: true } },
+              branchId: true,
+              branch: { select: { name: true } },
             },
           });
+          if (record)
+            record = {
+              ...record,
+              provinceIdLabel: referenceName(record.province),
+              branchIdLabel: referenceName(record.branch),
+            };
           break;
         case "district":
           record = await db.district.findFirst({
@@ -1478,14 +1501,37 @@ export function createMasterDataService(
             }
             case "regency": {
               const data = regencyInput.parse(input);
-              if (
-                id !== null &&
-                !(await tx.regency.findFirst({
-                  where: common,
-                  select: { id: true },
-                }))
-              )
+              const previous =
+                id === null
+                  ? null
+                  : await tx.regency.findFirst({
+                      where: common,
+                      select: {
+                        status: true,
+                        provinceId: true,
+                        branchId: true,
+                      },
+                    });
+              if (id !== null && !previous)
                 throw new IdentityError("NOT_FOUND", 404);
+              // An unchanged link to a now-inactive province or branch may stay.
+              const maintaining =
+                previous !== null &&
+                !(previous.status === "INACTIVE" && data.status === "ACTIVE");
+              await reference(
+                tx,
+                "province",
+                data.provinceId,
+                current,
+                maintaining && previous?.provinceId === data.provinceId,
+              );
+              await reference(
+                tx,
+                "branch",
+                data.branchId,
+                current,
+                maintaining && previous?.branchId === data.branchId,
+              );
               if (
                 id !== null &&
                 version &&
@@ -1820,6 +1866,7 @@ export function createMasterDataService(
           "transport_mode",
           "trucking_type",
           "vendor",
+          "province",
         ])
         .parse(inputType);
       const allowed: Record<string, string[]> = {
@@ -1829,6 +1876,7 @@ export function createMasterDataService(
         courier: ["branch"],
         marketing_person: ["branch"],
         vehicle: ["branch", "trucking_type"],
+        regency: ["province", "branch"],
       };
       if (!allowed[kind]?.includes(type))
         throw new IdentityError("INVALID_REFERENCE", 400);
@@ -1889,6 +1937,12 @@ export function createMasterDataService(
           [items, total] = await Promise.all([
             db.truckingType.findMany({ where, ...paging }),
             db.truckingType.count({ where }),
+          ]);
+          break;
+        case "province":
+          [items, total] = await Promise.all([
+            db.province.findMany({ where, ...paging }),
+            db.province.count({ where }),
           ]);
           break;
       }

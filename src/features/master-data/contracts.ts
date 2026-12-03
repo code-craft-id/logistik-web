@@ -138,6 +138,15 @@ export const provinceInput = z.strictObject({
 });
 export const regencyInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
+  /** Web asli "Initial Airport": airport code typed by hand; empty = none. */
+  initialAirport: z
+    .string()
+    .trim()
+    .max(10)
+    .transform((value) => value.toUpperCase() || null),
+  provinceId: identityId.nullable(),
+  /** Web asli "Branch Group": the branch that serves this regency. */
+  branchId: identityId.nullable(),
   status,
 });
 export const districtInput = z.strictObject({
@@ -488,6 +497,19 @@ export const masterForms: Record<
         required: true,
         maxLength: 100,
       },
+      {
+        key: "initialAirport",
+        label: "Initial Airport",
+        type: "text",
+        maxLength: 10,
+      },
+      {
+        key: "provinceId",
+        label: "Provinsi",
+        type: "choice",
+        choice: "province",
+      },
+      { key: "branchId", label: "Cabang", type: "choice", choice: "branch" },
     ],
   },
   district: {
