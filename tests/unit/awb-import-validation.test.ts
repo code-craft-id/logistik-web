@@ -5,6 +5,7 @@ import {
   AWB_COLUMNS,
   columnLetter,
   importAwbs,
+  parseAwbFile,
 } from "../../src/features/bookings/server/awb-import";
 import { createTransaction } from "../../src/features/bookings/server/service";
 
@@ -18,7 +19,9 @@ vi.mock("@/lib/db", () => {
   });
   return {
     prisma: {
-      $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({})),
+      $transaction: vi.fn(async (work: (tx: unknown) => unknown) =>
+        work({ $queryRaw: async () => [{ ok: true }] }),
+      ),
       branch: table([{ id: 1 }, { id: 2 }, { id: 9 }]),
       customer: table([]),
       courier: table([{ id: 5 }]),
@@ -39,7 +42,7 @@ vi.mock(
     ...(await importOriginal<
       typeof import("../../src/features/bookings/server/service")
     >()),
-    createTransaction: vi.fn(async () => ({})),
+    createTransaction: vi.fn(async () => ({ created: true })),
   }),
 );
 vi.mock("@/features/identity/server/access", async (importOriginal) => ({
@@ -210,7 +213,7 @@ describe("importAwbs all-or-nothing", () => {
 
   it("rolls back the whole file when one row fails while saving", async () => {
     vi.mocked(createTransaction)
-      .mockResolvedValueOnce({} as never)
+      .mockResolvedValueOnce({ created: true } as never)
       .mockRejectedValueOnce(new Error("VALIDATION_MASTER_NOT_FOUND"));
     const result = await importAwbs(
       actor,
@@ -273,5 +276,56 @@ describe("importAwbs all-or-nothing", () => {
       "Pengirim: Name",
       "Penerima: Name",
     ]);
+  });
+
+  it("refuses a second import from the same account while one is saving", async () => {
+    vi.mocked(prisma.$transaction).mockImplementationOnce((async (
+      work: (tx: unknown) => unknown,
+    ) => work({ $queryRaw: async () => [{ ok: false }] })) as never);
+    await expect(
+      importAwbs(actor, file([row(good("FAKE001"))])),
+    ).rejects.toThrow("Import lain dari akun Anda masih diproses");
+    expect(createTransaction).not.toHaveBeenCalled();
+  });
+
+  it("saves at most three files at the same time and queues the rest", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    vi.mocked(prisma.$transaction).mockImplementation((async (
+      work: (tx: unknown) => unknown,
+    ) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, 20));
+        return await work({ $queryRaw: async () => [{ ok: true }] });
+      } finally {
+        inFlight--;
+      }
+    }) as never);
+    const results = await Promise.all(
+      Array.from({ length: 7 }, (_, i) =>
+        importAwbs(actor, file([row(good(`FAKEQ${i}`))])),
+      ),
+    );
+    expect(peak).toBe(3);
+    expect(results.map((r) => r.created)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    vi.mocked(prisma.$transaction).mockReset();
+    vi.mocked(prisma.$transaction).mockImplementation((async (
+      work: (tx: unknown) => unknown,
+    ) => work({ $queryRaw: async () => [{ ok: true }] })) as never);
+  });
+});
+
+describe("upload limits", () => {
+  it("rejects a file that is not Excel", () => {
+    expect(() =>
+      parseAwbFile(new TextEncoder().encode("Connote No.,DO / Reff\n")),
+    ).toThrow("File bukan Excel");
+  });
+
+  it("rejects a sheet longer than the row cap instead of cutting it", () => {
+    const rows = Array.from({ length: 5001 }, () => row({ 38: "X" }));
+    expect(() => parseAwbFile(file(rows))).toThrow("File terlalu panjang");
   });
 });

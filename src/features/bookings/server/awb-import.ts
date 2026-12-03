@@ -83,6 +83,12 @@ export const AWB_COLUMNS = [
 ] as const;
 export const AWB_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 200;
+/** Rows read from the sheet: AWB rows plus one dimension row per koli. */
+const MAX_SHEET_ROWS = 5000;
+/** XLSX is a ZIP ("PK\x03\x04"); XLS is an OLE file (D0 CF 11 E0). */
+const isExcelFile = (b: Uint8Array) =>
+  (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) ||
+  (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0);
 
 const text = (v: unknown) => {
   const t = v === undefined || v === null ? "" : String(v).trim();
@@ -254,16 +260,32 @@ export function parseAwbFile(bytes: Uint8Array): {
   rows: AwbImportRow[];
   issues: AwbImportIssue[];
 } {
+  if (!isExcelFile(bytes)) invalid("File bukan Excel (.xlsx atau .xls).");
   let rows: unknown[][] = [];
+  let tooLong = false;
   try {
-    const book = XLSX.read(bytes, { type: "array" });
-    rows = XLSX.utils.sheet_to_json<unknown[]>(
-      book.Sheets[book.SheetNames[0]],
-      { header: 1 },
-    );
+    // Only the first sheet is read (the Keterangan sheet can hold thousands
+    // of codes), with a row cap and without formulas or HTML.
+    const book = XLSX.read(bytes, {
+      type: "array",
+      sheets: 0,
+      sheetRows: MAX_SHEET_ROWS + 1,
+      cellFormula: false,
+      cellHTML: false,
+      cellText: false,
+      cellStyles: false,
+    });
+    const sheet = book.Sheets[book.SheetNames[0]];
+    const full = sheet?.["!fullref"] ?? sheet?.["!ref"];
+    tooLong = !!full && XLSX.utils.decode_range(full).e.r >= MAX_SHEET_ROWS;
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
   } catch {
     invalid("File Excel tidak terbaca.");
   }
+  if (tooLong)
+    invalid(
+      `File terlalu panjang. Maksimal ${MAX_SHEET_ROWS} baris termasuk tabel dimensi.`,
+    );
   const headerAt = rows
     .slice(0, 10)
     .findIndex(
@@ -362,6 +384,49 @@ export function parseAwbFile(bytes: Uint8Array): {
 }
 
 const SAVE_TIMEOUT_MS = 30_000;
+/**
+ * Imports saving at the same time in one server process. Each save holds a
+ * database connection for the whole file, so the rest of the app keeps the
+ * other connections of the pool (pg default: 10). Others wait their turn.
+ */
+const MAX_PARALLEL_SAVES = 3;
+const SLOT_WAIT_MS = 20_000;
+/** Advisory lock namespace ("AWBI"): one import per account at a time. */
+const IMPORT_LOCK = 0x41574249;
+const busy = (message: string) =>
+  new IdentityError("IMPORT_BUSY", 409, message);
+
+let runningSaves = 0;
+const waitingSaves: (() => void)[] = [];
+/** Waits for a save slot; the returned function frees it (once). */
+export function acquireSaveSlot(): Promise<() => void> {
+  let freed = false;
+  const release = () => {
+    if (freed) return;
+    freed = true;
+    const next = waitingSaves.shift();
+    if (next) next();
+    else runningSaves--;
+  };
+  if (runningSaves < MAX_PARALLEL_SAVES) {
+    runningSaves++;
+    return Promise.resolve(release);
+  }
+  return new Promise((resolve, reject) => {
+    const go = () => {
+      clearTimeout(timer);
+      resolve(release);
+    };
+    const timer = setTimeout(() => {
+      const at = waitingSaves.indexOf(go);
+      if (at >= 0) waitingSaves.splice(at, 1);
+      reject(
+        busy("Server sedang memproses banyak import. Coba lagi sebentar lagi."),
+      );
+    }, SLOT_WAIT_MS);
+    waitingSaves.push(go);
+  });
+}
 
 class RowSaveError extends Error {
   constructor(
@@ -626,13 +691,22 @@ export async function importAwbs(
 
   // The whole file is one transaction: a failing row rolls back every AWB.
   let created = 0;
+  const release = await acquireSaveSlot();
   try {
     await prisma.$transaction(
       async (tx) => {
+        // One import per account at a time, across server instances; a
+        // double submit cannot create the auto-numbered AWBs twice.
+        const [lock] = await tx.$queryRaw<{ ok: boolean }[]>`
+          SELECT pg_try_advisory_xact_lock(${IMPORT_LOCK}::int, ${actor.id}::int) AS ok`;
+        if (!lock?.ok)
+          throw busy(
+            "Import lain dari akun Anda masih diproses. Tunggu sampai selesai, lalu cek daftar AWB sebelum mengunggah ulang.",
+          );
         for (const row of ready) {
           try {
-            await createTransaction(row.data, actor, { tx });
-            created++;
+            const result = await createTransaction(row.data, actor, { tx });
+            if (result.created) created++;
           } catch (error) {
             throw new RowSaveError(row.line, error);
           }
@@ -655,6 +729,8 @@ export async function importAwbs(
       };
     }
     throw error;
+  } finally {
+    release();
   }
   return { created, issues: [] };
 }
