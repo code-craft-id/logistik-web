@@ -124,7 +124,7 @@ export const helpEntries: HelpEntry[] = [
   },
   {
     id: "rekap-transaksi",
-    title: "Rekap Transaksi (Excel)",
+    title: "Rekap Transaksi (Excel dan jumlah data)",
     keywords: [
       "rekap transaksi",
       "rekap",
@@ -135,7 +135,7 @@ export const helpEntries: HelpEntry[] = [
       "penagihan",
     ],
     answer:
-      "Laporan > Laporan Cabang > Rekap Transaksi (juga Quick Action). Pilih Bulan, Tahun, Cabang asal dan Jenis Lembar lalu Ekspor Excel. Multiple Sheet = satu sheet per tanggal (nama sheet YYYY-MM-DD), One Sheet = semua tanggal dalam satu sheet plus TOTAL BULAN. Tiap tanggal berisi baris per Cabang Tujuan: Total AWB, Total Koli, Total Berat, Total Volume, CASH, KREDIT, COD (Grand Total AWB menurut jenis pembayaran) dan Total Penagihan (CASH + KREDIT + COD), ditutup baris TOTAL. Tanggal yang AWB-nya semuanya di-void tetap punya sheet dengan total 0, seperti di aplikasi lama. Membuka halaman butuh hak Laporan Transaksi: lihat; mengunduh butuh hak ekspor.",
+      "Laporan > Laporan Cabang > Rekap Transaksi (juga Quick Action). Pilih Bulan, Tahun, Cabang asal dan Jenis Lembar lalu Ekspor Excel. Multiple Sheet = satu sheet per tanggal (nama sheet YYYY-MM-DD), One Sheet = semua tanggal dalam satu sheet plus TOTAL BULAN. Tiap tanggal berisi baris per Cabang Tujuan: Total AWB, Total Koli, Total Berat, Total Volume, CASH, KREDIT, COD (Grand Total AWB menurut jenis pembayaran) dan Total Penagihan (CASH + KREDIT + COD), ditutup baris TOTAL. Tanggal yang AWB-nya semuanya di-void tetap punya sheet dengan total 0, seperti di aplikasi lama. Tombol Lihat jumlah data menampilkan jumlah AWB, Hari (= jumlah sheet di Multiple Sheet), Cabang tujuan dan AWB dihapus untuk pilihan itu tanpa mengunduh file; cukup hak lihat. Membuka halaman butuh hak Laporan Transaksi: lihat; mengunduh butuh hak ekspor.",
     href: "/branch-reports/rekap-transaksi",
   },
   {

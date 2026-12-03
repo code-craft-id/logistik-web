@@ -228,3 +228,11 @@ Source: owner chat 2026-12-03 listing the provider pages with Excel import (Cust
 |---|---|---|
 | Personnel Excel | CONFIRMED (owner, supersedes "Personnel Excel" removal above) | Commit 79eb468 reverted: Download Template and Import (.xls, 512 KB, 500 rows, all-or-nothing) for Pemasaran, Driver and Kurir are back, with route `/logistics/division/template/[kind]`, actions, service, parser and tests. Matches `docs/decisions/DEV1-2026-10-25.md` again (Dev 1 no longer needs to be told of a removal). Help topic `data-divisi` describes the Excel tools. No schema or data change. |
 | Rest of the owner's list | NOTED | Customer + Tarif/Kg/Koli/Trucking, Penerima, Kendaraan, Vendor (plus Export Tarif vendor), On Site Outbound/Inbound and Status Pengantaran already have template/import. Kabupaten import is not checked in this change. |
+
+## 2026-12-03 — Rekap Transaksi: jumlah data; wilayah seluruh Indonesia
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Rekap count | DONE (owner request) | Rekap Transaksi page has "Lihat jumlah data" (GET to the page itself, view rights + branch check): AWB (active), Hari (= sheets), Cabang tujuan, AWB dihapus. Excel unchanged. `recapCount` in `features/reports/recap/server/recap.ts`, integration test added. |
+| Voided-only days | OPEN, owner asked | Owner asked to "fix" days whose AWBs are all voided. Current behaviour is deliberate: provider sample had zero-total sheets, code comment, help text and integration test encode it. Not changed until owner chooses: keep provider behaviour, or skip such days (deviation from provider). |
+| Area data size | ANSWERED | Full Indonesia (~38 / 514 / ~7.2k / ~83k / ~83k) is fine: area lists page and count on the server; no form or template loads districts, villages or postal codes as a full list (consignee template lists regencies only, 514 rows). Kabupaten import still absent. |

@@ -154,6 +154,41 @@ export async function recapTransactions(actor: AccessActor, raw: unknown) {
   return { branch: branch.name, input, days: result };
 }
 
+export type RecapCount = {
+  awb: number;
+  voided: number;
+  days: number;
+  destinations: number;
+};
+
+/**
+ * How much data a Rekap Transaksi export would hold, shown on the page
+ * before downloading. Needs only view rights on reports plus the branch;
+ * the Excel itself still needs export rights.
+ */
+export async function recapCount(
+  actor: AccessActor,
+  raw: unknown,
+): Promise<RecapCount> {
+  assertPermission(actor, "view", "transaction_report");
+  const parsed = recapInput.safeParse(raw);
+  if (!parsed.success) throw new IdentityError("VALIDATION", 400);
+  const input = parsed.data;
+  if (!permitsBranch(actor, input.branchId))
+    throw new IdentityError("FORBIDDEN_BRANCH", 403);
+  const from = jakartaMonthStartUtc(input.year, input.month);
+  const to = jakartaMonthStartUtc(input.year, input.month + 1);
+  const [row] = await prisma.$queryRaw<RecapCount[]>`
+    SELECT count(*) FILTER (WHERE t.deleted_at IS NULL)::int AS awb,
+           count(*) FILTER (WHERE t.deleted_at IS NOT NULL)::int AS voided,
+           count(DISTINCT to_char((t.transaction_date AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD'))::int AS days,
+           count(DISTINCT t.destination_branch_id) FILTER (WHERE t.deleted_at IS NULL)::int AS destinations
+    FROM transactions t
+    WHERE t.origin_branch_id = ${input.branchId}
+      AND t.transaction_date >= ${from} AND t.transaction_date < ${to}`;
+  return row ?? { awb: 0, voided: 0, days: 0, destinations: 0 };
+}
+
 type Cell = string | number;
 /** One day block starting at column B, as in the provider sample. */
 function dayBlock(branch: string, day: RecapDay, withDate: boolean): Cell[][] {

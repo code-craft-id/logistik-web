@@ -1214,6 +1214,21 @@ describe("Rekap Transaksi", () => {
         branchId: String(ids.a),
       }),
     ).rejects.toThrow();
+    // Page summary: active AWBs, voided, days (= sheets) and destinations.
+    expect(
+      await recap.recapCount(actor(ids.approver, [ids.a]), {
+        month: "3",
+        year: "2026",
+        branchId: String(ids.a),
+      }),
+    ).toEqual({ awb: 2, voided: 1, days: 2, destinations: 1 });
+    await expect(
+      recap.recapCount(actor(ids.approver, [ids.b]), {
+        month: "3",
+        year: "2026",
+        branchId: String(ids.a),
+      }),
+    ).rejects.toThrow();
     const book = XLSX.read(recap.recapWorkbook(result));
     expect(book.SheetNames).toEqual(["2026-03-02", "2026-03-03"]);
     const rows = XLSX.utils.sheet_to_json<string[]>(book.Sheets["2026-03-02"], {

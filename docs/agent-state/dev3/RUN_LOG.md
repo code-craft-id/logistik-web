@@ -959,3 +959,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 ## 2026-12-03 21:05 WIB — Excel Divisi Logistik dikembalikan (base fd447a3)
 
 - `git revert --no-commit 79eb468` for code and tests; Dev 3 state files kept at HEAD (append-only) and a new decision row added instead. Help `data-divisi` updated.
+
+## 2026-12-03 21:40 WIB — Rekap jumlah data (base 4e9539b)
+
+- Benchmark (temp table, 2M fake AWBs, 40 branches): recap query for one branch-month ~36 ms using the origin and date indexes. Real tables untouched.
+- `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); Rekap integration test: new count assertions pass, later pre-existing layout assertion still fails (local SheetJS 0.18.5 vs pinned 0.20.3); `next build` pass; screenshots 1440/375, no overflow.
