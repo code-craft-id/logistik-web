@@ -614,9 +614,15 @@ function payloadMatchesExisting(
   return true;
 }
 
+/**
+ * Saves one AWB. Pass `tx` to run inside a larger transaction (the AWB import
+ * saves a whole file atomically this way); errors are then thrown, not turned
+ * into an idempotent result.
+ */
 export async function createTransaction(
   input: CreateTransactionInput,
   actor: AccessActor,
+  options: { tx?: TxClient } = {},
 ): Promise<
   | { transaction: Transaction; created: true; idempotent: false }
   | {
@@ -682,7 +688,7 @@ export async function createTransaction(
 
   let matchPayload: Record<string, unknown> = data;
   try {
-    return await prisma.$transaction(async (tx: TxClient) => {
+    const work = async (tx: TxClient) => {
       const { isAdministrator } = await import(
         "@/features/identity/permissions"
       );
@@ -953,8 +959,12 @@ export async function createTransaction(
         created: true,
         idempotent: false,
       } as const;
-    });
+    };
+    return options.tx
+      ? await work(options.tx)
+      : await prisma.$transaction(work);
   } catch (e: unknown) {
+    if (options.tx) throw e;
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
       e.code === "P2002"

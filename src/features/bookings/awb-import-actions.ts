@@ -48,10 +48,8 @@ export async function importAwbsAction(
     }
     revalidatePath("/transactions");
     return {
-      ok: result.failed.length === 0,
-      message: `${result.created} AWB dibuat.${
-        result.failed.length ? ` Gagal: ${result.failed.join(", ")}.` : ""
-      }`,
+      ok: true,
+      message: `${result.created} AWB dibuat.`,
       issues: [],
     };
   } catch (error) {

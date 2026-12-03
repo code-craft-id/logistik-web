@@ -11,6 +11,7 @@ import {
 } from "@/features/identity/server/access";
 import { readable } from "@/features/sales/server/parties";
 import { prisma } from "@/lib/db";
+import { Prisma } from "@/lib/db/generated/client";
 import {
   appendGuideSheets,
   type GuideColumn,
@@ -121,7 +122,6 @@ export type AwbImportIssue = {
 
 export type AwbImportResult = {
   created: number;
-  failed: string[];
   issues: AwbImportIssue[];
 };
 
@@ -340,6 +340,37 @@ export function parseAwbFile(bytes: Uint8Array): {
   return { rows: result, issues };
 }
 
+const SAVE_TIMEOUT_MS = 30_000;
+
+class RowSaveError extends Error {
+  constructor(
+    readonly line: number,
+    readonly cause: unknown,
+  ) {
+    super("row save failed");
+  }
+}
+
+/** Short reason for a row that could not be saved; the import is rolled back. */
+function saveMessage(error: unknown): string {
+  if (error instanceof IdentityError && error.code === "FORBIDDEN_BRANCH")
+    return "Cabang atau master di luar hak akses Anda. Semua baris dibatalkan.";
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  )
+    return "Connote sudah dipakai oleh import lain. Semua baris dibatalkan.";
+  const code = error instanceof Error ? error.message : "";
+  if (code === "VALIDATION_MASTER_NOT_FOUND")
+    return "Kode master tidak aktif atau tidak ditemukan. Semua baris dibatalkan.";
+  if (
+    code.startsWith("VALIDATION_DIMENSION") ||
+    code === "VALIDATION_MODE_DIVIDER"
+  )
+    return "Dimensi atau pembagi Moda tidak valid. Semua baris dibatalkan.";
+  return "Tidak bisa disimpan. Semua baris dibatalkan.";
+}
+
 /**
  * All-or-nothing: every row is checked first. If any problem exists, nothing
  * is written and the list of problems (row, column, reason) is returned.
@@ -457,29 +488,43 @@ export async function importAwbs(
   if (issues.length) {
     return {
       created: 0,
-      failed: [],
       issues: [...issues].sort((a, b) => a.line - b.line),
     };
   }
 
-  // Saving still goes one AWB at a time (see step 2: one transaction).
+  // The whole file is one transaction: a failing row rolls back every AWB.
   let created = 0;
-  const failed: string[] = [];
-  for (const row of ready) {
-    try {
-      await createTransaction(row.data, actor);
-      created++;
-    } catch (error) {
-      failed.push(
-        `baris ${row.line} (${
-          error instanceof IdentityError && error.code === "FORBIDDEN_BRANCH"
-            ? "cabang atau data master di luar hak Anda"
-            : "kode master tidak ditemukan atau isi tidak valid"
-        })`,
-      );
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        for (const row of ready) {
+          try {
+            await createTransaction(row.data, actor, { tx });
+            created++;
+          } catch (error) {
+            throw new RowSaveError(row.line, error);
+          }
+        }
+      },
+      { timeout: SAVE_TIMEOUT_MS, maxWait: 10_000 },
+    );
+  } catch (error) {
+    if (error instanceof RowSaveError) {
+      return {
+        created: 0,
+        issues: [
+          {
+            line: error.line,
+            column: "",
+            header: "",
+            message: saveMessage(error.cause),
+          },
+        ],
+      };
     }
+    throw error;
   }
-  return { created, failed, issues: [] };
+  return { created, issues: [] };
 }
 
 const NEED = "Wajib";

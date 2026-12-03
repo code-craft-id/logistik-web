@@ -78,7 +78,9 @@ export function AwbImportTools() {
                   className="py-1"
                 >
                   <span className="font-medium">
-                    Baris {issue.line}, kolom {issue.column} ({issue.header}):
+                    {issue.column
+                      ? `Baris ${issue.line}, kolom ${issue.column} (${issue.header}):`
+                      : `Baris ${issue.line}:`}
                   </span>{" "}
                   {issue.message}
                 </li>

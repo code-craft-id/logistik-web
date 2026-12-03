@@ -11,6 +11,7 @@ import { createTransaction } from "../../src/features/bookings/server/service";
 // Validation only: the database and the save service are mocked.
 vi.mock("@/lib/db", () => ({
   prisma: {
+    $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({})),
     customer: { findMany: vi.fn(async () => []) },
     transaction: { findMany: vi.fn(async () => []) },
     transportMode: {
@@ -82,6 +83,7 @@ const good = (awbNo: string) => ({
 
 beforeEach(() => {
   vi.mocked(createTransaction).mockClear();
+  vi.mocked(prisma.$transaction).mockClear();
 });
 
 describe("columnLetter", () => {
@@ -189,6 +191,24 @@ describe("importAwbs all-or-nothing", () => {
     expect(createTransaction).not.toHaveBeenCalled();
     expect(result.issues).toEqual([
       expect.objectContaining({ line: 3, column: "R", header: "Koli" }),
+    ]);
+  });
+
+  it("rolls back the whole file when one row fails while saving", async () => {
+    vi.mocked(createTransaction)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error("VALIDATION_MASTER_NOT_FOUND"));
+    const result = await importAwbs(
+      actor,
+      file([row(good("FAKE001")), row(good("FAKE002")), row(good("FAKE003"))]),
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(result.created).toBe(0);
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        line: 4,
+        message: expect.stringContaining("Semua baris dibatalkan"),
+      }),
     ]);
   });
 });
