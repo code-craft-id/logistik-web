@@ -67,7 +67,7 @@ export const dataEntries: HelpEntry[] = [
       "wilayah",
     ],
     answer:
-      "Master Data > Area Logistik berisi wilayah bertingkat: Provinsi, Kabupaten, Kecamatan, Kelurahan dan Kode Pos. Kabupaten dipakai di alamat Customer dan Penerima (kolom Kode Kabupaten di template import); Penerima juga bisa menyimpan Kecamatan, Kelurahan dan Kode Pos. Area hanya menjelaskan alamat; tarif dan rute pengiriman memakai Cabang, bukan Kabupaten.",
+      "Master Data > Area Logistik berisi wilayah bertingkat: Provinsi, Kabupaten, Kecamatan, Kelurahan dan Kode Pos. Kabupaten dipakai di alamat Customer dan Penerima (kolom Kode Kabupaten di template import); Penerima juga bisa menyimpan Kecamatan, Kelurahan dan Kode Pos. Area hanya menjelaskan alamat; tarif dan rute pengiriman memakai Cabang, bukan Kabupaten. Data wilayah adalah data seluruh Indonesia yang dimuat sistem: tidak ada tombol Tambah, Edit atau Hapus. Yang bisa dilakukan hanya Nonaktifkan / Aktifkan per baris (butuh hak ubah dan administrator). Status hanya menandai wilayah; data customer dan penerima yang sudah memakainya tidak berubah.",
     href: "/logistics/areas",
   },
   {

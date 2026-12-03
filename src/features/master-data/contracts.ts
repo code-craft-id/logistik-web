@@ -30,6 +30,19 @@ export const masterKinds = [
   "transport_mode",
 ] as const;
 export const masterKind = z.enum(masterKinds);
+/**
+ * Indonesian area reference data (owner 2026-12-03): loaded by the system,
+ * users may only switch a record Aktif / Tidak aktif. No add, edit or delete.
+ */
+export const areaKinds = [
+  "province",
+  "regency",
+  "district",
+  "village",
+  "postal_code",
+] as const;
+export const isAreaKind = (kind: string) =>
+  (areaKinds as readonly string[]).includes(kind);
 export type MasterKind = z.infer<typeof masterKind>;
 export const serviceCategoryInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
@@ -168,7 +181,13 @@ export type MasterField = {
 };
 export const masterForms: Record<
   MasterKind,
-  { label: string; scoped: boolean; fields: MasterField[] }
+  {
+    label: string;
+    scoped: boolean;
+    fields: MasterField[];
+    /** Only the Aktif / Tidak aktif switch is offered (area data). */
+    statusOnly?: boolean;
+  }
 > = {
   service_category: {
     label: "Kategori Layanan",
@@ -467,6 +486,7 @@ export const masterForms: Record<
   province: {
     label: "Provinsi",
     scoped: false,
+    statusOnly: true,
     fields: [
       {
         key: "name",
@@ -480,6 +500,7 @@ export const masterForms: Record<
   regency: {
     label: "Kabupaten",
     scoped: false,
+    statusOnly: true,
     fields: [
       {
         key: "name",
@@ -493,6 +514,7 @@ export const masterForms: Record<
   district: {
     label: "Kecamatan",
     scoped: false,
+    statusOnly: true,
     fields: [
       {
         key: "name",
@@ -506,6 +528,7 @@ export const masterForms: Record<
   village: {
     label: "Kelurahan",
     scoped: false,
+    statusOnly: true,
     fields: [
       {
         key: "name",
@@ -519,6 +542,7 @@ export const masterForms: Record<
   postal_code: {
     label: "Kode Pos",
     scoped: false,
+    statusOnly: true,
     fields: [{ key: "code", label: "Kode Pos", type: "text", maxLength: 10 }],
   },
   transport_mode: {

@@ -1,5 +1,5 @@
 "use client";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingState } from "@/components/patterns/content-state";
 import { SearchSelect } from "@/components/patterns/search-select";
@@ -45,6 +45,8 @@ export type ReferenceDefinition = {
   label: string;
   fields: ReferenceField[];
   status?: boolean;
+  /** Rows can only be switched Aktif / Tidak aktif: no add, edit or delete. */
+  statusOnly?: boolean;
 };
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 export type ReferenceApi = {
@@ -256,6 +258,31 @@ export function ReferenceWorkspace({
       setBusy(false);
     }
   }
+  // Area data: flip Aktif / Tidak aktif only; the server ignores other fields.
+  async function switchStatus(row: ReferenceRow) {
+    setNotice("");
+    setBusy(true);
+    setError("");
+    const next = row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    try {
+      const result = await api.save(
+        kind,
+        row.id,
+        { status: next },
+        row.updatedAt,
+      );
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setNotice(next === "ACTIVE" ? "Data diaktifkan." : "Data dinonaktifkan.");
+      await load();
+    } catch {
+      setError("Status gagal diubah. Silakan coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function remove() {
     setNotice("");
     if (!removing) return;
@@ -282,7 +309,7 @@ export function ReferenceWorkspace({
         <h2 ref={listHeading} tabIndex={-1} className="text-lg font-semibold">
           {config.label}
         </h2>
-        {capabilities.create && (
+        {capabilities.create && !config.statusOnly && (
           <Button
             className="min-h-11"
             disabled={busy}
@@ -419,7 +446,21 @@ export function ReferenceWorkspace({
                   )}
                   <TableCell>
                     <div className="flex gap-2">
-                      {capabilities.update && (
+                      {config.statusOnly && capabilities.update && (
+                        <Button
+                          variant={
+                            row.status === "ACTIVE" ? "outline" : "default"
+                          }
+                          className="min-h-11"
+                          disabled={busy}
+                          aria-label={`${row.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan"} ${config.label} ${row.name}`}
+                          onClick={() => void switchStatus(row)}
+                        >
+                          <Power aria-hidden="true" />
+                          {row.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan"}
+                        </Button>
+                      )}
+                      {!config.statusOnly && capabilities.update && (
                         <Button
                           variant="default"
                           className="min-h-11"
@@ -434,7 +475,7 @@ export function ReferenceWorkspace({
                           Edit
                         </Button>
                       )}
-                      {capabilities.delete && (
+                      {!config.statusOnly && capabilities.delete && (
                         <Button
                           variant="destructive"
                           aria-label={`Hapus ${config.label} ${row.name}`}

@@ -236,3 +236,13 @@ Source: owner chat 2026-12-03 listing the provider pages with Excel import (Cust
 | Rekap count | DONE (owner request) | Rekap Transaksi page has "Lihat jumlah data" (GET to the page itself, view rights + branch check): AWB (active), Hari (= sheets), Cabang tujuan, AWB dihapus. Excel unchanged. `recapCount` in `features/reports/recap/server/recap.ts`, integration test added. |
 | Voided-only days | OPEN, owner asked | Owner asked to "fix" days whose AWBs are all voided. Current behaviour is deliberate: provider sample had zero-total sheets, code comment, help text and integration test encode it. Not changed until owner chooses: keep provider behaviour, or skip such days (deviation from provider). |
 | Area data size | ANSWERED | Full Indonesia (~38 / 514 / ~7.2k / ~83k / ~83k) is fine: area lists page and count on the server; no form or template loads districts, villages or postal codes as a full list (consignee template lists regencies only, 514 rows). Kabupaten import still absent. |
+
+## 2026-12-03 — Data wilayah Indonesia hanya Aktif/Tidak aktif (owner)
+
+Source: owner chat 2026-12-03: "data wilayah indonesia itu cuma bisa di on off nggak bisa edit atau delete".
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Area data rights | CONFIRMED (owner) | Provinsi, Kabupaten, Kecamatan, Kelurahan and Kode Pos (`areaKinds`): no add, edit or delete in UI or server. Server: `save` with no id and `remove` throw `AREA_READ_ONLY` 403; `save` with an id changes only `status` (other fields ignored), with version conflict check, update permission, administrator rule and audit event. UI: `statusOnly` definitions show Nonaktifkan / Aktifkan per row; Tambah, Edit, Hapus hidden. |
+| Loading the data | OPEN | The Indonesian data must be loaded by the system (seed/migration or a future import). Inactive areas are still accepted by customer/consignee imports (they check `deletedAt` only); whether inactive should block new use is not decided. |
+| Ownership | NOTE | Master Data is Dev 1's domain; owner decision recorded here under Dev 3 per "Semua keputusan ditumpuk jadi dev3". Dev 1 to be told. |

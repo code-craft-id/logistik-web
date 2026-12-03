@@ -18,6 +18,7 @@ import {
   districtInput,
   driverInput,
   goodsTypeInput,
+  isAreaKind,
   marketingPersonInput,
   masterKind,
   postalCodeInput,
@@ -92,6 +93,78 @@ export function createMasterDataService(
       },
       { timeout: 15000 },
     );
+  }
+  const areaReadOnly = () =>
+    new IdentityError(
+      "AREA_READ_ONLY",
+      403,
+      "Data wilayah Indonesia tidak bisa ditambah, diubah atau dihapus; hanya status Aktif/Tidak aktif.",
+    );
+  /**
+   * Area data (province to postal code) only switches status (owner
+   * 2026-12-03). Other fields in the input are ignored.
+   */
+  async function areaStatus(
+    kind: string,
+    id: number | null,
+    input: unknown,
+    version: Date | undefined,
+  ) {
+    if (id === null) throw areaReadOnly();
+    const { status } = z
+      .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
+      .parse(input);
+    return mutate(kind, "update", async (tx, current) => {
+      const where = {
+        id,
+        deletedAt: null,
+        ...(version ? { updatedAt: version } : {}),
+      };
+      const data = { status };
+      const run = (scope: typeof where) => {
+        switch (kind) {
+          case "province":
+            return tx.province.updateMany({ where: scope, data });
+          case "regency":
+            return tx.regency.updateMany({ where: scope, data });
+          case "district":
+            return tx.district.updateMany({ where: scope, data });
+          case "village":
+            return tx.village.updateMany({ where: scope, data });
+          default:
+            return tx.postalCode.updateMany({ where: scope, data });
+        }
+      };
+      if (!(await run(where)).count) {
+        const live = { id, deletedAt: null };
+        const exists =
+          kind === "province"
+            ? await tx.province.count({ where: live })
+            : kind === "regency"
+              ? await tx.regency.count({ where: live })
+              : kind === "district"
+                ? await tx.district.count({ where: live })
+                : kind === "village"
+                  ? await tx.village.count({ where: live })
+                  : await tx.postalCode.count({ where: live });
+        if (exists)
+          throw new IdentityError(
+            "CONFLICT",
+            409,
+            "Data telah berubah. Muat ulang daftar lalu coba lagi.",
+          );
+        throw new IdentityError("NOT_FOUND", 404, "Data tidak ditemukan.");
+      }
+      await tx.identityAuditEvent.create({
+        data: {
+          actorId: current.id,
+          action: "REFERENCE_UPDATED",
+          subjectType: kind,
+          subjectId: id,
+        },
+      });
+      return { id };
+    });
   }
   async function reference(
     tx: Prisma.TransactionClient,
@@ -778,6 +851,7 @@ export function createMasterDataService(
           : z.coerce.date().parse(inputVersion);
       const kind = masterKind.parse(inputKind);
       const id = inputId === null ? null : identityId.parse(inputId);
+      if (isAreaKind(kind)) return areaStatus(kind, id, input, version);
       return mutate(
         kind,
         id === null ? "create" : "update",
@@ -1599,6 +1673,7 @@ export function createMasterDataService(
     async remove(inputKind: unknown, inputId: unknown) {
       const kind = masterKind.parse(inputKind);
       const id = identityId.parse(inputId);
+      if (isAreaKind(kind)) throw areaReadOnly();
       return mutate(kind, "delete", async (tx, current) => {
         const common = { id, deletedAt: null };
         const scoped = {

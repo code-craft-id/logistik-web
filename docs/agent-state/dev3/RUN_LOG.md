@@ -964,3 +964,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - Benchmark (temp table, 2M fake AWBs, 40 branches): recap query for one branch-month ~36 ms using the origin and date indexes. Real tables untouched.
 - `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); Rekap integration test: new count assertions pass, later pre-existing layout assertion still fails (local SheetJS 0.18.5 vs pinned 0.20.3); `next build` pass; screenshots 1440/375, no overflow.
+
+## 2026-12-03 22:10 WIB — wilayah hanya on/off (base a1bd70b)
+
+- `contracts.ts` (`areaKinds`, `statusOnly`), `server/service.ts` (`areaStatus`, remove guard), `master-data-page.tsx` (create/delete off), `reference-workspace.tsx` (status switch). Integration `master-data.test.ts` 31/31 (new area test per kind; CRUD loop skips area kinds). Help `data-area` and `master-data` updated.
+- `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); `next build` pass; screenshots 1440/375: no Tambah/Edit/Hapus, 20 switches, no overflow.
