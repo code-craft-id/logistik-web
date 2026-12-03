@@ -988,3 +988,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - `contracts.ts` (regencyInput, masterForms.regency), `server/service.ts` (reference `province`, list/detail/save, choices). Help `data-area` and `guide-data.ts` kabupaten updated.
 - master-data integration 33/33 (new regency link test; cleanup order fixed: regencies before provinces; stale FAKE fixtures of an aborted run removed from logistik_web_test only). `npm test` 815/816 (pre-existing foundation). tsc pass; biome clean; build pass. Browser: edit Kabupaten Gianyar (local DB) with DPS / Bali / BANDUNG, list shows the three columns at 1440/768/375, no page overflow (table scrolls).
+
+## 2026-12-04 01:00 WIB — Wilayah Langkah 2 Excel Kabupaten (base 14c811f)
+
+- New `src/features/imports/server/regencies.ts`, route `logistics/areas/regency-file`, action `importRegenciesAction`, `ExcelImport` target `regency` (+ optional `onImported`), panel on the Kabupaten tab of `master-data-workspace.tsx`. Help `data-area` and `template-excel` updated.
+- New `tests/integration/regency-import.test.ts` 4/4; UI test mock for import actions; `npm test` 815/816 (pre-existing foundation); tsc pass; biome clean; build pass. Browser: panel only on Kabupaten tab, template has Data/Petunjuk/Keterangan/Pilihan, upload "1 dibuat, 1 diperbarui" and list reloads; local test row removed afterwards.

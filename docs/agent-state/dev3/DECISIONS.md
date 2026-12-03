@@ -275,3 +275,12 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 |---|---|---|
 | Kabupaten fields | DONE | Form and list show Initial Airport (text, max 10, stored upper-case, empty = null), Provinsi (choice `province`, active only) and Cabang (choice `branch`). Server validates both references in the same transaction; an unchanged link to a since-inactive province/branch may stay (vehicle pattern). Choices endpoint allows `regency: ["province", "branch"]`. |
 | Kode column | KEPT HIDDEN | NEXT-STEPS lists "Kode" among the provider columns, but the owner said earlier "Kolom kode nggak ditampilkan"; the code stays hidden and searchable. Ask owner if the provider column should come back. |
+
+## 2026-12-04 — Wilayah Langkah 2: Excel Kabupaten
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Template | DONE | `/logistics/areas/regency-file`: Data (Unique No, Nama Kabupaten, Branch Group, Status), Petunjuk (with the provider sentence "Silakan kode nya mengikuti kode yang ada di menu master kantor cabang" and example 1 / Kabupaten Gianyar / 1 / Y), Keterangan (Cabang), Pilihan; Branch Group has a "kode - nama" dropdown. No sample row on Data, so an untouched upload adds nothing. |
+| Import key | ASSUMPTION, owner to confirm | Unique No is the provider's own number, not an LMS id: only checked for duplicates in the file. The key is the regency name, case-insensitive: one match = update (name, status, branch), no match = create, several matches = refused. Branch Group = LMS branch id (as in the other templates), must be active. Provider names without "Kabupaten"/"Kota" (e.g. "Gianyar") will NOT match the Kepmendagri rows and will be added as new rows: decide before Langkah 5 whether to match without the prefix. |
+| Duplicate check | DEVIATION | NEXT-STEPS asks "duplikat nama per provinsi"; the provider template has no province column, so duplicates are checked per file and against all live regencies. |
+| Rights / audit | DONE | Administrators with regency create rights only (shared master rule); each row writes REFERENCE_CREATED / REFERENCE_UPDATED. One transaction per file. |

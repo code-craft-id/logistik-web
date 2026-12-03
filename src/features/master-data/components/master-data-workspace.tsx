@@ -6,6 +6,7 @@ import {
   ReferenceWorkspace,
 } from "@/components/patterns/reference-workspace";
 import { Button } from "@/components/ui/button";
+import { ExcelImport } from "@/features/imports/excel-import";
 import {
   listMasterData,
   masterDataChoices,
@@ -59,6 +60,15 @@ export function MasterDataWorkspace({
             onImported={() => setRevision((value) => value + 1)}
           />
         )}
+      {kind === "regency" && capabilities.regency?.create && (
+        <div className="space-y-3 rounded-lg border bg-background p-4">
+          <h2 className="font-semibold">Import Kabupaten</h2>
+          <ExcelImport
+            target="regency"
+            onImported={() => setRevision((value) => value + 1)}
+          />
+        </div>
+      )}
       <ReferenceWorkspace
         key={`${kind}-${revision}`}
         kind={kind}

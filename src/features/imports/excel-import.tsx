@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   importConsigneesAction,
+  importRegenciesAction,
   importVehiclesAction,
   importVendorTariffsAction,
 } from "./actions";
@@ -20,6 +21,11 @@ const targets = {
     action: importVehiclesAction,
     button: "Import Vehicle",
   },
+  regency: {
+    template: "/logistics/areas/regency-file",
+    action: importRegenciesAction,
+    button: "Import Kabupaten",
+  },
   vendorTariff: {
     template: "/vendor/tariff-file",
     action: importVendorTariffsAction,
@@ -28,7 +34,14 @@ const targets = {
 };
 
 /** Provider "Template Import" and import buttons. */
-export function ExcelImport({ target }: { target: keyof typeof targets }) {
+export function ExcelImport({
+  target,
+  onImported,
+}: {
+  target: keyof typeof targets;
+  /** Called after a successful import, e.g. to reload a client list. */
+  onImported?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string }>();
   const id = useId();
@@ -44,7 +57,10 @@ export function ExcelImport({ target }: { target: keyof typeof targets }) {
         try {
           const response = await action(new FormData(form));
           setResult(response);
-          if (response.ok) form.reset();
+          if (response.ok) {
+            form.reset();
+            onImported?.();
+          }
         } catch {
           setResult({
             ok: false,
