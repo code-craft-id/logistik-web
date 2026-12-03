@@ -974,3 +974,7 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - Generated migration from cahyadsn/wilayah + wilayah_kodepos (generator kept in session scratchpad, not committed). Local apply ~3 s; idempotent rerun adds 0 rows; area tables match schema (`migrate diff` shows only older unrelated `updated_at` default drift on delivery_sheet_items/manifest_items).
 - `tsc` pass; biome clean; `npm test` 815/816 (pre-existing foundation); integration 227 run, 226 pass (pre-existing Rekap layout); master-data 32/32 incl. code search test; `next build` pass; Kelurahan screenshot shows Kode, search "Sidomulyo" distinguishes duplicates.
+
+## 2026-12-03 23:05 WIB — kolom Kode disembunyikan (base 76dfe85)
+
+- Removed `code` from the four area definitions in `contracts.ts`; help `data-area` updated. tsc pass; biome clean; help/master-data UI 28/28; master-data integration 32/32; build pass; Kelurahan page shows No., Nama, Status, Aksi.

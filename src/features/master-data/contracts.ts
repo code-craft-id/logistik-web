@@ -488,7 +488,6 @@ export const masterForms: Record<
     scoped: false,
     statusOnly: true,
     fields: [
-      { key: "code", label: "Kode", type: "text", maxLength: 13 },
       {
         key: "name",
         label: "Nama",
@@ -503,7 +502,6 @@ export const masterForms: Record<
     scoped: false,
     statusOnly: true,
     fields: [
-      { key: "code", label: "Kode", type: "text", maxLength: 13 },
       {
         key: "name",
         label: "Nama",
@@ -518,7 +516,6 @@ export const masterForms: Record<
     scoped: false,
     statusOnly: true,
     fields: [
-      { key: "code", label: "Kode", type: "text", maxLength: 13 },
       {
         key: "name",
         label: "Nama",
@@ -533,7 +530,6 @@ export const masterForms: Record<
     scoped: false,
     statusOnly: true,
     fields: [
-      { key: "code", label: "Kode", type: "text", maxLength: 13 },
       {
         key: "name",
         label: "Nama",

@@ -258,3 +258,4 @@ Source: owner chat 2026-12-03: "fiturnya gitu aja, bisa tapi otomatis migrate da
 | Hierarchy D-27 | OPEN (unchanged) | No parent foreign keys added; the code shows the parent (11.01 under 11). Postal codes stay a flat list (no link to villages). |
 | UI | DONE | Area lists show Kode; search matches name or code prefix. Still only Aktifkan/Nonaktifkan. |
 | Review | NOTE | Schema change in Dev 1's domain (master-data.prisma) and a ~4 MB data migration: Dev 1 / migration coordinator review before production. Back up before deploy as usual. |
+| Kode column | CONFIRMED (owner, refines "UI" row above) | Owner: "Kolom kode nggak ditampilkan". Area tables no longer show Kode; the code stays stored and search still matches a code prefix. |
