@@ -1002,3 +1002,4 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 - 2026-12-04 Langkah 4: Kode Pos list shows Id + Kode Pos. UI/help tests 35/35, master-data integration 35/35, build OK, screenshot 1440 checked, no overflow at 375.
 - 2026-12-04 Owner: removed Kelurahan Excel and Kode Pos Id column. district-import + master-data 38/38, unit 815/816 (pre-existing foundation.test), next build OK.
 - 2026-12-04 Owner: removed Kecamatan Excel; only Kabupaten has Excel in Area Logistik. master-data + regency-import 40/40, unit 815/816 (pre-existing foundation.test), next build OK.
+- 2026-12-04 Pushed b093c3a..518995d to dev3/ready-for-review at owner request ("Lalu push ya kalau dah ok"). Includes migration 20261203200000_area_hierarchy (additive: nullable FKs + fill of NULL links only), applied by scripts/vercel-build.sh on Production. No pg_dump of Neon: no Neon credentials in this session; rely on Neon restore history if needed.
