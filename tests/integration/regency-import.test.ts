@@ -78,7 +78,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.identityAuditEvent.deleteMany({ where: { actorId: ids.user } });
-  await db.regency.deleteMany({ where: { name: { startsWith: tag } } });
+  await db.regency.deleteMany({ where: { name: { contains: tag } } });
   await db.user.deleteMany({ where: { id: ids.user } });
   await db.branch.deleteMany({ where: { officeId: ids.office } });
   await db.office.deleteMany({ where: { id: ids.office } });
@@ -161,6 +161,47 @@ describe("Kabupaten import", () => {
     expect(
       await db.regency.count({ where: { name: { startsWith: tag } } }),
     ).toBe(before);
+  });
+
+  it("matches a provider name without the Kabupaten / Kota prefix", async () => {
+    const official = await db.regency.create({
+      data: { name: `Kabupaten ${tag}Pre`, code: `${tag.slice(2, 8)}.1` },
+    });
+    await db.regency.createMany({
+      data: [{ name: `Kabupaten ${tag}Dua` }, { name: `Kota ${tag}Dua` }],
+    });
+    expect(
+      await lib.importRegencies(
+        actor(true),
+        file([lib.REGENCY_COLUMNS, [1, `${tag}pre`, ids.branch, "N"]]),
+      ),
+    ).toBe("0 kabupaten dibuat, 1 diperbarui.");
+    // The official name stays; status and branch follow the file.
+    expect(
+      await db.regency.findUnique({
+        where: { id: official.id },
+        select: { name: true, status: true, branchId: true },
+      }),
+    ).toEqual({
+      name: `Kabupaten ${tag}Pre`,
+      status: "INACTIVE",
+      branchId: ids.branch,
+    });
+    await expect(
+      lib.importRegencies(
+        actor(true),
+        file([lib.REGENCY_COLUMNS, [1, `${tag}Dua`, "", "Y"]]),
+      ),
+    ).rejects.toThrow(
+      `cocok dengan Kabupaten ${tag}Dua dan Kota ${tag}Dua; tulis nama lengkapnya`,
+    );
+    // A full name is exact, so the ambiguity does not apply.
+    expect(
+      await lib.importRegencies(
+        actor(true),
+        file([lib.REGENCY_COLUMNS, [1, `Kota ${tag}Dua`, "", "N"]]),
+      ),
+    ).toBe("0 kabupaten dibuat, 1 diperbarui.");
   });
 
   it("refuses a name that appears twice in the data", async () => {

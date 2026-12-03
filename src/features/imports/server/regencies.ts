@@ -17,7 +17,11 @@ import { cell, invalid, readRows, workbook } from "@/lib/excel/import-sheet";
  * Unique No | Nama Kabupaten | Branch Group | Status. Unique No is the
  * provider's own number, not an LMS id, so it only has to be unique in the
  * file. The key is the regency name (case-insensitive): a name that exists
- * is updated, a new name is added. Branch Group is the LMS branch id.
+ * is updated, a new name is added. The provider writes "Gianyar" where the
+ * Kepmendagri data says "Kabupaten Gianyar": with no exact match the name is
+ * compared without the Kabupaten / Kota (Administrasi) prefix (owner
+ * 2026-12-04); two such matches (Kabupaten and Kota Bandung) are refused.
+ * Branch Group is the LMS branch id.
  */
 export const REGENCY_COLUMNS = [
   "Unique No",
@@ -26,6 +30,8 @@ export const REGENCY_COLUMNS = [
   "Status",
 ];
 const live = { deletedAt: null };
+const PREFIX = /^(KABUPATEN|KOTA)(\s+ADMINISTRASI)?\s+/;
+const bare = (key: string) => key.replace(PREFIX, "");
 
 export function parseRegencyFile(bytes: Uint8Array) {
   const numbers = new Set<number>();
@@ -80,10 +86,12 @@ export async function importRegencies(actor: AccessActor, bytes: Uint8Array) {
           select: { id: true },
         }),
       ]);
-      const byName = new Map<string, number[]>();
+      const byName = new Map<string, { id: number; name: string }[]>();
+      const byBare = new Map<string, { id: number; name: string }[]>();
       for (const regency of existing) {
         const key = regency.name.trim().toUpperCase();
-        byName.set(key, [...(byName.get(key) ?? []), regency.id]);
+        byName.set(key, [...(byName.get(key) ?? []), regency]);
+        byBare.set(bare(key), [...(byBare.get(bare(key)) ?? []), regency]);
       }
       const known = new Set(branches.map((b) => b.id));
       let created = 0;
@@ -91,17 +99,35 @@ export async function importRegencies(actor: AccessActor, bytes: Uint8Array) {
         const bad = (message: string) => invalid(`Baris ${line}: ${message}`);
         if (branchId && !known.has(branchId))
           bad("Branch Group tidak ditemukan atau cabang tidak aktif.");
-        const matches = byName.get(key) ?? [];
-        if (matches.length > 1)
-          bad(`Nama Kabupaten ${name} ada ${matches.length} kali di data.`);
-        const data = { name, status, ...(branchId ? { branchId } : {}) };
+        const exact = byName.get(key) ?? [];
+        if (exact.length > 1)
+          bad(`Nama Kabupaten ${name} ada ${exact.length} kali di data.`);
+        // Without the prefix only when the file name has none of its own.
+        const loose =
+          exact.length || bare(key) !== key ? [] : (byBare.get(key) ?? []);
+        if (loose.length > 1)
+          bad(
+            `Nama Kabupaten ${name} cocok dengan ${loose.map((r) => r.name).join(" dan ")}; tulis nama lengkapnya.`,
+          );
+        const matches = exact.length ? exact : loose;
+        // A prefix match keeps the official name; an exact one may fix case.
+        const data = {
+          ...(exact.length || !matches.length ? { name } : {}),
+          status,
+          ...(branchId ? { branchId } : {}),
+        };
         let id: number;
         if (matches.length === 1) {
           assertPermission(actor, "update", "regency");
-          id = matches[0];
+          id = matches[0].id;
           await tx.regency.update({ where: { id }, data });
         } else {
-          id = (await tx.regency.create({ data, select: { id: true } })).id;
+          id = (
+            await tx.regency.create({
+              data: { ...data, name },
+              select: { id: true },
+            })
+          ).id;
           created++;
         }
         await tx.identityAuditEvent.create({
@@ -150,7 +176,7 @@ export async function regencyTemplate(actor: AccessActor) {
           name: "Nama Kabupaten",
           need: "Wajib",
           format: "Teks, maks 100",
-          note: "Kunci data: nama yang sudah ada (huruf besar/kecil tidak dibedakan) diperbarui, nama baru ditambahkan. Data resmi memakai awalan Kabupaten/Kota, misalnya Kabupaten Gianyar.",
+          note: "Kunci data: nama yang sudah ada (huruf besar/kecil tidak dibedakan) diperbarui, nama baru ditambahkan. Nama tanpa awalan (Gianyar) dicocokkan ke Kabupaten Gianyar atau Kota Gianyar; bila keduanya ada (Bandung), tulis nama lengkap Kabupaten Bandung atau Kota Bandung.",
         },
         {
           name: "Branch Group",
