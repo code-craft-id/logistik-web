@@ -54,11 +54,11 @@ const PREVIEW_ONLY_ROUTES = new Set([
 ]);
 
 /**
- * Menu panels open in the middle of the screen, right under the header row
- * (min-h-15), instead of under their trigger, so a menu near the left or
- * right edge is never cut off.
+ * Menu panels open right under their own trigger (centred on it). The menu
+ * row itself is centred in the header, so groups hidden by access rights
+ * leave no gap and panels stay clear of the screen edges.
  */
-const CENTRED = "fixed top-15 left-1/2 mt-0 -translate-x-1/2";
+const UNDER_TRIGGER = "left-1/2 -translate-x-1/2";
 
 function DesktopNavigation({
   value,
@@ -105,7 +105,7 @@ function DesktopNavigation({
     return (
       <NavigationMenuContent
         aria-label={`${group.providerLabel} destinations`}
-        className={`${CENTRED} p-2 ${wide ? "w-xl" : "w-64"}`}
+        className={`${UNDER_TRIGGER} p-2 ${wide ? "w-xl" : "w-64"}`}
       >
         <ul className={wide ? "columns-2 gap-2" : undefined}>
           {entries.map((entry) => (
@@ -138,7 +138,11 @@ function DesktopNavigation({
     >
       <NavigationMenuList>
         {primary.map((group) => (
-          <NavigationMenuItem key={group.label} value={group.label}>
+          <NavigationMenuItem
+            key={group.label}
+            value={group.label}
+            className="relative"
+          >
             {group.href ? (
               <NavigationMenuLink
                 asChild
@@ -160,7 +164,7 @@ function DesktopNavigation({
           </NavigationMenuItem>
         ))}
         {additional.length > 0 && (
-          <NavigationMenuItem value="supplementary">
+          <NavigationMenuItem value="supplementary" className="relative">
             <NavigationMenuTrigger
               data-active={current && additional.includes(current.group)}
             >
@@ -168,7 +172,7 @@ function DesktopNavigation({
             </NavigationMenuTrigger>
             <NavigationMenuContent
               aria-label="Supplementary navigation"
-              className={CENTRED}
+              className={UNDER_TRIGGER}
             >
               <h2 className="px-3 pt-1 text-sm font-semibold">
                 Supplementary navigation
@@ -259,7 +263,10 @@ function ShellHeader({
           </span>
           <span className="text-lg font-semibold tracking-tight">LMS</span>
         </Link>
-        <div ref={desktop} className="hidden min-w-0 xl:block">
+        <div
+          ref={desktop}
+          className="hidden min-w-0 flex-1 justify-center xl:flex"
+        >
           <DesktopNavigation
             groups={groups}
             value={openMenu}

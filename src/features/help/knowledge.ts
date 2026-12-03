@@ -49,7 +49,7 @@ export const helpEntries: HelpEntry[] = [
       "menu atas",
     ],
     answer:
-      "Setiap user yang login selalu punya menu Dashboard. Grup yang punya hak Dashboard (lihat) melihat angka dan grafik cabang. Grup tanpa hak itu, misalnya Kurir atau Driver, melihat Dashboard berisi Quick Action: pintasan ke semua halaman yang boleh dibuka grupnya (sama dengan isi menu atas), tanpa angka. Setiap pintasan diberi ikon sesuai jenis halaman agar mudah dikenali. Atur menu memilih pintasan yang ditampilkan dan disimpan di browser. Menu atas hanya berisi menu sesuai hak akses; panel menu terbuka di tengah layar di bawah header. Bila sebuah menu tidak ada, minta admin menambah hak di Sistem Setting > Hak Akses Menu.",
+      "Setiap user yang login selalu punya menu Dashboard. Grup yang punya hak Dashboard (lihat) melihat angka dan grafik cabang. Grup tanpa hak itu, misalnya Kurir atau Driver, melihat Dashboard berisi Quick Action: pintasan ke semua halaman yang boleh dibuka grupnya (sama dengan isi menu atas), tanpa angka. Setiap pintasan diberi ikon sesuai jenis halaman agar mudah dikenali. Atur menu memilih pintasan yang ditampilkan dan disimpan di browser. Menu atas hanya berisi menu sesuai hak akses dan barisnya diletakkan di tengah header, jadi menu yang tidak boleh dibuka tidak meninggalkan celah; daftar pilihan (dropdown) terbuka tepat di bawah menu yang diklik. Bila sebuah menu tidak ada, minta admin menambah hak di Sistem Setting > Hak Akses Menu.",
   },
   {
     id: "delete-confirmation",

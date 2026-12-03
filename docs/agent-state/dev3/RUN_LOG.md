@@ -950,3 +950,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - `dashboard-quick-actions.tsx`: icon map by href, icon badge, chevron, hover/focus. Help text updated (standing guide rule). `tests/unit/help-ai.test.ts` assertion narrowed to the exact `## Dashboard` header, since the courier topic title also starts with "Dashboard".
 - `tsc --noEmit` pass; `biome check src tests` clean; `npm test` 803/804 (pre-existing `tests/ui/foundation.test.ts`); `next build` pass; screenshots kurir 1440/375 and admin 1440, no horizontal overflow.
+
+## 2026-12-03 20:45 WIB — menu di tengah header, dropdown di bawah menunya (base 9a69568, pushed)
+
+- Pushed 79eb468, 109267c, 9a69568 to `dev3/ready-for-review` after owner OK.
+- Owner clarified "menu jadi tengah": centre the menu row, keep dropdowns under their trigger. `app-shell.tsx` changed; help topic `dashboard-tanpa-hak` updated.
