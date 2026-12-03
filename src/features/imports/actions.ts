@@ -5,6 +5,7 @@ import { IdentityError } from "@/features/identity/server/access";
 import { identityAction } from "@/features/identity/server/action";
 import { currentIdentity } from "@/features/identity/server/context";
 import { IMPORT_MAX_BYTES } from "@/lib/excel/import-sheet";
+import { importAreas } from "./server/areas";
 import { importConsignees } from "./server/consignees";
 import { importRegencies } from "./server/regencies";
 import { importVehicles } from "./server/vehicles";
@@ -54,6 +55,16 @@ export async function importVehiclesAction(form: FormData) {
 }
 export async function importRegenciesAction(form: FormData) {
   return run(form, "/logistics/areas", importRegencies);
+}
+export async function importDistrictsAction(form: FormData) {
+  return run(form, "/logistics/areas", (actor, bytes) =>
+    importAreas("district", actor, bytes),
+  );
+}
+export async function importVillagesAction(form: FormData) {
+  return run(form, "/logistics/areas", (actor, bytes) =>
+    importAreas("village", actor, bytes),
+  );
 }
 export async function importVendorTariffsAction(form: FormData) {
   return run(form, "/vendor", importVendorTariffs);

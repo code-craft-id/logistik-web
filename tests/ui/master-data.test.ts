@@ -14,7 +14,9 @@ const actions = vi.hoisted(() => ({
 vi.mock("../../src/features/master-data/actions", () => actions);
 vi.mock("../../src/features/imports/actions", () => ({
   importConsigneesAction: vi.fn(),
+  importDistrictsAction: vi.fn(),
   importRegenciesAction: vi.fn(),
+  importVillagesAction: vi.fn(),
   importVehiclesAction: vi.fn(),
   importVendorTariffsAction: vi.fn(),
 }));

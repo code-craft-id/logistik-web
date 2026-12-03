@@ -60,15 +60,17 @@ export function MasterDataWorkspace({
             onImported={() => setRevision((value) => value + 1)}
           />
         )}
-      {kind === "regency" && capabilities.regency?.create && (
-        <div className="space-y-3 rounded-lg border bg-background p-4">
-          <h2 className="font-semibold">Import Kabupaten</h2>
-          <ExcelImport
-            target="regency"
-            onImported={() => setRevision((value) => value + 1)}
-          />
-        </div>
-      )}
+      {(kind === "regency" || kind === "district" || kind === "village") &&
+        capabilities[kind]?.create && (
+          <div className="space-y-3 rounded-lg border bg-background p-4">
+            <h2 className="font-semibold">Import {masterForms[kind].label}</h2>
+            <ExcelImport
+              key={kind}
+              target={kind}
+              onImported={() => setRevision((value) => value + 1)}
+            />
+          </div>
+        )}
       <ReferenceWorkspace
         key={`${kind}-${revision}`}
         kind={kind}

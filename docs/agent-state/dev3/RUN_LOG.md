@@ -998,3 +998,4 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - Owner answers: postal code on village; match bare provider names. `regencies.ts` prefix matching; regency-import 5/5; tsc pass.
 - 2026-12-04 Langkah 3a: migration 20261203200000_area_hierarchy applied locally (backup local-before-hierarchy.dump in scratchpad) and to test DB; Kecamatan/Kelurahan forms and chain columns; D-27 updated. tsc OK, biome OK, unit 815/816 (pre-existing foundation.test), integration master-data + regency-import 40/40, next build OK, screenshots 1440/768/375 no page overflow.
+- 2026-12-04 Langkah 3b: Kecamatan/Kelurahan template + import. area-import.test 3/3; unit 815/816 (pre-existing foundation.test); integration 238/239 (pre-existing Rekap layout); next build OK; templates download 51 KB / 663 KB; no overflow at 375.

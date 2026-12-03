@@ -295,3 +295,12 @@ Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
 | D-27 | UPDATED | PRD D-27 "flat v1" replaced by the owner's coded hierarchy (NEXT-STEPS-WILAYAH). DRAFT hierarchy guards in master-data.prisma and the SCH-01 test now name the owner decision. Dev 1 (domain owner) should be told. |
 | UI | DONE | Kecamatan form: Kabupaten choice. Kelurahan form: Kecamatan choice (label "Kecamatan, Kabupaten" since names repeat) and Kode Pos choice (search by leading digits). Tables: Kecamatan = Provinsi / Kabupaten / Kecamatan; Kelurahan = Provinsi / Kabupaten / Kecamatan / Kelurahan / Kode Pos. New optional `columns` on the reference definition for read-only chain columns. Unchanged links to since-inactive rows may stay (regency pattern). |
 | Excel | NEXT (3b) | No provider column evidence for Kecamatan / Kelurahan templates; 3b follows the Kabupaten pattern with an explicit parent column, as an ASSUMPTION for the owner to confirm. |
+
+## 2026-12-04 — Wilayah Langkah 3b: Excel Kecamatan dan Kelurahan
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Templates | DONE | `/logistics/areas/district-file` (Unique No, Nama Kecamatan, Kode Kabupaten, Status) and `/logistics/areas/village-file` (Unique No, Nama Kelurahan, Kode Kecamatan, Kode Pos, Status); Petunjuk, Keterangan, "kode - nama" dropdown on the parent column. Kelurahan template ~650 KB (7.3k kecamatan, labelled "nama, kabupaten"). |
+| Import key | ASSUMPTION, owner to confirm | No provider template observed for these levels. Parent code (LMS id) is required and must be active; a row matches by name (case-insensitive) inside that parent only, because names repeat nationwide. Match = update name/status (and postal code); no match = create under that parent; two matches refused. The parent itself is never changed by a file. |
+| Kode Pos | DONE | Optional; must exist and be active in the Kode Pos tab (oldest live row with that code); unknown code refuses the file; empty keeps the stored one. |
+| Rights / audit | DONE | Administrators with create rights for the level; one transaction per file; REFERENCE_CREATED / REFERENCE_UPDATED per row. |
