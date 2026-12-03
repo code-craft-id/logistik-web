@@ -14,6 +14,8 @@ import {
   saveMasterData,
 } from "../actions";
 import { type MasterKind, masterForms } from "../contracts";
+import { personnelImportKind } from "../personnel-import-contracts";
+import { PersonnelImportTools } from "./personnel-import-tools";
 
 const api: ReferenceApi = {
   list: listMasterData,
@@ -32,6 +34,7 @@ export function MasterDataWorkspace({
   capabilities: Record<string, ReferenceCapabilities>;
 }) {
   const [kind, setKind] = useState(kinds[0]);
+  const [revision, setRevision] = useState(0);
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -48,8 +51,16 @@ export function MasterDataWorkspace({
           </Button>
         ))}
       </nav>
+      {personnelImportKind.safeParse(kind).success &&
+        capabilities[kind]?.create && (
+          <PersonnelImportTools
+            key={kind}
+            kind={personnelImportKind.parse(kind)}
+            onImported={() => setRevision((value) => value + 1)}
+          />
+        )}
       <ReferenceWorkspace
-        key={kind}
+        key={`${kind}-${revision}`}
         kind={kind}
         definition={masterForms[kind]}
         capabilities={capabilities[kind] ?? {}}

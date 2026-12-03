@@ -955,3 +955,7 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 
 - Pushed 79eb468, 109267c, 9a69568 to `dev3/ready-for-review` after owner OK.
 - Owner clarified "menu jadi tengah": centre the menu row, keep dropdowns under their trigger. `app-shell.tsx` changed; help topic `dashboard-tanpa-hak` updated.
+
+## 2026-12-03 21:05 WIB — Excel Divisi Logistik dikembalikan (base fd447a3)
+
+- `git revert --no-commit 79eb468` for code and tests; Dev 3 state files kept at HEAD (append-only) and a new decision row added instead. Help `data-divisi` updated.

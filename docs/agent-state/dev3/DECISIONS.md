@@ -219,3 +219,12 @@ Source: owner chat 2026-12-03 with photos (kurir vs administrator: kurir menu dr
 
 | Quick Action look | DONE (owner request "lebih menarik, tambah icon") | Each Quick Action tile shows a lucide icon chosen from its href (`quickActionIcon`, fallback grid icon), a chevron, and a hover/focus state; the whole tile stays one link. Order, filtering and Atur menu unchanged. Help topics `dashboard` and `dashboard-tanpa-hak` mention the icons. |
 | Menu row and panels | CONFIRMED (owner, supersedes "Menu panels" above) | Owner meant the menu row, not the panels: the desktop menu row is centred in the header (`flex-1 justify-center` between logo and icons), so hidden groups leave no gap; each dropdown opens under its own trigger again (item `relative`, panel `left-1/2 -translate-x-1/2`). Checked kurir and admin at 1280/1440: no panel cut off. |
+
+## 2026-12-03 — Excel Divisi Logistik dikembalikan (owner)
+
+Source: owner chat 2026-12-03 listing the provider pages with Excel import (Customer + tarif, Penerima, Pemasaran, Driver, Kurir, Kendaraan, Kabupaten, Vendor, On Site Outbound/Inbound, Status Pengantaran): "yang divisi adakan lagi fiturnya".
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Personnel Excel | CONFIRMED (owner, supersedes "Personnel Excel" removal above) | Commit 79eb468 reverted: Download Template and Import (.xls, 512 KB, 500 rows, all-or-nothing) for Pemasaran, Driver and Kurir are back, with route `/logistics/division/template/[kind]`, actions, service, parser and tests. Matches `docs/decisions/DEV1-2026-10-25.md` again (Dev 1 no longer needs to be told of a removal). Help topic `data-divisi` describes the Excel tools. No schema or data change. |
+| Rest of the owner's list | NOTED | Customer + Tarif/Kg/Koli/Trucking, Penerima, Kendaraan, Vendor (plus Export Tarif vendor), On Site Outbound/Inbound and Status Pengantaran already have template/import. Kabupaten import is not checked in this change. |
