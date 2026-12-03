@@ -28,9 +28,7 @@ export async function MasterDataPage({
         ["create", "update", "delete"].map((action) => [
           action,
           permits(current.actor, action, kind) &&
-            (masterForms[kind].scoped || isAdministrator(current.actor)) &&
-            // Area data: only the status switch (counted as update).
-            (action === "update" || !masterForms[kind].statusOnly),
+            (masterForms[kind].scoped || isAdministrator(current.actor)),
         ]),
       ),
     ]),

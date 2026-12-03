@@ -259,3 +259,12 @@ Source: owner chat 2026-12-03: "fiturnya gitu aja, bisa tapi otomatis migrate da
 | UI | DONE | Area lists show Kode; search matches name or code prefix. Still only Aktifkan/Nonaktifkan. |
 | Review | NOTE | Schema change in Dev 1's domain (master-data.prisma) and a ~4 MB data migration: Dev 1 / migration coordinator review before production. Back up before deploy as usual. |
 | Kode column | CONFIRMED (owner, refines "UI" row above) | Owner: "Kolom kode nggak ditampilkan". Area tables no longer show Kode; the code stays stored and search still matches a code prefix. |
+
+## 2026-12-03 — Area Logistik CRUD dikembalikan (owner)
+
+Source: owner chat 2026-12-03: "Balikan semua area logistik crud".
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Area CRUD | CONFIRMED (owner, supersedes "Area data rights" above) | Commit 50338a8 reverted: Provinsi, Kabupaten, Kecamatan, Kelurahan and Kode Pos are again add / edit / delete / status like other shared masters (administrator + permission). The Kepmendagri data, hidden code and code search from 76dfe85 / 067a7bb stay; rows added by hand have no code. |
+| Owner schema 9b3e52d | NOTED | Owner added `initial_airport`, `province_id`, `branch_id` to regencies from their terminal; not wired into forms by Dev 3 (owner is editing). |

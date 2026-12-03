@@ -3,8 +3,6 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadAccessActor } from "../../src/features/identity/server/access";
 import {
-  areaKinds,
-  isAreaKind,
   type MasterKind,
   masterForms,
   masterKinds,
@@ -239,45 +237,7 @@ describe("Dev 1 persisted reference data", () => {
     );
   });
   it.each(
-    areaKinds,
-  )("only switches the status of area data %s", async (kind) => {
-    const name = `FAKE AREA ${tag} ${kind}`;
-    const made =
-      kind === "province"
-        ? await db.province.create({ data: { name } })
-        : kind === "regency"
-          ? await db.regency.create({ data: { name } })
-          : kind === "district"
-            ? await db.district.create({ data: { name } })
-            : kind === "village"
-              ? await db.village.create({ data: { name } })
-              : await db.postalCode.create({ data: { code: `F${tag}` } });
-    records.push({ kind, id: made.id });
-    const admin = service(adminId);
-    await expect(
-      admin.save(kind, null, { ...input(kind), status: "ACTIVE" }),
-    ).rejects.toMatchObject({ code: "AREA_READ_ONLY", status: 403 });
-    await expect(admin.remove(kind, made.id)).rejects.toMatchObject({
-      code: "AREA_READ_ONLY",
-    });
-    const before = await admin.detail(kind, made.id);
-    // A changed name is ignored; only the status moves.
-    await admin.save(kind, made.id, { name: "RENAMED", status: "INACTIVE" });
-    const after = await admin.detail(kind, made.id);
-    expect(after.status).toBe("INACTIVE");
-    expect(after.name).toBe(before.name);
-    await expect(
-      admin.save(kind, made.id, { status: "ACTIVE" }, before.updatedAt),
-    ).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
-    await admin.save(kind, made.id, { status: "ACTIVE" }, after.updatedAt);
-    expect((await admin.detail(kind, made.id)).status).toBe("ACTIVE");
-    // Without update rights the switch is refused too.
-    await expect(
-      service(operatorId).save(kind, made.id, { status: "INACTIVE" }),
-    ).rejects.toThrow();
-  });
-  it.each(
-    masterKinds.filter((kind) => !isAreaKind(kind)),
+    masterKinds,
   )("creates, filters, edits and soft deletes %s with transactional audit", async (kind) => {
     const data = input(kind);
     if (kind === "vendor_service") {

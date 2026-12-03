@@ -978,3 +978,8 @@ Legacy courier app Progi has "Tukar Poin Progi dan Withdraw Bank" (tutorial titl
 ## 2026-12-03 23:05 WIB — kolom Kode disembunyikan (base 76dfe85)
 
 - Removed `code` from the four area definitions in `contracts.ts`; help `data-area` updated. tsc pass; biome clean; help/master-data UI 28/28; master-data integration 32/32; build pass; Kelurahan page shows No., Nama, Status, Aksi.
+
+## 2026-12-03 23:40 WIB — CRUD Area Logistik kembali (base 9b3e52d)
+
+- Pulled owner commit 9b3e52d. `git revert --no-commit 50338a8` (Dev 3 state files kept at HEAD; help conflict resolved by hand). Local and test DB migrated.
+- tsc pass; biome clean; `npm test` 815/816 (pre-existing foundation); master-data integration 32/32; build pass; area page shows Tambah, Edit, Hapus at 1440/375, no overflow.

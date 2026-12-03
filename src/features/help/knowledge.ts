@@ -894,7 +894,7 @@ export const helpEntries: HelpEntry[] = [
       "kurir",
     ],
     answer:
-      "Master Data: Area Logistik, Divisi (marketing, driver, kurir), Layanan (moda, layanan, jenis barang, jenis biaya/pembayaran, termin), Kendaraan, Vendor dan Shipment Status. Data bersama hanya bisa diubah admin; data per cabang bisa diubah pengguna cabang yang berhak. Area Logistik (Provinsi sampai Kode Pos) hanya bisa diaktifkan atau dinonaktifkan, tidak bisa ditambah, diubah atau dihapus.",
+      "Master Data: Area Logistik, Divisi (marketing, driver, kurir), Layanan (moda, layanan, jenis barang, jenis biaya/pembayaran, termin), Kendaraan, Vendor dan Shipment Status. Data bersama hanya bisa diubah admin; data per cabang bisa diubah pengguna cabang yang berhak.",
     href: "/logistics/services",
   },
   {
