@@ -130,3 +130,21 @@ Owner delegated these to the team after the assistant proposed them. Not a finan
 
 - "Nomor terakhir (kolom Unique)" for Customer and Penerima ignores sample ids (>= 9,000,000), also when moving the id sequence after an import.
 - Button colors (user request): Export = blue (`--info`), Template = amber (`--template`), Import = primary. New tokens in globals.css, variants `export` / `template` on Button.
+
+## 2026-12-03 — Excel import templates and AWB import (owner = Dev 3, this session)
+
+Owner rule for this batch: every decision below is recorded under Dev 3. Source: owner chat 2026-12-03. No provider rule or financial behavior is promoted.
+
+| Item | Status | Decision / consequence |
+|---|---|---|
+| Template layout | CONFIRMED (owner) | 10 import templates (AWB, Customer, Kendaraan, Penerima, Tarif Kg/Koli/Trucking, Tarif Vendor, Kasir, Asset, Perkiraan, Status) get the same Petunjuk sheet (purpose, steps, column table, rules) and Keterangan sheet (summary table, then one block per code list). Helper `src/lib/excel/template-guide.ts`. Importers still read only the data sheet. |
+| Data source | CONFIRMED (owner) | Code lists and Keterangan come from the database (active, not deleted rows; customers by branch scope). No hardcoded lists. |
+| Excel dropdowns | TBD (not built) | Owner wants dropdowns from database lists. Prototypes exist outside the repo only. Writer choice (small zero-dependency writer vs exceljs dependency) needs review; not in `dev3/ready-for-review`. |
+| AWB import, all-or-nothing | CONFIRMED (owner chose A) | Supersedes the 2026-11-27 line "saving is one AWB at a time and reports failed rows". One bad row cancels the whole file; nothing is saved. |
+| AWB import error list | CONFIRMED (owner) | Every problem is listed under the upload: row, Excel column letter, header (repeated headers named "Pengirim: Name" / "Penerima: Name" / "Dimensi: Connote No."), short reason. Sorted by row, then column. Re-upload after editing is safe because nothing was saved. |
+| AWB import checks before save | DONE (engineering) | Required fields, formats, Connote duplicate in file and in DB, branch access, every master code exists and is active (branch, courier, moda, service, Doc/Pack, payment type; courier and customer use the same branch scope as `createTransaction`), Moda divider must be a positive number when dimensions are given, koli = number of dimension rows. |
+| AWB import save | DONE, Dev 2 review PENDING | Whole file saved in one database transaction (`createTransaction(input, actor, { tx })`, commit ba8030e changes Dev 2's `service.ts`). Form path unchanged. |
+| Upload and load limits | DONE (engineering) | Excel signature required (XLSX zip / XLS OLE); first sheet only, no formulas/HTML; max 5000 sheet rows (rejected, not cut); max 200 AWB; one import per account at a time (Postgres transaction-level advisory lock, safe with the Neon pooler); max 3 imports saving at once per server process, others wait up to 20 s; save timeout 30 s. |
+| Destination = LMS branch | CONFIRMED (owner, 2026-11-27) | Unchanged: provider kecamatan is not built (B3 not doing). Earlier chat wording "blocked by D-27" was wrong. |
+| Master data quality | TBD (Dev 1) | Duplicate service names (EXPRESS/Express, REGULER/Reguler, two "Trucking") and Moda dividers that are not numbers block correct lookups. Local seed modes use `FAKE-UNITS-TBD`; production values not checked. |
+| Commit identity | CONFIRMED (owner rule, 2026-11-27 and 2026-12-03) | Commits carry no assistant attribution lines and no assistant author identity. |

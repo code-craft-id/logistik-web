@@ -1,3 +1,11 @@
+## Latest checkpoint: 2026-12-03 13:59 WIB — Excel templates and AWB import
+
+- Branch `dev3/ready-for-review`, HEAD `6fc0d84` pushed (fast-forward from faaed50 at owner request; this branch deploys Vercel Production, deploy status UNVERIFIED). No migration.
+- Done: uniform Petunjuk/Keterangan on 10 import templates; AWB import all-or-nothing with a row/column error list, master code checks, one transaction per file, upload limits, one import per account, max 3 saves at once per process.
+- Checks at 6fc0d84: lint (pre-existing seed-migrasi format only), typecheck, unit/UI 791/792, integration 226/227, build pass; both failures also fail at faaed50.
+- Pending: Dev 2 review of ba8030e (`service.ts`); Excel dropdowns (TBD, not built); master duplicates and non-numeric Moda dividers (Dev 1); test in real Excel and on staging.
+- Owner rule: commits carry no assistant attribution lines or author identity.
+
 ## Latest checkpoint: 2026-11-24 — menu parity queue done (real web + sandbox)
 
 - Branch `dev3/ready-for-review`, HEAD after `38f9a19`, NOT pushed (pushing this branch triggers Vercel Production; needs owner go-ahead). Never stage `.github/`, `docs/visualisasi-pribadi-logistik.html`, `logistik_web-demo.sql`.

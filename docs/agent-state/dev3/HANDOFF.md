@@ -1,3 +1,10 @@
+## 2026-12-03 13:59 WIB — handoff (HEAD 6fc0d84, pushed)
+
+- Resume on `dev3/ready-for-review`. Verify `git status` and HEAD first. Read DECISIONS.md section 2026-12-03.
+- AWB import: `src/features/bookings/server/awb-import.ts` (parse, checks, save), `awb-import-actions.ts`, `components/awb-import-tools.tsx`; tests `tests/unit/awb-import*.test.ts`. Template guide helper `src/lib/excel/template-guide.ts`.
+- Next safe tasks: (1) ask Dev 2 to review ba8030e (`createTransaction` option `tx`); (2) confirm the Vercel Production deploy of 6fc0d84 and smoke-test Import AWB there; (3) Excel dropdowns only after the writer choice is approved; (4) per-file master cache in `createTransaction` for remote DB speed, needs Dev 2 review.
+- Do not push to this branch without owner OK (Production). No assistant attribution lines or author identity in commits.
+
 ## 2026-11-27 — release handoff (HEAD 69697b8, deployed)
 
 - Live on Vercel production with all migrations through 20261127000200_pindah_manifest (log confirmed). Build script retries prisma migrate deploy while Neon wakes (P1001).
