@@ -98,8 +98,8 @@ export function NotificationBell() {
             >
               <span className="font-semibold">{waLabels[wa.reason]}</span>
               <span className="text-xs">
-                Nomor WhatsApp {wa.branchName}. Pesan otomatis tertunda; buka
-                Koneksi WhatsApp untuk scan QR ulang.
+                Nomor WhatsApp perusahaan. Pesan otomatis tertunda; buka Koneksi
+                WhatsApp untuk scan QR ulang.
               </span>
             </Link>
           </DropdownMenuItem>

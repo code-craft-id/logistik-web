@@ -183,7 +183,7 @@ export function BranchConnectionDialog({
         <DialogHeader>
           <DialogTitle>WhatsApp {branch.name}</DialogTitle>
           <DialogDescription>
-            Hubungkan nomor khusus cabang ini. QR hanya ditampilkan kepada
+            Hubungkan nomor WhatsApp ini. QR hanya ditampilkan kepada
             administrator.
           </DialogDescription>
         </DialogHeader>

@@ -288,6 +288,7 @@ export const liveRoutes = [
   "/akunting/rugi-laba",
   "/transactions/lookup",
   "/transactions/history",
+  "/transactions/deleted",
   "/transactions/void?view=deleted",
   "/manifest?type=Transit",
   "/manifest?type=Inbound",

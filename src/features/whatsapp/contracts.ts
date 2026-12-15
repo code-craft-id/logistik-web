@@ -27,6 +27,12 @@ export type BranchWhatsAppSetup = {
   gatewayConfiguration: GatewayConfigurationState | null;
 };
 
+/**
+ * Gateway session key of the company number (COMPANY mode, D-34 revised).
+ * Outside any real branch id; the gateway treats it as one more session.
+ */
+export const COMPANY_WHATSAPP_SESSION = 2_147_483_647;
+
 export const whatsappBranchId = z
   .string()
   .regex(/^[1-9]\d{0,9}$/)

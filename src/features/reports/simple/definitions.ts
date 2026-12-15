@@ -505,6 +505,55 @@ export const simpleReports: Record<string, ReportDef> = {
       };
     },
   },
+  "deleted-awb": {
+    title: "History Delete Resi",
+    resource: "transaction",
+    definition:
+      "AWB yang sudah dihapus (lewat Persetujuan Edit/delete AWB), menurut tanggal transaksi dalam periode: data AWB saat dihapus, waktu hapus, yang menyetujui hapus, pengaju dan alasannya. Data AWB tetap tersimpan.",
+    async run(actor, f, tx) {
+      const rows = await tx.$queryRaw<Row[]>`
+        SELECT t.awb_no AS awb, t.do_no AS do_no,
+               to_char((t.transaction_date AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tanggal,
+               ob.name AS asal, db.name AS tujuan, t.sender_name AS pengirim,
+               t.receiver_name AS penerima, t.koli, t.kilo::text AS kilo,
+               t.volume::text AS volume, t.biaya::text AS biaya,
+               to_char((t.deleted_at AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS') AS dihapus,
+               da.name AS oleh, ra.name AS pengaju, d.reason AS alasan
+        FROM transactions t
+        LEFT JOIN branches ob ON ob.id = t.origin_branch_id
+        LEFT JOIN branches db ON db.id = t.destination_branch_id
+        LEFT JOIN LATERAL (
+          SELECT r.reason, r.decided_by_id, r.requested_by_id FROM awb_change_requests r
+          WHERE r.transaction_id = t.id AND r.kind = 'DELETE' AND r.status = 'APPROVED'
+          ORDER BY r.decided_at DESC LIMIT 1) d ON TRUE
+        LEFT JOIN auth_users da ON da.id = d.decided_by_id
+        LEFT JOIN auth_users ra ON ra.id = d.requested_by_id
+        WHERE t.deleted_at IS NOT NULL
+          AND ${branchScopeAny(actor, f)}
+          AND t.transaction_date >= ${f.from} AND t.transaction_date < ${f.toExclusive}
+        ORDER BY t.deleted_at DESC, t.id DESC LIMIT ${ROW_LIMIT + 1}`;
+      return {
+        columns: [
+          { key: "awb", label: "AWB No." },
+          { key: "do_no", label: "DO No." },
+          { key: "tanggal", label: "Tanggal (Asia/Jakarta)" },
+          { key: "asal", label: "Asal" },
+          { key: "tujuan", label: "Tujuan" },
+          { key: "pengirim", label: "Pengirim" },
+          { key: "penerima", label: "Penerima" },
+          count("Koli", "koli"),
+          count("Kilo", "kilo"),
+          count("Volume", "volume"),
+          money("Total Harga (Rp)", "biaya"),
+          { key: "dihapus", label: "Dihapus (Asia/Jakarta)" },
+          { key: "oleh", label: "Dihapus oleh (penyetuju)" },
+          { key: "pengaju", label: "Diajukan oleh" },
+          { key: "alasan", label: "Alasan hapus" },
+        ],
+        ...capped(rows),
+      };
+    },
+  },
   "status-history": {
     title: "Histori Resi",
     resource: "transaction",

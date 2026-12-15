@@ -91,6 +91,7 @@ describe("available navigation", () => {
       "/customer-service/status-pengantaran",
       "/transactions/lookup",
       "/transactions/history",
+      "/transactions/deleted",
       "/agent-awb",
       "/agent-reports",
     ]);

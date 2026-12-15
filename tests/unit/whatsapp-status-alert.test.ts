@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = {
   company: { findFirst: vi.fn() },
-  branch: { findFirst: vi.fn() },
 };
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("server-only", () => ({}));
@@ -27,24 +26,20 @@ const gateway = (status: string | Error) =>
   ({
     session: vi.fn(async () => {
       if (status instanceof Error) throw status;
-      return { branchId: 3, status, phoneNumber: null };
+      return { branchId: 2_147_483_647, status, phoneNumber: null };
     }),
   }) as never;
 
 beforeEach(() => {
   resetWhatsAppAlertCache();
-  db.company.findFirst.mockResolvedValue({
-    whatsappMode: "COMPANY",
-    whatsappSenderBranchId: 3,
-  });
-  db.branch.findFirst.mockResolvedValue({ id: 3, name: "JAKARTA" });
+  db.company.findFirst.mockResolvedValue({ whatsappMode: "COMPANY" });
 });
 
 describe("WhatsApp bell alert", () => {
   it("warns administrators when the company number is logged out", async () => {
     expect(
       await whatsappAlert(actor(true), gateway("disconnected"), configured),
-    ).toEqual({ branchName: "JAKARTA", reason: "disconnected" });
+    ).toEqual({ reason: "disconnected" });
   });
 
   it("stays silent when connected, for non-admins, or without a gateway", async () => {
@@ -68,7 +63,6 @@ describe("WhatsApp bell alert", () => {
     let t = 0;
     const g = gateway(new Error("down"));
     expect(await whatsappAlert(actor(true), g, configured, () => t)).toEqual({
-      branchName: "JAKARTA",
       reason: "unreachable",
     });
     t = 30_000;

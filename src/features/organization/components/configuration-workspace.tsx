@@ -9,7 +9,6 @@ import {
 import { SearchSelect } from "@/components/patterns/search-select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { BranchWhatsAppSetupPanel } from "@/features/whatsapp/components/branch-whatsapp-setup";
 import {
   configurationCapabilities,
   configurationChoices,
@@ -129,13 +128,7 @@ function ConfigurationLoader({
       {/* Provider WA Notifikasi (D-37): active customers come from the
           customer's WA Notif switch; messages are the company templates. */}
       {kind === "whatsapp_configuration" && companyId && (
-        <WhatsAppMessagePreview />
-      )}
-      {kind === "whatsapp_configuration" && companyId && (
-        <BranchWhatsAppSetupPanel
-          key={companyId}
-          companyId={Number(companyId)}
-        />
+        <WhatsAppMessagePreview companyId={Number(companyId)} />
       )}
     </div>
   );

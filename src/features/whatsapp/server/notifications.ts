@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import type { Prisma, PrismaClient } from "@/lib/db/generated/client";
+import { COMPANY_WHATSAPP_SESSION } from "../contracts";
 import {
   formatWhatsAppDate,
   formatWhatsAppTime,
@@ -46,29 +47,18 @@ async function templatesOf(db: Tx | PrismaClient) {
       id: true,
       name: true,
       whatsappMode: true,
-      whatsappSenderBranchId: true,
       whatsappTemplates: {
         select: { kind: true, message: true, isEnabled: true },
       },
     },
   });
   const byKind = new Map(company?.whatsappTemplates.map((t) => [t.kind, t]));
-  // COMPANY mode (default, like the provider): one number. Fallback: lowest active branch.
+  // COMPANY mode (default, like the provider): one company number for every branch.
   const companySender =
-    company?.whatsappMode === "BRANCH"
-      ? null
-      : (company?.whatsappSenderBranchId ??
-        (
-          await db.branch.findFirst({
-            where: { deletedAt: null, status: "ACTIVE" },
-            orderBy: { id: "asc" },
-            select: { id: true },
-          })
-        )?.id ??
-        null);
+    company?.whatsappMode === "BRANCH" ? null : COMPANY_WHATSAPP_SESSION;
   return {
     companyName: company?.name ?? "",
-    /** Branch session used for every send in COMPANY mode; null = per-branch. */
+    /** Gateway session used for every send in COMPANY mode; null = per-branch. */
     companySender,
     get(kind: WhatsAppKind) {
       const row = byKind.get(kind);

@@ -34,6 +34,7 @@ const routeResources: Record<string, readonly string[]> = {
   "/transactions/lookup": ["transaction"],
   "/transactions/void": ["transaction"],
   "/transactions/history": ["transaction"],
+  "/transactions/deleted": ["transaction"],
   "/marketing/revenue": ["customer"],
   "/marketing/tarif": ["customer"],
   "/bookings": ["booking"],

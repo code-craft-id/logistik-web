@@ -4,11 +4,11 @@ import {
   isAdministrator,
 } from "@/features/identity/permissions";
 import { prisma } from "@/lib/db";
+import { COMPANY_WHATSAPP_SESSION } from "../contracts";
 import { readWhatsAppGatewayConfig } from "./config";
 import { createWhatsAppGateway } from "./gateway";
 
 export type WhatsAppAlert = {
-  branchName: string;
   /** Not connected: logged out, waiting for QR, or the gateway is unreachable. */
   reason: "disconnected" | "qr" | "connecting" | "unreachable";
 };
@@ -33,27 +33,16 @@ export async function whatsappAlert(
   const company = await prisma.company.findFirst({
     where: { deletedAt: null },
     orderBy: { id: "asc" },
-    select: { whatsappMode: true, whatsappSenderBranchId: true },
+    select: { whatsappMode: true },
   });
   // shortcut: per-branch mode (hidden in UI) is not monitored; add a loop over branches if it comes back.
   if (!company || company.whatsappMode === "BRANCH") return null;
-  const branch = await prisma.branch.findFirst({
-    where: company.whatsappSenderBranchId
-      ? { id: company.whatsappSenderBranchId }
-      : { deletedAt: null, status: "ACTIVE" },
-    orderBy: { id: "asc" },
-    select: { id: true, name: true },
-  });
-  if (!branch) return null;
   let value: WhatsAppAlert | null;
   try {
-    const session = await gateway.session(branch.id);
-    value =
-      session.status === "connected"
-        ? null
-        : { branchName: branch.name, reason: session.status };
+    const session = await gateway.session(COMPANY_WHATSAPP_SESSION);
+    value = session.status === "connected" ? null : { reason: session.status };
   } catch {
-    value = { branchName: branch.name, reason: "unreachable" };
+    value = { reason: "unreachable" };
   }
   cached = { at: now(), value };
   return value;

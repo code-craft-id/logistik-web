@@ -1,6 +1,6 @@
 "use client";
 import { Tabs } from "radix-ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingState } from "@/components/patterns/content-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,6 +20,9 @@ import {
   saveWhatsAppMode,
   saveWhatsAppTemplate,
 } from "@/features/whatsapp/actions";
+import { BranchConnectionDialog } from "@/features/whatsapp/components/branch-connection-dialog";
+import { BranchWhatsAppSetupPanel } from "@/features/whatsapp/components/branch-whatsapp-setup";
+import { COMPANY_WHATSAPP_SESSION } from "@/features/whatsapp/contracts";
 import type { WhatsAppNotificationSettings } from "@/features/whatsapp/server/template-service";
 import {
   WHATSAPP_TEMPLATE_INFO,
@@ -37,11 +40,11 @@ const TABS = [
  * customers with WA Notif active and the "Pesan Whatsapp" dialog with four
  * editable messages, each with a fixed recipient and an on/off status.
  */
-export function WhatsAppMessagePreview() {
+export function WhatsAppMessagePreview({ companyId }: { companyId: number }) {
   return (
     <div className="space-y-6">
       <ActiveCustomers />
-      <WhatsAppMessages />
+      <WhatsAppMessages companyId={companyId} />
     </div>
   );
 }
@@ -160,7 +163,7 @@ function ActiveCustomers() {
   );
 }
 
-function WhatsAppMessages() {
+function WhatsAppMessages({ companyId }: { companyId: number }) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState<WhatsAppNotificationSettings | null>(
     null,
@@ -197,12 +200,18 @@ function WhatsAppMessages() {
           berjeda ±10 detik per nomor cabang.
         </p>
       )}
-      {settings && (
+      {settings && (SHOW_BRANCH_MODE || settings.mode === "BRANCH") && (
         <WhatsAppModeForm
-          key={`${settings.mode}:${settings.senderBranchId}`}
+          key={settings.mode}
           settings={settings}
           onSaved={load}
         />
+      )}
+      {settings?.mode === "COMPANY" && (
+        <CompanyWhatsApp canManage={settings.canManageMode} />
+      )}
+      {settings?.mode === "BRANCH" && (
+        <BranchWhatsAppSetupPanel companyId={companyId} />
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-5xl">
@@ -368,6 +377,42 @@ function TemplateForm({
 
 const SHOW_BRANCH_MODE = false;
 
+/** One company number for every branch (like the provider): one QR scan by an administrator. */
+function CompanyWhatsApp({ canManage }: { canManage: boolean }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  return (
+    <section
+      aria-labelledby="wa-company"
+      className="space-y-3 rounded-md border p-4"
+    >
+      <h3 id="wa-company" className="font-semibold">
+        WhatsApp perusahaan
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        Satu nomor untuk seluruh cabang. Semua pesan otomatis dikirim dari nomor
+        ini.
+      </p>
+      <Button
+        ref={trigger}
+        variant="outline"
+        className="min-h-11"
+        onClick={() => setOpen(true)}
+      >
+        {canManage ? "Hubungkan / periksa WhatsApp" : "Periksa WhatsApp"}
+      </Button>
+      {open && (
+        <BranchConnectionDialog
+          branch={{ id: COMPANY_WHATSAPP_SESSION, name: "Perusahaan" }}
+          canManage={canManage}
+          onClose={() => setOpen(false)}
+          restoreFocus={() => trigger.current?.focus()}
+        />
+      )}
+    </section>
+  );
+}
+
 /** Sender mode (D-34 revised 2026-12-15): one company number (default) or one per branch. */
 function WhatsAppModeForm({
   settings,
@@ -377,9 +422,6 @@ function WhatsAppModeForm({
   onSaved: () => Promise<void>;
 }) {
   const [mode, setMode] = useState(settings.mode);
-  const [sender, setSender] = useState(
-    settings.senderBranchId ? String(settings.senderBranchId) : "",
-  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const disabled = !settings.canManageMode || busy;
@@ -391,10 +433,7 @@ function WhatsAppModeForm({
         event.preventDefault();
         setBusy(true);
         setMessage(null);
-        const result = await saveWhatsAppMode({
-          mode,
-          senderBranchId: mode === "COMPANY" && sender ? Number(sender) : null,
-        });
+        const result = await saveWhatsAppMode({ mode });
         setBusy(false);
         if (result.ok) {
           setMessage("Mode WhatsApp disimpan.");
@@ -429,29 +468,6 @@ function WhatsAppModeForm({
             />
             Satu nomor per cabang
           </label>
-        )}
-        {mode === "COMPANY" && (
-          <div className="space-y-1">
-            <Label htmlFor="wa-sender-branch">
-              Cabang yang nomornya dipakai
-            </Label>
-            <select
-              id="wa-sender-branch"
-              value={sender}
-              onChange={(event) => setSender(event.target.value)}
-              className="min-h-11 w-full rounded-md border bg-background px-2 text-sm sm:w-72"
-            >
-              <option value="">Otomatis (cabang pertama)</option>
-              {settings.branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-            <p className="text-sm text-muted-foreground">
-              Hubungkan (scan QR) WhatsApp di cabang ini pada panel di bawah.
-            </p>
-          </div>
         )}
       </fieldset>
       {settings.canManageMode ? (

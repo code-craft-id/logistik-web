@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { COMPANY_WHATSAPP_SESSION } from "../../src/features/whatsapp/contracts";
 import { PrismaClient } from "../../src/lib/db/generated/client";
 import { testDatabaseUrl } from "../support/test-database-url";
 
@@ -18,7 +19,6 @@ const ids = {
   company: 0,
   createdCompany: false,
   mode: "COMPANY",
-  sender: null as number | null,
   customers: [] as number[],
   tx: [] as number[],
 };
@@ -67,7 +67,6 @@ beforeAll(async () => {
   if (company) {
     ids.company = company.id;
     ids.mode = company.whatsappMode;
-    ids.sender = company.whatsappSenderBranchId;
   } else {
     ids.company = (
       await db.company.create({
@@ -92,7 +91,7 @@ afterAll(async () => {
   if (!ids.createdCompany)
     await db.company.update({
       where: { id: ids.company },
-      data: { whatsappMode: ids.mode, whatsappSenderBranchId: ids.sender },
+      data: { whatsappMode: ids.mode },
     });
   await db.whatsAppOutbox.deleteMany({
     where: { transactionId: { in: ids.tx } },
@@ -187,16 +186,10 @@ describe("WhatsApp notifications (D-37)", () => {
   });
 
   it("sends every message through the one company number in COMPANY mode", async () => {
-    const sender = await db.branch.findFirst({
-      where: { deletedAt: null },
-      select: { id: true },
-    });
-    // shortcut: needs one seeded branch (FK); seed fixtures provide it.
-    expect(sender).not.toBeNull();
-    const senderId = sender?.id ?? 0;
+    const senderId = COMPANY_WHATSAPP_SESSION;
     await db.company.update({
       where: { id: ids.company },
-      data: { whatsappMode: "COMPANY", whatsappSenderBranchId: senderId },
+      data: { whatsappMode: "COMPANY" },
     });
     try {
       const t = await awb(true);
@@ -212,7 +205,7 @@ describe("WhatsApp notifications (D-37)", () => {
     } finally {
       await db.company.update({
         where: { id: ids.company },
-        data: { whatsappMode: "BRANCH", whatsappSenderBranchId: null },
+        data: { whatsappMode: "BRANCH" },
       });
     }
   });

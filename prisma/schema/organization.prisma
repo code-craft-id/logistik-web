@@ -15,9 +15,6 @@ model Company {
   logo                   String?
   /// WhatsApp sender mode (D-34 revised 2026-12-15): COMPANY = one number for all, BRANCH = per-branch numbers.
   whatsappMode           String                         @default("COMPANY") @map("whatsapp_mode") @db.VarChar(10)
-  /// Branch whose gateway session is the company number in COMPANY mode; null = lowest active branch id.
-  whatsappSenderBranchId Int?                           @map("whatsapp_sender_branch_id")
-  whatsappSenderBranch   Branch?                        @relation("CompanyWhatsAppSender", fields: [whatsappSenderBranchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   createdAt              DateTime                       @default(now()) @map("created_at")
   updatedAt              DateTime                       @updatedAt @map("updated_at")
   deletedAt              DateTime?                      @map("deleted_at")
@@ -55,7 +52,6 @@ model Office {
 }
 
 model Branch {
-  whatsappSenderFor          Company[]           @relation("CompanyWhatsAppSender")
   vendorTariffOrigins        VendorTariff[]      @relation("VendorTariffOrigin")
   vendorTariffDestinations   VendorTariff[]      @relation("VendorTariffDestination")
   customerTariffOrigins      CustomerTariff[]    @relation("CustomerTariffOrigin")

@@ -13,6 +13,8 @@ Rule for every item: observe the provider page first (fields, filters, columns, 
 
 ## Done in D-45
 
+- History Delete Resi: `/transactions/deleted`, read-only report of soft-deleted AWB (OBSERVED provider `history-delete-shipment-status` columns, 2026-12-16).
+
 - Sidebar matches the provider. Menus the provider hides are hidden by default; their routes and data stay.
 - Light **Page** (`/daftar-menu`, Sistem Setting > Page): Tampil Y/N per menu, administrators only, audited in `identity_audit_events`.
 
@@ -20,7 +22,6 @@ Rule for every item: observe the provider page first (fields, filters, columns, 
 
 | Menu | Provider URL | What to build | Owner | Size |
 |---|---|---|---|---|
-| History Delete Resi | `history-delete-shipment-status` | Read-only list of deleted AWB / status rows: who, when, reason. Check if `/transactions/void?view=deleted` already covers it; if yes, only link the menu. | Dev 2 | S |
 | Persetujuan Tiketing | `approval-ticketing` | Approval list for tickets. Approval logic exists in `src/features/ticketing`; needs its own page. Ticketing is currently disabled in `src/proxy.ts`; re-enable needs the requesting user's go-ahead. | Dev 3 | S |
 | Menu Management | `menu-management` | Provider package settings (Variant, Coverage, Deposit Agent, user limit). BLOCKED: no rule for what each Variant unlocks. Skip until decided. | Dev 1 | M |
 

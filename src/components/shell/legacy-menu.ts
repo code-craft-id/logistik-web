@@ -84,7 +84,7 @@ export const legacyMenu = [
             href: "/transactions/approvals",
           },
           {
-            label: "Void AWB & History Delete Resi",
+            label: "Void AWB",
             href: "/transactions/void",
           },
           { label: "COD (Cod List, Kas Terima)", href: "/cod" },
@@ -100,6 +100,7 @@ export const legacyMenu = [
           { label: "Cek Ongkir", href: "/customer-service/cek-ongkir" },
           { label: "Cek Resi", href: "/transactions/lookup" },
           { label: "Histori Edit Resi", href: "/transactions/history" },
+          { label: "History Delete Resi", href: "/transactions/deleted" },
           { label: "Booking (Outbound, Inbound)", href: "/bookings" },
         ],
       },
