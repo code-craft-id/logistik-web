@@ -1,5 +1,9 @@
 import "server-only";
 import { hashPassword } from "better-auth/crypto";
+import {
+  lockedMenuKeys,
+  menuInventory,
+} from "@/components/shell/accessible-navigation";
 import type { Prisma, PrismaClient } from "@/lib/db/generated/client";
 import {
   type AccessActor,
@@ -11,6 +15,7 @@ import {
 import {
   identityId,
   listQuerySchema,
+  menuVisibilitySchema,
   permissionCreateSchema,
   permissionMatrixSchema,
   userCreateSchema,
@@ -653,6 +658,49 @@ export function createIdentityService(
           ),
         })),
       };
+    },
+    async listMenuVisibility() {
+      await actor("view", "permission");
+      return db.menuVisibility.findMany({
+        select: { menuKey: true, visible: true },
+      });
+    },
+    /** Sidebar Tampil Y/N for everyone: administrators only, audited. */
+    async setMenuVisibility(input: unknown) {
+      const { key, visible } = menuVisibilitySchema.parse(input);
+      if (!menuInventory().some((item) => item.key === key))
+        throw new IdentityError("NOT_FOUND", 404, "Menu tidak ditemukan.");
+      if (!visible && lockedMenuKeys.has(key))
+        throw new IdentityError(
+          "FORBIDDEN",
+          403,
+          "Menu ini harus selalu tampil.",
+        );
+      return mutate("update", "permission", async (tx, current) => {
+        if (!isAdministrator(current))
+          throw new IdentityError(
+            "FORBIDDEN",
+            403,
+            "Hanya administrator yang boleh mengatur tampilan menu.",
+          );
+        const row = await tx.menuVisibility.upsert({
+          where: { menuKey: key },
+          create: { menuKey: key, visible },
+          update: { visible },
+        });
+        await audit(
+          tx,
+          current,
+          "menu_visibility.update",
+          "menu_visibility",
+          row.id,
+          {
+            key,
+            visible,
+          },
+        );
+        return { key, visible };
+      });
     },
     async updatePermissionMatrix(input: unknown) {
       const { groupId, permissions } = permissionMatrixSchema.parse(input);

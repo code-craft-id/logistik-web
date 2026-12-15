@@ -200,6 +200,21 @@ export function BranchConnectionDialog({
           </p>
         )}
         {qr && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            <p className="font-semibold">Risiko nomor diblokir WhatsApp</p>
+            <p>
+              Koneksi ini bukan WhatsApp Business API resmi. WhatsApp dapat
+              memblokir nomor yang mengirim pesan otomatis, apalagi nomor baru
+              atau pesan ke kontak yang belum menyimpan nomor ini. Pakai nomor
+              khusus (bukan nomor pribadi), dan jangan menyalakan terlalu banyak
+              template sekaligus.
+            </p>
+          </div>
+        )}
+        {qr && (
           <Image
             src={qr.qrDataUrl}
             alt={`QR untuk menghubungkan WhatsApp ${branch.name}`}

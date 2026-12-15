@@ -151,7 +151,7 @@ describe("WA-01 preparation panel", () => {
     await act(async () => resolve({ ok: true, data: page }));
     expect(host.textContent).toContain("FAKE Branch A");
     expect(host.textContent).toContain("Gateway belum siap");
-    expect(host.textContent).toContain("pesan belum dapat dikirim");
+    expect(host.textContent).toContain("cabang pengirim yang dipilih");
     expect(
       host
         .querySelector('[data-slot="table-container"]')

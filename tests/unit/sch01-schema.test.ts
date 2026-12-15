@@ -112,6 +112,8 @@ describe("SCH-01 preservation and adapter contract", () => {
           "WhatsAppOutbox",
           // Single configuration row, edited in place.
           "HelpAiSetting",
+          // D-45: sidebar Tampil row per menu, toggled in place and audited.
+          "MenuVisibility",
           ...noSoftDelete,
         ].includes(name)
       ) {

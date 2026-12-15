@@ -73,15 +73,14 @@ export function BranchWhatsAppSetupPanel({ companyId }: { companyId: number }) {
 
   return (
     <section
-      aria-label="WhatsApp per cabang"
+      aria-label="Koneksi WhatsApp"
       className="space-y-4 rounded-md border p-4"
     >
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold">WhatsApp per cabang</h2>
+        <h2 className="text-lg font-semibold">Koneksi WhatsApp</h2>
         <p className="text-sm text-muted-foreground">
-          Setiap cabang menggunakan nomor WhatsApp sendiri. Isi pengaturan
-          gateway di server untuk mengelola koneksi; pesan belum dapat dikirim
-          dari panel ini.
+          Hubungkan (scan QR) WhatsApp di cabang pengirim yang dipilih di atas.
+          Isi pengaturan gateway di server untuk mengelola koneksi.
         </p>
       </div>
       <form

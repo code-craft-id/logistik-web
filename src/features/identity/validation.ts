@@ -101,3 +101,9 @@ export const permissionMatrixSchema = z
       ).size === value.permissions.length,
     "Hak akses tidak boleh duplikat",
   );
+
+/** Sidebar Tampil toggle; the key is checked against the live menu inventory. */
+export const menuVisibilitySchema = z.strictObject({
+  key: z.string().trim().min(1).max(200),
+  visible: z.boolean(),
+});

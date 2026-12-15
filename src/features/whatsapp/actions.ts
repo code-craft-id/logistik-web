@@ -58,3 +58,7 @@ export async function listWhatsAppActiveCustomers(input: unknown) {
     "Daftar customer gagal dimuat.",
   );
 }
+
+export async function saveWhatsAppMode(input: unknown) {
+  return wrap(() => templates.saveMode(input), "Mode WhatsApp gagal disimpan.");
+}

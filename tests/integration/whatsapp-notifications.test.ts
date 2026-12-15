@@ -17,6 +17,8 @@ const tag = `WAN${randomUUID().slice(0, 8)}`;
 const ids = {
   company: 0,
   createdCompany: false,
+  mode: "COMPANY",
+  sender: null as number | null,
   customers: [] as number[],
   tx: [] as number[],
 };
@@ -62,8 +64,11 @@ beforeAll(async () => {
     where: { deletedAt: null },
     orderBy: { id: "asc" },
   });
-  if (company) ids.company = company.id;
-  else {
+  if (company) {
+    ids.company = company.id;
+    ids.mode = company.whatsappMode;
+    ids.sender = company.whatsappSenderBranchId;
+  } else {
     ids.company = (
       await db.company.create({
         data: {
@@ -76,9 +81,19 @@ beforeAll(async () => {
     ids.createdCompany = true;
   }
   await db.whatsAppTemplate.deleteMany({ where: { companyId: ids.company } });
+  // Branch-fallback cases below run in per-branch mode.
+  await db.company.update({
+    where: { id: ids.company },
+    data: { whatsappMode: "BRANCH" },
+  });
 });
 
 afterAll(async () => {
+  if (!ids.createdCompany)
+    await db.company.update({
+      where: { id: ids.company },
+      data: { whatsappMode: ids.mode, whatsappSenderBranchId: ids.sender },
+    });
   await db.whatsAppOutbox.deleteMany({
     where: { transactionId: { in: ids.tx } },
   });
@@ -171,6 +186,80 @@ describe("WhatsApp notifications (D-37)", () => {
     expect(send.mock.calls.some(([b]) => b === 900002)).toBe(false);
   });
 
+  it("sends every message through the one company number in COMPANY mode", async () => {
+    const sender = await db.branch.findFirst({
+      where: { deletedAt: null },
+      select: { id: true },
+    });
+    // shortcut: needs one seeded branch (FK); seed fixtures provide it.
+    expect(sender).not.toBeNull();
+    const senderId = sender?.id ?? 0;
+    await db.company.update({
+      where: { id: ids.company },
+      data: { whatsappMode: "COMPANY", whatsappSenderBranchId: senderId },
+    });
+    try {
+      const t = await awb(true);
+      await db.$transaction((tx) =>
+        notify.enqueueWhatsApp(tx, ["TRX_SENDER"], t.id, { branchId: 900001 }),
+      );
+      const send = vi.fn(async (_branchId: number) => "queued" as const);
+      await notify.dispatchWhatsAppOutbox(db, { send });
+      expect(send.mock.calls.length).toBeGreaterThan(0);
+      expect(send.mock.calls.every(([b]) => b === senderId)).toBe(true);
+      const [row] = await outbox(t.id);
+      expect(row?.sentBranchId).toBe(senderId);
+    } finally {
+      await db.company.update({
+        where: { id: ids.company },
+        data: { whatsappMode: "BRANCH", whatsappSenderBranchId: null },
+      });
+    }
+  });
+
+  it("holds messages without spending an attempt once a number hits its daily limit", async () => {
+    const previous = process.env.WHATSAPP_DAILY_LIMIT;
+    process.env.WHATSAPP_DAILY_LIMIT = "1";
+    let heldId = 0;
+    try {
+      const sent = await awb(true);
+      await db.$transaction((tx) =>
+        notify.enqueueWhatsApp(tx, ["TRX_SENDER"], sent.id, {
+          branchId: 900007,
+        }),
+      );
+      await db.transaction.update({
+        where: { id: sent.id },
+        data: { destinationBranchId: null, originBranchId: null },
+      });
+      const send = vi.fn(async (_branchId: number) => "queued" as const);
+      await notify.dispatchWhatsAppOutbox(db, { send });
+      const held = await awb(true);
+      heldId = held.id;
+      await db.$transaction((tx) =>
+        notify.enqueueWhatsApp(tx, ["TRX_SENDER"], held.id, {
+          branchId: 900007,
+        }),
+      );
+      await db.transaction.update({
+        where: { id: held.id },
+        data: { destinationBranchId: null, originBranchId: null },
+      });
+      send.mockClear();
+      await notify.dispatchWhatsAppOutbox(db, { send });
+      expect(send).not.toHaveBeenCalled();
+      const [row] = await outbox(held.id);
+      expect(row?.status).toBe("PENDING");
+      expect(row?.lastError).toBe("daily_limit");
+      expect(row?.attempts).toBe(0);
+    } finally {
+      // The held row would otherwise be sent by the next test's dispatch.
+      await db.whatsAppOutbox.deleteMany({ where: { transactionId: heldId } });
+      if (previous === undefined) delete process.env.WHATSAPP_DAILY_LIMIT;
+      else process.env.WHATSAPP_DAILY_LIMIT = previous;
+    }
+  });
+
   it("skips an AWB without a usable recipient number", async () => {
     const t = await awb(true, "021");
     await db.$transaction((tx) =>
@@ -178,7 +267,7 @@ describe("WhatsApp notifications (D-37)", () => {
         branchId: 900003,
       }),
     );
-    const send = vi.fn(async () => "queued" as const);
+    const send = vi.fn(async (_branchId: number) => "queued" as const);
     await notify.dispatchWhatsAppOutbox(db, { send });
     const [row] = await outbox(t.id);
     expect(row?.status).toBe("SKIPPED");

@@ -66,8 +66,7 @@ describe("FND-03 local interaction contracts", () => {
       "Modul",
       "Akunting",
       "Laporan",
-      "Share Truck",
-      "Ticketing",
+      // Share Truck and Ticketing are disabled (d272ae7, src/proxy.ts).
       "More",
     ]);
     // UI examples is hidden from the menu, so its route no longer marks More active.

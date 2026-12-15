@@ -16,6 +16,9 @@ vi.mock("../../src/features/identity/server/context", () => ({
 vi.mock("../../src/features/reports/operational/server/context", () => ({
   operationalReportService: { read: vi.fn() },
 }));
+vi.mock("../../src/features/identity/server/menu-visibility", () => ({
+  hiddenMenuKeys: async () => new Set<string>(),
+}));
 vi.mock("next/navigation", () => ({ redirect }));
 beforeEach(() => vi.resetAllMocks());
 

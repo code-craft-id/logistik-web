@@ -1,27 +1,32 @@
 model Company {
-  id                    Int                            @id @default(autoincrement())
-  name                  String                         @map("name")
-  address               String?
-  city                  String?
-  postalCode            String?                        @map("postal_code")
-  phoneNumber           String?                        @map("phone_number")
-  faxNumber             String?                        @map("fax_number")
-  directorName          String?                        @map("director_name")
-  taxId                 String?                        @map("tax_id")
-  website               String?
-  email                 String?
-  isDepositAgent        Boolean                        @map("is_deposit_agent")
-  showPriceOnPrint      Boolean                        @map("show_price_on_print")
-  logo                  String?
-  createdAt             DateTime                       @default(now()) @map("created_at")
-  updatedAt             DateTime                       @updatedAt @map("updated_at")
-  deletedAt             DateTime?                      @map("deleted_at")
-  offices               Office[]
-  banks                 CompanyBank[]
-  invoiceSettings       CompanyInvoiceSettings[]
-  digitalWallets        CompanyDigitalWallet[]
-  whatsappNotifications CustomerWhatsAppNotification[]
-  whatsappTemplates     WhatsAppTemplate[]
+  id                     Int                            @id @default(autoincrement())
+  name                   String                         @map("name")
+  address                String?
+  city                   String?
+  postalCode             String?                        @map("postal_code")
+  phoneNumber            String?                        @map("phone_number")
+  faxNumber              String?                        @map("fax_number")
+  directorName           String?                        @map("director_name")
+  taxId                  String?                        @map("tax_id")
+  website                String?
+  email                  String?
+  isDepositAgent         Boolean                        @map("is_deposit_agent")
+  showPriceOnPrint       Boolean                        @map("show_price_on_print")
+  logo                   String?
+  /// WhatsApp sender mode (D-34 revised 2026-12-15): COMPANY = one number for all, BRANCH = per-branch numbers.
+  whatsappMode           String                         @default("COMPANY") @map("whatsapp_mode") @db.VarChar(10)
+  /// Branch whose gateway session is the company number in COMPANY mode; null = lowest active branch id.
+  whatsappSenderBranchId Int?                           @map("whatsapp_sender_branch_id")
+  whatsappSenderBranch   Branch?                        @relation("CompanyWhatsAppSender", fields: [whatsappSenderBranchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt              DateTime                       @default(now()) @map("created_at")
+  updatedAt              DateTime                       @updatedAt @map("updated_at")
+  deletedAt              DateTime?                      @map("deleted_at")
+  offices                Office[]
+  banks                  CompanyBank[]
+  invoiceSettings        CompanyInvoiceSettings[]
+  digitalWallets         CompanyDigitalWallet[]
+  whatsappNotifications  CustomerWhatsAppNotification[]
+  whatsappTemplates      WhatsAppTemplate[]
 
   @@map("companies")
 }
@@ -50,6 +55,7 @@ model Office {
 }
 
 model Branch {
+  whatsappSenderFor          Company[]           @relation("CompanyWhatsAppSender")
   vendorTariffOrigins        VendorTariff[]      @relation("VendorTariffOrigin")
   vendorTariffDestinations   VendorTariff[]      @relation("VendorTariffDestination")
   customerTariffOrigins      CustomerTariff[]    @relation("CustomerTariffOrigin")

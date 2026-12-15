@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { HelpChat } from "@/features/help/components/help-chat";
 import { WorkspaceAccount } from "@/features/identity/components/workspace-account";
 import { currentIdentity } from "@/features/identity/server/context";
+import { hiddenMenuKeys } from "@/features/identity/server/menu-visibility";
 import { NotificationBell } from "@/features/modul/components/notification-bell";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
@@ -28,7 +29,7 @@ async function AuthorizedShell({ children }: { children: ReactNode }) {
   return (
     <>
       <AppShell
-        groups={accessibleNavigation(current.actor)}
+        groups={accessibleNavigation(current.actor, await hiddenMenuKeys())}
         headerActions={<NotificationBell key="notifications" />}
         accountContent={
           <Suspense

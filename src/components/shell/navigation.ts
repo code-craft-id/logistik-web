@@ -233,6 +233,7 @@ export const liveRoutes = [
   "/customer-reports/all-status",
   "/customer-reports/shipments",
   "/customer-reports/pod",
+  "/daftar-menu",
   // Perkiraan (chart of accounts) is served by the FIN-02 accounts page.
   "/akunting/data-akun", // Modul menu entries mirroring the reference; query variants keep each
   // legacy item distinct while landing on the live page that serves it.

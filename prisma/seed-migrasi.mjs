@@ -35,7 +35,10 @@ const branches = [
     phoneNumber: "031-8700123",
   },
 ];
-const transportModes = ["DARAT", "UDARA"].map((name) => ({ name, divider: "" }));
+const transportModes = ["DARAT", "UDARA"].map((name) => ({
+  name,
+  divider: "",
+}));
 const serviceCategories = [
   "LTL",
   "FTL",
@@ -77,13 +80,21 @@ try {
   await prisma.$transaction(
     async (tx) => {
       const co = await find(tx.company, { name: company.name }, company);
-      const of = await find(tx.office, { code: office.code }, {
-        ...office,
-        companyId: co.id,
-        status: "ACTIVE",
-      });
+      const of = await find(
+        tx.office,
+        { code: office.code },
+        {
+          ...office,
+          companyId: co.id,
+          status: "ACTIVE",
+        },
+      );
       for (const { code, ...rest } of branches) {
-        await find(tx.branch, { code }, { ...rest, officeId: of.id, status: "ACTIVE" });
+        await find(
+          tx.branch,
+          { code },
+          { ...rest, officeId: of.id, status: "ACTIVE" },
+        );
       }
       const modes = {};
       for (const m of transportModes)
@@ -93,13 +104,19 @@ try {
         cats[name] = await find(tx.serviceCategory, { name }, {});
       for (const name of vehicleTypes) await find(tx.vehicleType, { name }, {});
       for (const [name, cat, mode] of deliveryServices)
-        await find(tx.deliveryService, { name, serviceCategoryId: cats[cat].id }, {
-          transportModeId: modes[mode].id,
-        });
+        await find(
+          tx.deliveryService,
+          { name, serviceCategoryId: cats[cat].id },
+          {
+            transportModeId: modes[mode].id,
+          },
+        );
     },
     { timeout: 60000 },
   );
-  console.log("Seed migrasi selesai: perusahaan, kantor, cabang, moda, kategori, layanan, jenis kendaraan.");
+  console.log(
+    "Seed migrasi selesai: perusahaan, kantor, cabang, moda, kategori, layanan, jenis kendaraan.",
+  );
 } catch (error) {
   console.error("Seed migrasi ditolak atau gagal. Tidak ada tulisan parsial.");
   if (process.env.DEBUG_SEED) console.error(error);

@@ -11,9 +11,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { pendingApprovalsAction } from "../notification-actions";
+import {
+  type BellState,
+  pendingApprovalsAction,
+} from "../notification-actions";
 
 const REFRESH_MS = 60_000;
+const waLabels = {
+  disconnected: "WhatsApp terputus / logout",
+  qr: "WhatsApp menunggu scan QR",
+  connecting: "WhatsApp sedang menyambung ulang",
+  unreachable: "Server WhatsApp tidak dapat dihubungi",
+} as const;
 // Page changes refetch at most this often.
 const NAV_MIN_MS = 15_000;
 
@@ -23,7 +32,11 @@ const NAV_MIN_MS = 15_000;
  */
 export function NotificationBell() {
   const pathname = usePathname();
-  const [counts, setCounts] = useState({ awbChanges: 0, podReturns: 0 });
+  const [counts, setCounts] = useState<BellState>({
+    awbChanges: 0,
+    podReturns: 0,
+    whatsapp: null,
+  });
   const lastLoad = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetch on navigation
   useEffect(() => {
@@ -43,7 +56,8 @@ export function NotificationBell() {
       document.removeEventListener("visibilitychange", load);
     };
   }, [pathname]);
-  const total = counts.awbChanges + counts.podReturns;
+  const wa = counts.whatsapp;
+  const total = counts.awbChanges + counts.podReturns + (wa ? 1 : 0);
   const items = [
     {
       count: counts.awbChanges,
@@ -64,7 +78,7 @@ export function NotificationBell() {
           size="icon"
           className="relative size-11"
           aria-label={
-            total ? `Notifikasi: ${total} menunggu persetujuan` : "Notifikasi"
+            total ? `Notifikasi: ${total} perlu perhatian` : "Notifikasi"
           }
         >
           <Bell aria-hidden="true" />
@@ -76,6 +90,20 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
+        {wa && (
+          <DropdownMenuItem asChild>
+            <Link
+              href="/office#wa-notifikasi"
+              className="flex min-h-11 flex-col items-start gap-0.5 text-destructive"
+            >
+              <span className="font-semibold">{waLabels[wa.reason]}</span>
+              <span className="text-xs">
+                Nomor WhatsApp {wa.branchName}. Pesan otomatis tertunda; buka
+                Koneksi WhatsApp untuk scan QR ulang.
+              </span>
+            </Link>
+          </DropdownMenuItem>
+        )}
         {total === 0 ? (
           <p className="px-3 py-2 text-sm text-muted-foreground">
             Tidak ada yang menunggu persetujuan Anda.

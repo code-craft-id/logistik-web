@@ -19,6 +19,8 @@ export const legacyMenu = [
         label: "Hak Akses Menu",
         href: "/hak-akses-menu",
       },
+      // Provider "Page": per-menu Tampil Y/N (light version, 2026-12-15); last on request.
+      { label: "Page", href: "/daftar-menu" },
     ],
   },
   {

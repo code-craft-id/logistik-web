@@ -13,7 +13,7 @@ export const WHATSAPP_KINDS = [
 export type WhatsAppKind = (typeof WHATSAPP_KINDS)[number];
 
 const FOOTER =
-  "terimakasih. {namaPerusahaan}\n\nMohon untuk tidak membalas pesan otomatis ini";
+  "terimakasih. {namaPerusahaan}\n\nSimpan nomor ini dan balas pesan ini jika ada pertanyaan.";
 
 export const WHATSAPP_TEMPLATE_INFO: Record<
   WhatsAppKind,

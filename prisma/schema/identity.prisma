@@ -195,6 +195,18 @@ model UserAllowedBranch {
   @@map("user_allowed_branches")
 }
 
+/// Sidebar visibility override per menu (provider "Page" Tampil Y/N). Presentation only, never authorization.
+/// Lifecycle exception: configuration row, toggled in place and audited; no soft deletion.
+model MenuVisibility {
+  id        Int      @id @default(autoincrement())
+  menuKey   String   @unique @map("menu_key") @db.VarChar(200)
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("menu_visibilities")
+}
+
 /// Immutable security history: no update/soft-delete lifecycle and no passwords, tokens or PII.
 model IdentityAuditEvent {
   id          Int      @id @default(autoincrement())

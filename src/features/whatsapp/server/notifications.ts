@@ -23,6 +23,11 @@ import { createWhatsAppGateway } from "./gateway";
 type Tx = Prisma.TransactionClient;
 const MAX_ATTEMPTS = 5;
 const EXPIRE_MS = 24 * 60 * 60_000;
+/** Messages per number per rolling 24 h; over the limit rows wait (lowers block risk). */
+export function whatsappDailyLimit(env: NodeJS.ProcessEnv = process.env) {
+  const value = Number(env.WHATSAPP_DAILY_LIMIT);
+  return Number.isInteger(value) && value > 0 ? value : 200;
+}
 
 export type WhatsAppEventPayload = {
   /** SHIPMENT_STATUS: who received it and when. */
@@ -40,14 +45,31 @@ async function templatesOf(db: Tx | PrismaClient) {
     select: {
       id: true,
       name: true,
+      whatsappMode: true,
+      whatsappSenderBranchId: true,
       whatsappTemplates: {
         select: { kind: true, message: true, isEnabled: true },
       },
     },
   });
   const byKind = new Map(company?.whatsappTemplates.map((t) => [t.kind, t]));
+  // COMPANY mode (default, like the provider): one number. Fallback: lowest active branch.
+  const companySender =
+    company?.whatsappMode === "BRANCH"
+      ? null
+      : (company?.whatsappSenderBranchId ??
+        (
+          await db.branch.findFirst({
+            where: { deletedAt: null, status: "ACTIVE" },
+            orderBy: { id: "asc" },
+            select: { id: true },
+          })
+        )?.id ??
+        null);
   return {
     companyName: company?.name ?? "",
+    /** Branch session used for every send in COMPANY mode; null = per-branch. */
+    companySender,
     get(kind: WhatsAppKind) {
       const row = byKind.get(kind);
       return {
@@ -234,16 +256,31 @@ async function deliver(
     namaPerusahaan: templates.companyName,
   });
 
-  // The acting branch's number first, then the AWB's own branches.
-  const candidates = [
-    row.branchId,
-    ...(info.recipient === "receiver" || kind === "SHIPMENT_STATUS"
-      ? [t.destinationBranchId, t.originBranchId]
-      : [t.originBranchId, t.destinationBranchId]),
-  ].filter((b, i, all): b is number => !!b && all.indexOf(b) === i);
+  // COMPANY mode: the one company number. BRANCH mode: the acting branch's
+  // number first, then the AWB's own branches.
+  const candidates = templates.companySender
+    ? [templates.companySender]
+    : [
+        row.branchId,
+        ...(info.recipient === "receiver" || kind === "SHIPMENT_STATUS"
+          ? [t.destinationBranchId, t.originBranchId]
+          : [t.originBranchId, t.destinationBranchId]),
+      ].filter((b, i, all): b is number => !!b && all.indexOf(b) === i);
 
   let lastError = "no_branch";
+  const limit = whatsappDailyLimit();
+  let underLimit = 0;
   for (const branchId of candidates) {
+    // shortcut: count query per send, no index on sent_branch_id; add one if the outbox grows large.
+    const sentToday = await db.whatsAppOutbox.count({
+      where: {
+        status: "SENT",
+        sentBranchId: branchId,
+        updatedAt: { gte: new Date(at.getTime() - EXPIRE_MS) },
+      },
+    });
+    if (sentToday >= limit) continue;
+    underLimit += 1;
     const result = await gateway.send(branchId, {
       to,
       text,
@@ -258,6 +295,18 @@ async function deliver(
       return "skipped";
     }
     lastError = result;
+  }
+  if (!underLimit && candidates.length) {
+    // Every number hit its daily limit: wait without spending a retry attempt.
+    await db.whatsAppOutbox.update({
+      where: { id },
+      data: {
+        status: "PENDING",
+        lastError: "daily_limit",
+        attempts: { decrement: 1 },
+      },
+    });
+    return "retry";
   }
   if (row.attempts >= MAX_ATTEMPTS) {
     await finish("FAILED", lastError);

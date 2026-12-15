@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   getWhatsAppNotificationSettings,
   listWhatsAppActiveCustomers,
+  saveWhatsAppMode,
   saveWhatsAppTemplate,
 } from "@/features/whatsapp/actions";
 import type { WhatsAppNotificationSettings } from "@/features/whatsapp/server/template-service";
@@ -196,6 +197,13 @@ function WhatsAppMessages() {
           berjeda ±10 detik per nomor cabang.
         </p>
       )}
+      {settings && (
+        <WhatsAppModeForm
+          key={`${settings.mode}:${settings.senderBranchId}`}
+          settings={settings}
+          onSaved={load}
+        />
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
@@ -354,6 +362,108 @@ function TemplateForm({
           {notice.text}
         </p>
       )}
+    </form>
+  );
+}
+
+const SHOW_BRANCH_MODE = false;
+
+/** Sender mode (D-34 revised 2026-12-15): one company number (default) or one per branch. */
+function WhatsAppModeForm({
+  settings,
+  onSaved,
+}: {
+  settings: WhatsAppNotificationSettings;
+  onSaved: () => Promise<void>;
+}) {
+  const [mode, setMode] = useState(settings.mode);
+  const [sender, setSender] = useState(
+    settings.senderBranchId ? String(settings.senderBranchId) : "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const disabled = !settings.canManageMode || busy;
+  return (
+    <form
+      className="space-y-3 rounded-md border p-4"
+      aria-labelledby="wa-mode"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setBusy(true);
+        setMessage(null);
+        const result = await saveWhatsAppMode({
+          mode,
+          senderBranchId: mode === "COMPANY" && sender ? Number(sender) : null,
+        });
+        setBusy(false);
+        if (result.ok) {
+          setMessage("Mode WhatsApp disimpan.");
+          await onSaved();
+        } else setMessage(result.message);
+      }}
+    >
+      <h3 id="wa-mode" className="font-semibold">
+        Nomor pengirim WhatsApp
+      </h3>
+      <fieldset className="space-y-2" disabled={disabled}>
+        <legend className="sr-only">Mode nomor pengirim</legend>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="wa-mode"
+            value="COMPANY"
+            checked={mode === "COMPANY"}
+            onChange={() => setMode("COMPANY")}
+          />
+          Satu nomor untuk seluruh perusahaan
+        </label>
+        {/* shortcut: per-branch option hidden for now (requesting user, 2026-12-15); still shown if already BRANCH. Set SHOW_BRANCH_MODE to bring it back. */}
+        {(SHOW_BRANCH_MODE || settings.mode === "BRANCH") && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="wa-mode"
+              value="BRANCH"
+              checked={mode === "BRANCH"}
+              onChange={() => setMode("BRANCH")}
+            />
+            Satu nomor per cabang
+          </label>
+        )}
+        {mode === "COMPANY" && (
+          <div className="space-y-1">
+            <Label htmlFor="wa-sender-branch">
+              Cabang yang nomornya dipakai
+            </Label>
+            <select
+              id="wa-sender-branch"
+              value={sender}
+              onChange={(event) => setSender(event.target.value)}
+              className="min-h-11 w-full rounded-md border bg-background px-2 text-sm sm:w-72"
+            >
+              <option value="">Otomatis (cabang pertama)</option>
+              {settings.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+            <p className="text-sm text-muted-foreground">
+              Hubungkan (scan QR) WhatsApp di cabang ini pada panel di bawah.
+            </p>
+          </div>
+        )}
+      </fieldset>
+      {settings.canManageMode ? (
+        <Button type="submit" className="min-h-11" disabled={busy}>
+          {busy ? "Menyimpan…" : "Simpan mode"}
+        </Button>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Hanya administrator yang dapat mengubah mode.
+        </p>
+      )}
+      {message && <output className="block text-sm">{message}</output>}
     </form>
   );
 }

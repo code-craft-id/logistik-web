@@ -503,6 +503,23 @@ export const helpEntries: HelpEntry[] = [
     href: "/hak-akses-menu",
   },
   {
+    id: "menu-page",
+    title: "Page: atur menu yang tampil (Tampil Y/N)",
+    keywords: [
+      "page",
+      "tampil",
+      "sembunyikan menu",
+      "menu hilang",
+      "daftar menu",
+      "akunting tidak ada",
+      "cod tidak ada",
+      "agen tidak ada",
+    ],
+    answer:
+      "Sistem Setting > Page mengatur menu yang tampil di sidebar untuk semua user, seperti kolom Tampil di web asli. Hanya administrator yang bisa mengubah. Menu induk yang disembunyikan ikut menyembunyikan anaknya. Menyembunyikan menu tidak mencabut akses: halaman tetap dibatasi Hak Akses Menu. Bawaan disembunyikan (karena di web asli tidak tampil): Akunting, Transaksi Agent, Laporan Agen, COD, Report Cod, Laporan Keuntungan, Umur Piutang per Customer, Kantor > Kantor, Kantor > Agen. Tekan Tampilkan untuk memunculkannya lagi.",
+    href: "/daftar-menu",
+  },
+  {
     id: "awb-detail",
     title: "Detail AWB dan barcode",
     keywords: [
@@ -845,10 +862,19 @@ export const helpEntries: HelpEntry[] = [
   },
   {
     id: "whatsapp-cabang",
-    title: "WhatsApp per cabang",
-    keywords: ["whatsapp", "wa", "qr", "nomor wa", "notifikasi wa", "wa notif"],
+    title: "Nomor WhatsApp: satu perusahaan atau per cabang",
+    keywords: [
+      "whatsapp",
+      "wa",
+      "qr",
+      "nomor wa",
+      "notifikasi wa",
+      "wa notif",
+      "mode wa",
+      "blokir",
+    ],
     answer:
-      "Kantor > Perusahaan > WA Notifikasi > WhatsApp per cabang: satu gateway WhatsApp melayani semua cabang, tiap cabang memakai nomornya sendiri. Admin memilih cabang dan klik Hubungkan nomor; QR muncul sendiri dan diperbarui otomatis selama 2 menit. Di HP cabang buka WhatsApp > Perangkat tertaut > Tautkan perangkat lalu pindai QR; status menjadi Terhubung. Putuskan koneksi = logout dan hapus sesi cabang itu. Satu nomor tidak bisa dipakai dua cabang. Pesan WhatsApp dari satu cabang dikirim berurutan dengan jeda minimal 10 detik.",
+      "Kantor > Perusahaan > WA Notifikasi > Nomor pengirim WhatsApp: semua pesan dikirim dari satu nomor perusahaan (seperti web asli). Opsi satu nomor per cabang sedang disembunyikan. Kalau nomor terputus, logout atau menunggu scan QR, lonceng Notifikasi admin menampilkan peringatan merah (dicek tiap menit); klik untuk scan QR ulang. Supaya nomor tidak mudah diblokir: kirim berjeda ±10 detik, maksimal 200 pesan per nomor per 24 jam (sisanya menunggu), hanya ke customer WA Notif aktif; pakai nomor WhatsApp Business yang sudah lama aktif, minta customer menyimpan nomornya, dan naikkan volume pelan-pelan. Mode satu nomor memakai sesi WhatsApp satu cabang yang dipilih (kosong = cabang pertama), jadi cukup cabang itu yang scan QR. Saat QR muncul ada peringatan: koneksi ini bukan WhatsApp Business API resmi, nomor bisa diblokir, pakai nomor khusus. Panel WhatsApp per cabang: satu gateway melayani semua cabang. Admin memilih cabang dan klik Hubungkan nomor; QR muncul sendiri dan diperbarui otomatis selama 2 menit. Di HP cabang buka WhatsApp > Perangkat tertaut > Tautkan perangkat lalu pindai QR; status menjadi Terhubung. Putuskan koneksi = logout dan hapus sesi cabang itu. Satu nomor tidak bisa dipakai dua cabang. Pesan WhatsApp dari satu cabang dikirim berurutan dengan jeda minimal 10 detik.",
     href: "/office/company",
   },
   {
