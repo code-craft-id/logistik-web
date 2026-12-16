@@ -10,6 +10,7 @@ import {
   type CreateTransactionActionResult,
   createTransactionAction,
 } from "../actions";
+import { CustomerPicker } from "./customer-picker";
 import { DimensionDialog, modeDivider } from "./dimension-dialog";
 
 type Option = { id: number; name: string };
@@ -495,11 +496,10 @@ export function TransactionForm({
             options={options.destinations}
             onChange={pickRoute("destination")}
           />
-          <Choice
+          <CustomerPicker
             key={`customer-${version}`}
-            name="customerId"
-            text="Customer"
-            options={options.customers}
+            rowClassName={row}
+            labelClassName={label}
           />
           <Choice
             name="marketingPersonId"

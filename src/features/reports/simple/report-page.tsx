@@ -155,6 +155,7 @@ export async function SimpleReportPage({
             <output className="block border-b p-4 text-sm">
               Menampilkan {ROW_LIMIT} baris pertama. Persempit periode atau
               cabang untuk melihat semuanya.
+              {result.totals ? " Baris Total tetap menghitung semua data." : ""}
             </output>
           )}
           {result?.rows.length ? (

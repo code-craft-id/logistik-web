@@ -9,6 +9,11 @@ import {
   loadAccessActor,
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
+import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
 import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
@@ -169,15 +174,19 @@ const invalid = (message: string): never => {
 
 export function parseAssetRows(bytes: Uint8Array) {
   let rows: unknown[][] = [];
+  let cut = false;
   try {
-    const book = XLSX.read(bytes, { type: "array" });
-    rows = XLSX.utils.sheet_to_json<unknown[]>(
-      book.Sheets[book.SheetNames[0]],
-      { header: 1, blankrows: false },
-    );
+    const book = readBoundedWorkbook(bytes);
+    const sheet = book.Sheets[book.SheetNames[0]];
+    cut = sheetWasCut(sheet);
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+      header: 1,
+      blankrows: false,
+    });
   } catch {
     invalid("File Excel tidak terbaca.");
   }
+  if (cut) invalid(SHEET_TOO_LONG);
   if (!ASSET_COLUMNS.every((c, i) => text(rows[0]?.[i]) === c))
     invalid("Judul kolom tidak cocok. Gunakan Template Import.");
   const data = rows.slice(1).filter((r) => r.some((c) => text(c)));

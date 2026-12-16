@@ -28,6 +28,12 @@ const nextConfig: NextConfig = {
       ],
     },
   },
+  // Excel imports accept files up to 2 MB (checked in each action); the
+  // default 1 MB Server Action body limit rejected them before that check.
+  // 3 MB leaves room for the multipart overhead and the other form fields.
+  experimental: {
+    serverActions: { bodySizeLimit: "3mb" },
+  },
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,

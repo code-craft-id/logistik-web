@@ -123,13 +123,8 @@ export default async function Page({
       orderBy: { name: "asc" },
     }),
   ]);
-  const totals = report.rows.reduce(
-    (t, r) => ({
-      biaya: t.biaya + Number(r.biaya ?? 0),
-      komisi: t.komisi + Number(r.commission ?? 0),
-    }),
-    { biaya: 0, komisi: 0 },
-  );
+  // Totals come from the database over every matching AWB.
+  const totals = report.totals;
   return (
     <div className="min-w-0 space-y-5">
       <ModulHeader
@@ -223,6 +218,13 @@ export default async function Page({
           Export Excel
         </Button>
       </form>
+      {report.truncated && (
+        <output className="block rounded-lg border bg-background p-3 text-sm">
+          Menampilkan {report.limit.toLocaleString("id-ID")} AWB terbaru; Total
+          tetap menghitung semua AWB. Persempit periode atau filter untuk
+          melihat semuanya.
+        </output>
+      )}
       {report.rows.length === 0 ? (
         <EmptyState
           title="Belum ada data"
@@ -273,10 +275,10 @@ export default async function Page({
               <TableRow className="font-semibold">
                 <TableCell colSpan={7}>Total</TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {rupiah(String(totals.biaya))}
+                  {rupiah(totals.biaya)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {komisi ? rupiah(String(totals.komisi)) : ""}
+                  {komisi ? rupiah(totals.komisi) : ""}
                 </TableCell>
               </TableRow>
             </TableBody>

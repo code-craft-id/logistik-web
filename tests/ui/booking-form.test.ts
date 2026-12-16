@@ -16,6 +16,14 @@ vi.mock("../../src/features/bookings/actions", () => ({
   createBookingAction: (...args: unknown[]) => createBookingActionMock(...args),
 }));
 
+// Customer picker searches on the server; no database in UI tests.
+vi.mock("../../src/features/bookings/lookup-actions", () => ({
+  searchCustomerOptionsAction: async () => ({
+    ok: true,
+    data: { rows: [{ id: 7, name: "PT Contoh" }], page: 1, pages: 1 },
+  }),
+}));
+
 let root: Root;
 let host: HTMLDivElement;
 

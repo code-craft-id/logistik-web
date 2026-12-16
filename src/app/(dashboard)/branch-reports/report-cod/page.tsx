@@ -107,6 +107,13 @@ export default async function Page({
           Ekspor
         </Button>
       </form>
+      {report.truncated && (
+        <output className="block rounded-lg border bg-background p-3 text-sm">
+          Menampilkan 5.000 AWB COD pertama bulan ini. Ekspor Excel ditolak
+          sampai jumlahnya di bawah batas; hubungi admin bila perlu data
+          lengkap.
+        </output>
+      )}
       {report.rows.length === 0 ? (
         <EmptyState
           title="Belum ada data"

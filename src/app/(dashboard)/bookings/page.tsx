@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { InfoTip } from "@/components/patterns/info-tip";
 import { PageTabs } from "@/components/patterns/page-tabs";
 import { SelectAllCheckbox } from "@/components/patterns/select-all";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -67,10 +69,18 @@ export default async function Page({
   const current = await currentIdentity();
   if (!current) redirect("/login");
   const canApprove = permits(current.actor, "approve", "booking");
-  const [bookings, couriers] = await Promise.all([
-    listBookings({ limit: 100 }),
+  const search = (one(query.q) ?? "").slice(0, 60);
+  const [list, couriers] = await Promise.all([
+    listBookings({ search, page: Number(one(query.page)) || 1 }),
     canApprove ? bookingCourierOptions(current.actor) : Promise.resolve([]),
   ]);
+  const bookings = list.rows;
+  const link = (p: number) => {
+    const q = new URLSearchParams();
+    if (search) q.set("q", search);
+    q.set("page", String(p));
+    return `/bookings?${q}`;
+  };
   const tone: Record<string, string> = {
     [BOOKING_STATUS.WAITING]: "border-muted-foreground/40",
     [BOOKING_STATUS.PROGRESS]: "border-primary",
@@ -95,6 +105,28 @@ export default async function Page({
           <Link href="/bookings/new">Tambah Booking</Link>
         </Button>
       </header>
+      <Form
+        action="/bookings"
+        className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-[1fr_auto]"
+      >
+        <Input
+          name="q"
+          defaultValue={search}
+          placeholder="Cari booking no., DO, pengirim, penerima atau tujuan"
+          aria-label="Cari booking"
+          className="min-h-11"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" className="min-h-11">
+            Cari
+          </Button>
+          {search && (
+            <Button asChild variant="outline" className="min-h-11">
+              <Link href="/bookings">Reset</Link>
+            </Button>
+          )}
+        </div>
+      </Form>
       {/* Print selection form; row checkboxes join it with form="booking-print". */}
       <form
         id="booking-print"
@@ -113,6 +145,10 @@ export default async function Page({
         aria-label="Daftar booking"
         className="min-w-0 rounded-lg border bg-background"
       >
+        <p className="border-b p-3 text-sm text-muted-foreground">
+          {list.total.toLocaleString("id-ID")} booking · halaman {list.page}{" "}
+          dari {list.pages}
+        </p>
         <div className="overflow-x-auto">
           <Table className="min-w-[88rem]">
             <TableHeader>
@@ -146,7 +182,9 @@ export default async function Page({
                     colSpan={18}
                     className="p-4 text-center text-muted-foreground"
                   >
-                    Belum ada booking.
+                    {search
+                      ? "Tidak ada booking untuk pencarian ini."
+                      : "Belum ada booking."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -173,7 +211,7 @@ export default async function Page({
                         />
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {index + 1}
+                        {(list.page - 1) * list.pageSize + index + 1}
                       </TableCell>
                       <TableCell className="font-mono">
                         {b.bookingNo || "-"}
@@ -243,6 +281,23 @@ export default async function Page({
             </TableBody>
           </Table>
         </div>
+        {list.pages > 1 && (
+          <nav
+            aria-label="Halaman"
+            className="flex items-center justify-end gap-2 border-t p-3"
+          >
+            {list.page > 1 && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={link(list.page - 1)}>Sebelumnya</Link>
+              </Button>
+            )}
+            {list.page < list.pages && (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={link(list.page + 1)}>Berikutnya</Link>
+              </Button>
+            )}
+          </nav>
+        )}
       </section>
     </div>
   );

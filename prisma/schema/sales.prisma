@@ -317,6 +317,14 @@ model Transaction {
   @@index([bookingId])
   @@index([status])
   @@index([transactionDate])
+  /// Status Pengantaran and AWB lists: branch scope plus date range, newest first.
+  @@index([originBranchId, transactionDate])
+  @@index([destinationBranchId, transactionDate])
+  /// Partial-text search (ILIKE '%..%') on Status Pengantaran; needs pg_trgm.
+  @@index([awbNo(ops: raw("gin_trgm_ops"))], type: Gin, map: "transactions_awb_no_trgm_idx")
+  @@index([doNo(ops: raw("gin_trgm_ops"))], type: Gin, map: "transactions_do_no_trgm_idx")
+  @@index([senderName(ops: raw("gin_trgm_ops"))], type: Gin, map: "transactions_sender_name_trgm_idx")
+  @@index([receiverName(ops: raw("gin_trgm_ops"))], type: Gin, map: "transactions_receiver_name_trgm_idx")
   @@index([customerId])
   @@index([transportModeId])
   @@index([deliveryServiceId])

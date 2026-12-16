@@ -234,7 +234,10 @@ async function nextNumber(
           SELECT max(CASE WHEN substring(awb_no FROM ${start}::int) ~ '^[0-9]{1,9}$'
                           THEN substring(awb_no FROM ${start}::int)::int END) AS max
           FROM transactions
-          WHERE origin_branch_id = ${branchId} AND awb_no LIKE ${`${prefix}%`}`;
+          WHERE origin_branch_id = ${branchId}
+            -- (awb_no || '') keeps the planner off the trigram search index,
+            -- which is slow for a shared prefix and sits inside the branch lock.
+            AND (awb_no || '') LIKE ${`${prefix}%`}`;
   return `${prefix}${String((found[0]?.max ?? 0) + 1).padStart(5, "0")}`;
 }
 

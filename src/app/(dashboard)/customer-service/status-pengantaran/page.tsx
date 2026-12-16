@@ -50,13 +50,18 @@ export default async function Page({
   const data = await listShipmentStatus(current.actor, {
     search,
     status,
+    from: one(params.from),
+    to: one(params.to),
     page,
   });
+  const filters = { q: search, status, from: data.from, to: data.to };
   const canUpdate = permits(current.actor, "update", "transaction");
   const link = (p: number) => {
     const q = new URLSearchParams();
     if (search) q.set("q", search);
     if (status) q.set("status", status);
+    q.set("from", data.from);
+    q.set("to", data.to);
     q.set("page", String(p));
     return `/customer-service/status-pengantaran?${q}`;
   };
@@ -67,17 +72,31 @@ export default async function Page({
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Kelola Status Pengiriman
         </h1>
-        <InfoTip text="Daftar AWB dari/ke cabang Anda beserta status pengantaran: penerima, diterima oleh, tanggal diterima dan lead time. Tombol Ubah membuka detail AWB untuk mengubah status (butuh hak Transaksi: ubah) atau scan Konfirmasi. SLA: In Progress sampai diterima, lalu On Time bila lead time tidak melebihi Estimasi rute di Cek Ongkir (angka terbesar, mis. 1-2 hari = 2 hari) atau Late bila melebihi; - bila rute belum punya Estimasi." />
+        <InfoTip text="Daftar AWB dari/ke cabang Anda beserta status pengantaran: penerima, diterima oleh, tanggal diterima dan lead time. Rentang tanggal AWB awalnya 30 hari terakhir (maksimal 366 hari); nomor AWB lengkap tetap ditemukan di luar rentang. Tombol Ubah membuka detail AWB untuk mengubah status (butuh hak Transaksi: ubah) atau scan Konfirmasi. SLA: In Progress sampai diterima, lalu On Time bila lead time tidak melebihi Estimasi rute di Cek Ongkir (angka terbesar, mis. 1-2 hari = 2 hari) atau Late bila melebihi; - bila rute belum punya Estimasi." />
       </header>
       <Form
         action="/customer-service/status-pengantaran"
-        className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-[1fr_14rem_auto]"
+        className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-2 lg:grid-cols-[1fr_10rem_10rem_12rem_auto]"
       >
         <Input
           name="q"
           defaultValue={search}
           placeholder="Cari AWB, DO, pengirim atau penerima"
           aria-label="Cari"
+          className="min-h-11"
+        />
+        <Input
+          type="date"
+          name="from"
+          defaultValue={data.from}
+          aria-label="Dari tanggal AWB"
+          className="min-h-11"
+        />
+        <Input
+          type="date"
+          name="to"
+          defaultValue={data.to}
+          aria-label="Sampai tanggal AWB"
           className="min-h-11"
         />
         <select
@@ -102,7 +121,7 @@ export default async function Page({
           </Button>
           <Button asChild variant="export" className="min-h-11">
             <a
-              href={`/customer-service/status-pengantaran/export?${new URLSearchParams({ q: search, status })}`}
+              href={`/customer-service/status-pengantaran/export?${new URLSearchParams(filters)}`}
             >
               Export Excel
             </a>
@@ -128,8 +147,8 @@ export default async function Page({
             )}
           </div>
           <span className="text-muted-foreground">
-            {data.total.toLocaleString("id-ID")} AWB · halaman {data.page} dari{" "}
-            {data.pages}
+            {data.total.toLocaleString("id-ID")} AWB tanggal {data.from} s.d.{" "}
+            {data.to} · halaman {data.page} dari {data.pages}
           </span>
         </div>
         <div className="overflow-x-auto">
@@ -159,7 +178,8 @@ export default async function Page({
                     colSpan={14}
                     className="p-4 text-center text-muted-foreground"
                   >
-                    Tidak ada AWB untuk pencarian ini.
+                    Tidak ada AWB untuk pencarian ini. Perlebar rentang tanggal
+                    bila AWB lebih lama.
                   </TableCell>
                 </TableRow>
               ) : (

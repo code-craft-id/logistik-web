@@ -13,6 +13,11 @@ import {
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
+import {
+  assertComplete,
+  capRows,
+  REPORT_ROW_LIMIT,
+} from "../../server/row-limit";
 
 /**
  * Rekap Aging Pelanggan, Belum Lunas (provider Report AR, OBSERVED export
@@ -71,21 +76,8 @@ export async function agingReport(actor: AccessActor, raw: unknown) {
   const scope = admin
     ? Prisma.sql`TRUE`
     : Prisma.sql`i."branchId" IN (${Prisma.join(actor.branchIds)})`;
-  const rows = await prisma.$queryRaw<
-    {
-      invoiceDate: string;
-      number: string | null;
-      id: number;
-      handoverDate: string | null;
-      handoverTo: string | null;
-      company: string;
-      total: string;
-      termName: string | null;
-      termDays: number;
-      ageDays: number;
-      sisa: string;
-    }[]
-  >`
+  // Unpaid invoices of the month: shared by the row list and the totals.
+  const unpaid = Prisma.sql`
     WITH b AS (
       SELECT i.id, i.number, i."invoiceDate", i."dueDate", i.total, i."customerId",
              i."handoverDate", i."handoverTo",
@@ -96,7 +88,24 @@ export async function agingReport(actor: AccessActor, raw: unknown) {
       WHERE i.status = 'ISSUED' AND ${scope}
         AND i."invoiceDate" >= ${from} AND i."invoiceDate" < ${to}
         ${input.customerId ? Prisma.sql`AND i."customerId" = ${input.customerId}` : Prisma.empty}
-      GROUP BY i.id)
+      GROUP BY i.id)`;
+  const [read, [sums]] = await Promise.all([
+    prisma.$queryRaw<
+      {
+        invoiceDate: string;
+        number: string | null;
+        id: number;
+        handoverDate: string | null;
+        handoverTo: string | null;
+        company: string;
+        total: string;
+        termName: string | null;
+        termDays: number;
+        ageDays: number;
+        sisa: string;
+      }[]
+    >`
+    ${unpaid}
     SELECT to_char(b."invoiceDate", 'DD-MM-YYYY') AS "invoiceDate", b.number, b.id,
            to_char(b."handoverDate", 'DD-MM-YYYY') AS "handoverDate", b."handoverTo",
            c.name AS company, b.total::text AS total, tm.name AS "termName",
@@ -107,7 +116,25 @@ export async function agingReport(actor: AccessActor, raw: unknown) {
     LEFT JOIN terms tm ON tm.id = c.term_id AND tm.deleted_at IS NULL
     WHERE b.sisa > 0
     ORDER BY b."invoiceDate", b.id
-    LIMIT 5000`;
+    LIMIT ${REPORT_ROW_LIMIT + 1}`,
+    // HASIL AKHIR over every unpaid invoice, not only the rows shown.
+    prisma.$queryRaw<
+      {
+        billed: string | null;
+        b0: string | null;
+        b21: string | null;
+        b30: string | null;
+      }[]
+    >`
+    ${unpaid}
+    SELECT sum(b.total)::text AS billed,
+           sum(b.sisa) FILTER (WHERE current_date - b."invoiceDate" <= 21)::text AS b0,
+           sum(b.sisa) FILTER (WHERE current_date - b."invoiceDate" > 21
+                                 AND current_date - b."invoiceDate" <= 30)::text AS b21,
+           sum(b.sisa) FILTER (WHERE current_date - b."invoiceDate" > 30)::text AS b30
+    FROM b WHERE b.sisa > 0`,
+  ]);
+  const { rows, truncated } = capRows(read);
   const items: AgingRow[] = rows.map((r) => {
     const sisa = Number(r.sisa);
     return {
@@ -129,14 +156,12 @@ export async function agingReport(actor: AccessActor, raw: unknown) {
       b30plus: r.ageDays > 30 ? sisa : 0,
     };
   });
-  const sum = (k: "b0_21" | "b21_30" | "b30plus") =>
-    items.reduce((t, r) => t + r[k], 0);
   const totals = {
-    b0_21: sum("b0_21"),
-    b21_30: sum("b21_30"),
-    b30plus: sum("b30plus"),
+    b0_21: Number(sums?.b0 ?? 0),
+    b21_30: Number(sums?.b21 ?? 0),
+    b30plus: Number(sums?.b30 ?? 0),
   };
-  const billed = items.reduce((t, r) => t + r.total, 0);
+  const billed = Number(sums?.billed ?? 0);
   const pct = (v: number) =>
     billed ? Math.round((v / billed) * 10000) / 100 : null;
   const [customer, company] = await Promise.all([
@@ -168,6 +193,8 @@ export async function agingReport(actor: AccessActor, raw: unknown) {
     start: dmy(from),
     end: dmy(last),
     items,
+    /** More than REPORT_ROW_LIMIT invoices: the list is cut, totals are not. */
+    truncated,
     totals,
     percent: {
       b0_21: pct(totals.b0_21),
@@ -194,6 +221,7 @@ export const AGING_HEADERS = [
 
 /** Workbook bytes (.xlsx) in the provider's layout. */
 export function agingWorkbook(report: Awaited<ReturnType<typeof agingReport>>) {
+  assertComplete(report.truncated);
   const pct = (v: number | null) => (v === null ? "NAN%" : `${v}%`);
   const data: (string | number)[][] = [
     ["REKAP AGING PELANGGAN, BELUM LUNAS"],

@@ -2,6 +2,11 @@ import "server-only";
 
 import * as XLSX from "xlsx";
 import { IdentityError } from "@/features/identity/server/access";
+import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
 import { byCode, byName, codeOf, writeWithDropdowns } from "./dropdowns";
 import { appendGuideSheets, type GuideSpec } from "./template-guide";
 
@@ -29,15 +34,16 @@ export function readRows(
   used: number[] = [0, 1],
 ) {
   let rows: unknown[][] = [];
+  let cut = false;
   try {
-    const book = XLSX.read(bytes, { type: "array", cellDates: true });
-    rows = XLSX.utils.sheet_to_json<unknown[]>(
-      book.Sheets[book.SheetNames[0]],
-      { header: 1 },
-    );
+    const book = readBoundedWorkbook(bytes, { cellDates: true });
+    const sheet = book.Sheets[book.SheetNames[0]];
+    cut = sheetWasCut(sheet);
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
   } catch {
     invalid("File Excel tidak terbaca.");
   }
+  if (cut) invalid(SHEET_TOO_LONG);
   const headerAt = rows
     .slice(0, 10)
     .findIndex((r) => columns.every((c, i) => cell(r?.[i]) === c));

@@ -20,7 +20,15 @@ export function requireNonEmptyBranchScope(
   }
 }
 
-export async function listBookings(params: { limit?: number } = {}) {
+export const BOOKING_PAGE_SIZE = 50;
+
+/**
+ * Kelola Booking list: newest first, server-side search (booking no, DO,
+ * sender, receiver, destination) and pages of BOOKING_PAGE_SIZE.
+ */
+export async function listBookings(
+  params: { search?: string; page?: number; limit?: number } = {},
+) {
   const current = await currentIdentity();
   const actor = current?.actor ?? null;
   const include = {
@@ -28,22 +36,48 @@ export async function listBookings(params: { limit?: number } = {}) {
     courier: { select: { name: true } },
     createdBy: { select: { name: true } },
   };
-  const limit = params.limit ?? 50;
-  if (isAdministrator(actor))
-    return prisma.booking.findMany({
-      where: { deletedAt: null },
+  const limit = Math.min(Math.max(1, params.limit ?? BOOKING_PAGE_SIZE), 200);
+  const page = Math.min(Math.max(1, Math.trunc(params.page ?? 1) || 1), 10_000);
+  const search = (params.search ?? "").trim().slice(0, 60);
+  const like = search.replace(/[\\%_]/g, "\\$&");
+  let scope: Prisma.BookingWhereInput = {};
+  if (!isAdministrator(actor)) {
+    const branchIds = await getUserBranchScope();
+    requireNonEmptyBranchScope(branchIds, actor);
+    scope = { branchId: { in: branchIds } };
+  }
+  const where: Prisma.BookingWhereInput = {
+    deletedAt: null,
+    ...scope,
+    ...(search
+      ? {
+          OR: [
+            { bookingNo: { contains: like, mode: "insensitive" } },
+            { doNo: { contains: like, mode: "insensitive" } },
+            { senderName: { contains: like, mode: "insensitive" } },
+            { receiverName: { contains: like, mode: "insensitive" } },
+            { destination: { contains: like, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+  const [total, rows] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
       orderBy: [{ bookingDate: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit,
       take: limit,
       include,
-    });
-  const branchIds = await getUserBranchScope();
-  requireNonEmptyBranchScope(branchIds, actor);
-  return prisma.booking.findMany({
-    where: { deletedAt: null, branchId: { in: branchIds } },
-    orderBy: [{ bookingDate: "desc" }, { id: "desc" }],
-    take: limit,
-    include,
-  });
+    }),
+  ]);
+  return {
+    rows,
+    total,
+    page,
+    pageSize: limit,
+    pages: Math.max(1, Math.ceil(total / limit)),
+  };
 }
 
 /** Active couriers of the actor's branches, for assigning bookings. */
@@ -293,6 +327,50 @@ export async function lookupTransactionByAwb(
 }
 
 /** Select options for the Entry AWB form; the service re-validates every value. */
+export const CUSTOMER_OPTION_PAGE_SIZE = 20;
+
+/**
+ * Customer picker on Entry AWB and Tambah Booking: searched on the server so
+ * every customer of the actor's branches (plus unassigned ones) can be
+ * chosen, however many there are.
+ */
+export async function searchCustomerOptions(
+  actor: AccessActor,
+  params: { search?: string; page?: number },
+) {
+  const search = (params.search ?? "").trim().slice(0, 60);
+  const page = Math.min(Math.max(1, Math.trunc(params.page ?? 1) || 1), 1000);
+  const where: Prisma.CustomerWhereInput = {
+    deletedAt: null,
+    ...(isAdministrator(actor)
+      ? {}
+      : { OR: [{ branchId: { in: actor.branchIds } }, { branchId: null }] }),
+    ...(search
+      ? {
+          name: {
+            contains: search.replace(/[\\%_]/g, "\\$&"),
+            mode: "insensitive",
+          },
+        }
+      : {}),
+  };
+  const [total, rows] = await Promise.all([
+    prisma.customer.count({ where }),
+    prisma.customer.findMany({
+      where,
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (page - 1) * CUSTOMER_OPTION_PAGE_SIZE,
+      take: CUSTOMER_OPTION_PAGE_SIZE,
+    }),
+  ]);
+  return {
+    rows,
+    page,
+    pages: Math.max(1, Math.ceil(total / CUSTOMER_OPTION_PAGE_SIZE)),
+  };
+}
+
 export async function transactionFormOptions(actor: AccessActor) {
   const admin = isAdministrator(actor);
   const active = { deletedAt: null, status: "ACTIVE" as const };
@@ -330,12 +408,8 @@ export async function transactionFormOptions(actor: AccessActor) {
       select: { id: true, code: true, name: true },
       orderBy: byName,
     }),
-    prisma.customer.findMany({
-      where: owned,
-      select: pick,
-      orderBy: byName,
-      take: 1000,
-    }),
+    // Customers are searched on demand by the picker (searchCustomerOptions).
+    Promise.resolve([] as { id: number; name: string }[]),
     prisma.transportMode.findMany({
       where: active,
       select: { ...pick, divider: true },

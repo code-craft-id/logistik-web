@@ -10,7 +10,7 @@ const headers = {
 const messages: Record<number, string> = {
   401: "Silakan masuk kembali.",
   403: "Anda tidak memiliki akses Status Pengantaran.",
-  422: "Hasil melebihi 5000 AWB. Persempit pencarian atau status.",
+  422: "Hasil melebihi 5000 AWB. Persempit pencarian, status atau rentang tanggal.",
   500: "Status Pengantaran tidak dapat diunduh.",
 };
 
@@ -23,6 +23,8 @@ export async function GET(request: Request) {
     const bytes = await shipmentStatusWorkbook(current.actor, {
       search: (params.get("q") ?? "").slice(0, 60),
       status: (params.get("status") ?? "").slice(0, 30),
+      from: (params.get("from") ?? "").slice(0, 10),
+      to: (params.get("to") ?? "").slice(0, 10),
     });
     return new Response(new Uint8Array(bytes), {
       headers: {

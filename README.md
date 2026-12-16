@@ -50,6 +50,8 @@ review; see `docs/decisions/PLT-01.md`.
   this is **not read-only** and no longer only `SELECT 1`. Target guards require
   exact `logistik_web_test`, loopback, non-production and a target distinct from
   development. Never point this at shared or real data.
+- `npm run test:load`: local load test on the development database after
+  `scripts/load-test/seed.sql`; see `docs/LOAD_TEST.md`.
 - `npm run db:seed`: guarded, development-only fake fixtures. Existing matching
   fixtures are preserved; collisions roll back. It does not provision credentials.
   `scripts/seed-direct.mjs` delegates to the same guarded seed.
@@ -150,6 +152,37 @@ change amounts, journals or AR aging (finance command `invoice.followup`).
 Migration `20261216000200_booking_warehouse_invoice_dates` adds these columns.
 Run `npx prisma migrate deploy` on the server after pulling. Rollback is a
 forward fix (drop the new columns in a new migration).
+
+## Large data: search, reports and imports
+
+These limits keep the busiest screens fast once the database holds years of
+AWBs (measured on 500k AWBs, see `docs/LOAD_TEST.md`).
+
+- **Status Pengantaran** shows one date range, by default the last 30 days and
+  at most 366 days (`from`/`to` in the address and in the export). A full AWB
+  number is still found outside the range. `%` and `_` in the search are plain
+  characters. Migration `20261216000300_transaction_search_indexes` adds
+  `pg_trgm` trigram indexes on AWB, DO, sender and receiver, and branch + date
+  indexes. Run `npx prisma migrate deploy` on the server after pulling. It needs
+  permission to `CREATE EXTENSION pg_trgm` (allowed by default on PostgreSQL 13+
+  and on Neon). Building the indexes briefly blocks AWB writes (about 7 seconds
+  for 500k AWBs locally), so deploy outside busy hours. Rollback is a forward
+  fix (drop the indexes in a new migration).
+- **Reports** never cut rows silently. Aging AR, Report COD, Rekap Manifest and
+  the agent reports stop at 5,000 rows (the agent page shows 1,000) and say
+  "Persempit filter laporan"; the Excel export refuses instead of writing a
+  partial file. Total rows (Aging AR, agent reports, Rekap Manifest, Gross
+  Profit) are summed in SQL over all matching rows, not over the rows shown.
+  Shared helpers: `src/features/reports/server/row-limit.ts`.
+- **Daftar Booking** pages on the server (50 per page) with a search on
+  booking number, DO, sender, receiver and destination.
+- **Entry AWB and Booking** pick the customer with a searchable list that loads
+  20 customers at a time from the server (`CustomerPicker`), instead of the first
+  1,000 customers.
+- **Excel imports** keep the 2 MB file limit; the server action body limit is
+  3 MB (`next.config.ts`) so a 2 MB file with form overhead is accepted. Sheets
+  are read with at most 5,001 rows (`src/lib/excel/bounded-read.ts`); a longer
+  sheet is refused with "File lebih dari 5.000 baris".
 
 ## Core menu mark (~)
 

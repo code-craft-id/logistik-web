@@ -8,6 +8,11 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
+import {
   byCode,
   byName,
   codeOf,
@@ -65,15 +70,16 @@ const text = (v: unknown) => {
 
 export function parseTariffFile(bytes: Uint8Array, pricing: TariffPricing) {
   let rows: unknown[][] = [];
+  let cut = false;
   try {
-    const book = XLSX.read(bytes, { type: "array" });
-    rows = XLSX.utils.sheet_to_json<unknown[]>(
-      book.Sheets[book.SheetNames[0]],
-      { header: 1 },
-    );
+    const book = readBoundedWorkbook(bytes);
+    const sheet = book.Sheets[book.SheetNames[0]];
+    cut = sheetWasCut(sheet);
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
   } catch {
     invalid("File Excel tidak terbaca.");
   }
+  if (cut) invalid(SHEET_TOO_LONG);
   const columns = tariffColumns(pricing);
   const headerAt = rows
     .slice(0, 10)

@@ -8,6 +8,7 @@ import { businessDateString } from "@/lib/date/business-date";
 import { isMoneyField } from "@/lib/format/money-fields";
 import { formatRupiah } from "@/lib/format/rupiah";
 import { createBookingAction } from "../actions";
+import { CustomerPicker } from "./customer-picker";
 import { DimensionDialog, modeDivider } from "./dimension-dialog";
 
 type BookingActionError =
@@ -409,11 +410,10 @@ export function BookingForm({
             value={route.destination}
             onChange={pick("destination")}
           />
-          <Choice
+          <CustomerPicker
             key={`customer-${version}`}
-            name="customerId"
-            text="Customer"
-            options={options?.customers ?? []}
+            rowClassName={row}
+            labelClassName={label}
           />
           <Text
             name="senderName"

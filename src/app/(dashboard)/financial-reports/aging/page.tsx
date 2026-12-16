@@ -179,6 +179,13 @@ export default async function Page({
               Tanggal Mulai : {report.start} · Tanggal Akhir : {report.end}
             </p>
           </div>
+          {report.truncated && (
+            <output className="block border-b p-3 text-sm">
+              Menampilkan 5.000 invoice pertama; HASIL AKHIR tetap menghitung
+              semua invoice. Ekspor Excel ditolak sampai filter dipersempit
+              (pilih pelanggan).
+            </output>
+          )}
           <div className="overflow-x-auto">
             <Table className="min-w-[80rem]">
               <TableHeader>

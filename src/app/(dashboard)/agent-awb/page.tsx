@@ -44,7 +44,7 @@ export default async function Page({
     );
   const query = await searchParams;
   const print = one(query.view) === "print";
-  const { filters, rows } = await agentAwbs(current.actor, {
+  const { filters, rows, truncated, limit } = await agentAwbs(current.actor, {
     search: one(query.search) ?? "",
     from: one(query.from),
     to: one(query.to),
@@ -75,6 +75,12 @@ export default async function Page({
           { key: "print", label: "Print Agent", href: "/agent-awb?view=print" },
         ]}
       />
+      {truncated && (
+        <output className="block rounded-lg border bg-background p-3 text-sm">
+          Menampilkan {limit.toLocaleString("id-ID")} AWB terbaru. Persempit
+          tanggal atau pencarian untuk melihat AWB lain.
+        </output>
+      )}
       {rows.length === 0 ? (
         <EmptyState
           title="Belum ada AWB agen"

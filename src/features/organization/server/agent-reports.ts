@@ -11,12 +11,20 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import {
+  assertComplete,
+  capRows,
+  REPORT_ROW_LIMIT,
+} from "@/features/reports/server/row-limit";
+import {
   businessDateStartUtc,
   businessDateString,
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
+
+/** Rows shown on the page; Export Excel takes up to REPORT_ROW_LIMIT. */
+export const AGENT_PAGE_ROWS = 1000;
 
 /**
  * On Site Agent list, Rekap Transaksi Agen and Rekap Komisi Agen (sandbox,
@@ -43,7 +51,11 @@ export const agentFilterInput = z.object({
   search: z.string().trim().max(60).catch(""),
 });
 
-export async function agentAwbs(actor: AccessActor, raw: unknown) {
+export async function agentAwbs(
+  actor: AccessActor,
+  raw: unknown,
+  { all = false }: { all?: boolean } = {},
+) {
   assertPermission(actor, "view", "transaction");
   const f = agentFilterInput.parse(raw ?? {});
   const range: Prisma.DateTimeFilter = {};
@@ -54,54 +66,72 @@ export async function agentAwbs(actor: AccessActor, raw: unknown) {
   } catch {
     throw new IdentityError("VALIDATION", 400);
   }
-  const rows = await prisma.transaction.findMany({
-    where: {
-      deletedAt: null,
-      agentId: f.agentId ?? { not: null },
-      ...(isAdministrator(actor)
-        ? {}
-        : { agent: { branchId: { in: actor.branchIds } } }),
-      ...(f.originId ? { originBranchId: f.originId } : {}),
-      ...(f.destinationId ? { destinationBranchId: f.destinationId } : {}),
-      ...(f.customerId ? { customerId: f.customerId } : {}),
-      ...(f.costTypeId ? { costTypeId: f.costTypeId } : {}),
-      ...(range.gte || range.lt ? { transactionDate: range } : {}),
-      ...(f.search
-        ? {
-            OR: [
-              { awbNo: { contains: f.search, mode: "insensitive" } },
-              { doNo: { contains: f.search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    },
-    select: {
-      id: true,
-      awbNo: true,
-      doNo: true,
-      transactionDate: true,
-      senderName: true,
-      receiverName: true,
-      koli: true,
-      kilo: true,
-      volume: true,
-      biaya: true,
-      status: true,
-      agent: { select: { name: true } },
-      originBranch: { select: { name: true } },
-      destinationBranch: { select: { name: true } },
-      customer: { select: { name: true } },
-      costType: { select: { name: true } },
-      agentDepositMovements: {
-        where: { kind: "AWB" },
-        select: { commission: true },
+  const like = f.search.replace(/[\\%_]/g, "\\$&");
+  const where: Prisma.TransactionWhereInput = {
+    deletedAt: null,
+    agentId: f.agentId ?? { not: null },
+    ...(isAdministrator(actor)
+      ? {}
+      : { agent: { branchId: { in: actor.branchIds } } }),
+    ...(f.originId ? { originBranchId: f.originId } : {}),
+    ...(f.destinationId ? { destinationBranchId: f.destinationId } : {}),
+    ...(f.customerId ? { customerId: f.customerId } : {}),
+    ...(f.costTypeId ? { costTypeId: f.costTypeId } : {}),
+    ...(range.gte || range.lt ? { transactionDate: range } : {}),
+    ...(f.search
+      ? {
+          OR: [
+            { awbNo: { contains: like, mode: "insensitive" } },
+            { doNo: { contains: like, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+  const limit = all ? REPORT_ROW_LIMIT : AGENT_PAGE_ROWS;
+  const [read, billed, commission] = await Promise.all([
+    prisma.transaction.findMany({
+      where,
+      select: {
+        id: true,
+        awbNo: true,
+        doNo: true,
+        transactionDate: true,
+        senderName: true,
+        receiverName: true,
+        koli: true,
+        kilo: true,
+        volume: true,
+        biaya: true,
+        status: true,
+        agent: { select: { name: true } },
+        originBranch: { select: { name: true } },
+        destinationBranch: { select: { name: true } },
+        customer: { select: { name: true } },
+        costType: { select: { name: true } },
+        agentDepositMovements: {
+          where: { kind: "AWB" },
+          select: { commission: true },
+        },
       },
-    },
-    orderBy: [{ transactionDate: "desc" }, { id: "desc" }],
-    take: 1000,
-  });
+      orderBy: [{ transactionDate: "desc" }, { id: "desc" }],
+      take: limit + 1,
+    }),
+    // Totals over every matching AWB, not only the rows read.
+    prisma.transaction.aggregate({ where, _sum: { biaya: true } }),
+    prisma.agentDepositMovement.aggregate({
+      where: { kind: "AWB", transaction: where },
+      _sum: { commission: true },
+    }),
+  ]);
+  const { rows, truncated } = capRows(read, limit);
   return {
     filters: f,
+    limit,
+    truncated,
+    totals: {
+      biaya: billed._sum.biaya?.toString() ?? "0",
+      komisi: commission._sum.commission?.toString() ?? "0",
+    },
     rows: rows.map((r) => ({
       ...r,
       commission: r.agentDepositMovements[0]?.commission ?? null,
@@ -113,6 +143,7 @@ export function agentReportWorkbook(
   kind: "transaksi" | "komisi",
   report: Awaited<ReturnType<typeof agentAwbs>>,
 ) {
+  assertComplete(report.truncated, report.limit);
   const komisi = kind === "komisi";
   const header = [
     "No.",
@@ -146,15 +177,19 @@ export function agentReportWorkbook(
     r.biaya === null ? null : Number(r.biaya),
     komisi ? Number(r.commission ?? 0) : r.status,
   ]);
-  const sum = (col: number) =>
-    lines.reduce((t, l) => t + (Number(l[col]) || 0), 0);
   const sheet = XLSX.utils.aoa_to_sheet([
     [komisi ? "Rekap Komisi Agen" : "Rekap Transaksi Agen"],
     [`Periode : ${report.filters.from ?? "-"} s/d ${report.filters.to ?? "-"}`],
     [],
     header,
     ...lines,
-    ["", "TOTAL", ...Array(10).fill(""), sum(12), komisi ? sum(13) : ""],
+    [
+      "",
+      "TOTAL",
+      ...Array(10).fill(""),
+      Number(report.totals.biaya),
+      komisi ? Number(report.totals.komisi) : "",
+    ],
   ]);
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(

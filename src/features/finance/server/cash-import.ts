@@ -10,6 +10,11 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
 import { byName, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { master as masterData } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
@@ -180,15 +185,16 @@ export type CashImportVoucher = {
 
 export function parseCashFile(bytes: Uint8Array): CashImportVoucher[] {
   let rows: unknown[][] = [];
+  let cut = false;
   try {
-    const book = XLSX.read(bytes, { type: "array" });
-    rows = XLSX.utils.sheet_to_json<unknown[]>(
-      book.Sheets[book.SheetNames[0]],
-      { header: 1 },
-    );
+    const book = readBoundedWorkbook(bytes);
+    const sheet = book.Sheets[book.SheetNames[0]];
+    cut = sheetWasCut(sheet);
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
   } catch {
     invalid("File Excel tidak terbaca.");
   }
+  if (cut) invalid(SHEET_TOO_LONG);
   const headerAt = rows
     .slice(0, 20)
     .findIndex((r) => CASH_COLUMNS.every((c, i) => text(r?.[i]) === c));

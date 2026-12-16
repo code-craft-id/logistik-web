@@ -7,6 +7,11 @@ import { ModulError, transactionScope } from "@/features/modul/server/common";
 import { writeProof } from "@/features/modul/server/proof";
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
 import { byCode, codeOf, writeWithDropdowns } from "@/lib/excel/dropdowns";
 import { master } from "@/lib/excel/guide-data";
 import { appendGuideSheets } from "@/lib/excel/template-guide";
@@ -81,7 +86,7 @@ export function parseStatusFile(bytes: Uint8Array, name: string) {
     );
   let book: XLSX.WorkBook;
   try {
-    book = XLSX.read(bytes, { type: "array", cellDates: true, dense: true });
+    book = readBoundedWorkbook(bytes, { cellDates: true, dense: true });
   } catch {
     throw new ModulError("File tidak bisa dibaca sebagai spreadsheet.");
   }
@@ -105,6 +110,7 @@ export function parseStatusFile(bytes: Uint8Array, name: string) {
       ),
     );
     if (at >= 0) {
+      if (sheetWasCut(book.Sheets[name])) throw new ModulError(SHEET_TOO_LONG);
       rows = sheetRows;
       break;
     }

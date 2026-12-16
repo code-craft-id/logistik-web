@@ -16,8 +16,13 @@ import {
   jakartaMonthStartUtc,
 } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/lib/db/generated/client";
+import { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
+import {
+  assertComplete,
+  capRows,
+  REPORT_ROW_LIMIT,
+} from "../../server/row-limit";
 
 /**
  * Rekap Manifest (Laporan Cabang). Provider OBSERVED inputs: Bulan, Tahun,
@@ -94,11 +99,11 @@ export async function manifestRecap(actor: AccessActor, raw: unknown) {
         ? {}
         : { branchId: { in: actor.branchIds } }),
   };
-  const [rows, branches] = await Promise.all([
+  const [read, branches] = await Promise.all([
     prisma.manifest.findMany({
       where,
       orderBy: [{ manifestDate: "asc" }, { id: "asc" }],
-      take: 5000,
+      take: REPORT_ROW_LIMIT + 1,
       select: {
         id: true,
         manifestNo: true,
@@ -125,6 +130,7 @@ export async function manifestRecap(actor: AccessActor, raw: unknown) {
     }),
     prisma.branch.findMany({ select: { id: true, name: true } }),
   ]);
+  const { rows, truncated } = capRows(read);
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const name = (id: number | null) =>
     id === null ? "-" : (branchName.get(id) ?? "-");
@@ -156,21 +162,61 @@ export async function manifestRecap(actor: AccessActor, raw: unknown) {
       status: m.status,
     };
   });
-  const total = recapRows.reduce(
-    (t, r) => ({
-      awb: t.awb + r.awb,
-      koli: round3(t.koli + r.koli),
-      kilo: round3(t.kilo + r.kilo),
-      volume: round3(t.volume + r.volume),
-    }),
-    { awb: 0, koli: 0, kilo: 0, volume: 0 },
-  );
+  const total = truncated
+    ? await allManifestTotals(input.branchId, actor, from, to)
+    : recapRows.reduce(
+        (t, r) => ({
+          awb: t.awb + r.awb,
+          koli: round3(t.koli + r.koli),
+          kilo: round3(t.kilo + r.kilo),
+          volume: round3(t.volume + r.volume),
+        }),
+        { awb: 0, koli: 0, kilo: 0, volume: 0 },
+      );
   return {
     input,
     branch: input.branchId === null ? "Semua cabang" : name(input.branchId),
     rows: recapRows,
     total,
-    truncated: rows.length >= 5000,
+    /** More than REPORT_ROW_LIMIT manifests: rows are cut, total is not. */
+    truncated,
+  };
+}
+
+/** TOTAL over every manifest of the period when the row list is cut. */
+async function allManifestTotals(
+  branchId: number | null,
+  actor: AccessActor,
+  from: Date,
+  to: Date,
+) {
+  const branch =
+    branchId !== null
+      ? Prisma.sql`AND m.branch_id = ${branchId}`
+      : isAdministrator(actor)
+        ? Prisma.empty
+        : Prisma.sql`AND m.branch_id IN (${Prisma.join(actor.branchIds.length ? actor.branchIds : [0])})`;
+  const [row] = await prisma.$queryRaw<
+    {
+      awb: number;
+      koli: string | null;
+      kilo: string | null;
+      volume: string | null;
+    }[]
+  >`
+    SELECT count(*)::int AS awb, sum(t.koli)::text AS koli,
+           sum(t.kilo)::text AS kilo, sum(t.volume)::text AS volume
+    FROM manifests m
+    JOIN manifest_items i ON i.manifest_id = m.id
+      AND i.deleted_at IS NULL AND i.released_at IS NULL
+    JOIN transactions t ON t.id = i.transaction_id
+    WHERE m.deleted_at IS NULL AND m.manifest_date >= ${from}
+      AND m.manifest_date < ${to} ${branch}`;
+  return {
+    awb: row?.awb ?? 0,
+    koli: round3(Number(row?.koli ?? 0)),
+    kilo: round3(Number(row?.kilo ?? 0)),
+    volume: round3(Number(row?.volume ?? 0)),
   };
 }
 
@@ -211,6 +257,7 @@ function block(title: string, rows: ManifestRecapRow[]) {
 
 /** Multiple Sheet: one sheet per manifest date; One Sheet: all in one. */
 export function manifestRecapWorkbook(recap: Recap) {
+  assertComplete(recap.truncated);
   const book = XLSX.utils.book_new();
   const head = [
     ["Rekap Manifest"],

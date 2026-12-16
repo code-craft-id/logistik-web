@@ -167,7 +167,9 @@ export default async function Page({
             <p className="text-sm text-muted-foreground">
               {recap.branch} · {MONTHS[recap.input.month - 1]}{" "}
               {recap.input.year} · {recap.rows.length} manifest
-              {recap.truncated ? " (dibatasi 5000 baris)" : ""}
+              {recap.truncated
+                ? " (tampil 5.000 manifest pertama; TOTAL tetap semua manifest; Ekspor Excel ditolak, pilih satu cabang)"
+                : ""}
             </p>
             <Button asChild variant="destructive" className="min-h-11">
               <a href={exportHref}>Ekspor Excel</a>

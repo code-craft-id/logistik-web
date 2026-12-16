@@ -10,6 +10,11 @@ import {
 } from "@/features/identity/server/access";
 import { prisma } from "@/lib/db";
 import {
+  readBoundedWorkbook,
+  SHEET_TOO_LONG,
+  sheetWasCut,
+} from "@/lib/excel/bounded-read";
+import {
   byCode,
   codeOf,
   type DropdownItem,
@@ -290,8 +295,9 @@ export async function importAccounts(actor: AccessActor, bytes: Uint8Array) {
   assertPermission(actor, "manage", "finance_account");
   let rows: unknown[][] = [];
   let headerAt = 0;
+  let cut = false;
   try {
-    const book = XLSX.read(bytes, { type: "array" });
+    const book = readBoundedWorkbook(bytes);
     // Smart read: any sheet, header row anywhere in the first 20 rows, so a
     // guide sheet or note lines above the header can stay in the file.
     for (const sheetName of book.SheetNames) {
@@ -305,12 +311,14 @@ export async function importAccounts(actor: AccessActor, bytes: Uint8Array) {
       if (at >= 0) {
         rows = sheetRows.slice(at);
         headerAt = at;
+        cut = sheetWasCut(book.Sheets[sheetName]);
         break;
       }
     }
   } catch {
     throw new IdentityError("INVALID_IMPORT", 400, "File Excel tidak terbaca.");
   }
+  if (cut) throw new IdentityError("INVALID_IMPORT", 400, SHEET_TOO_LONG);
   if (!rows.length)
     throw new IdentityError(
       "INVALID_IMPORT",

@@ -7,7 +7,11 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import { transactionScope } from "@/features/modul/server/common";
-import { businessDateString } from "@/lib/date/business-date";
+import {
+  businessDateAfterUtc,
+  businessDateStartUtc,
+  businessDateString,
+} from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
@@ -17,6 +21,43 @@ import { firstInboundScans } from "./manifest-scan";
 export const SHIPMENT_STATUS_PAGE_SIZE = 50;
 /** Export Excel limit; wider results must be narrowed by search / status. */
 export const SHIPMENT_STATUS_EXPORT_MAX = 5000;
+/** Default AWB date range when the page opens: the last 30 days. */
+export const SHIPMENT_STATUS_DEFAULT_DAYS = 30;
+/** Widest AWB date range one search may cover. */
+export const SHIPMENT_STATUS_MAX_DAYS = 366;
+
+const isoDay = (v: string | undefined) => {
+  try {
+    return v && businessDateStartUtc(v) ? v : "";
+  } catch {
+    return "";
+  }
+};
+const shiftDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+/**
+ * AWB date range (Jakarta business dates, inclusive) for Status Pengantaran.
+ * Without one the page would count and search every AWB ever made, so the
+ * range defaults to the last 30 days and is capped at 366 days.
+ */
+export function shipmentStatusRange(
+  raw: { from?: string; to?: string },
+  today = businessDateString(),
+) {
+  let to = isoDay(raw.to) || today;
+  let from =
+    isoDay(raw.from) || shiftDays(to, -(SHIPMENT_STATUS_DEFAULT_DAYS - 1));
+  if (from > to) [from, to] = [to, from];
+  const earliest = shiftDays(to, -(SHIPMENT_STATUS_MAX_DAYS - 1));
+  if (from < earliest) from = earliest;
+  return { from, to };
+}
+
+/** Escape LIKE wildcards so a typed % or _ matches literally. */
+const literal = (v: string) => v.replace(/[\\%_]/g, "\\$&");
 
 export type ShipmentStatusRow = {
   id: number;
@@ -71,26 +112,43 @@ async function statusOptions(
  */
 export async function listShipmentStatus(
   actor: AccessActor,
-  params: { search?: string; status?: string; page?: number; all?: boolean },
+  params: {
+    search?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    all?: boolean;
+  },
 ) {
   assertPermission(actor, "view", "transaction");
   const search = (params.search ?? "").trim().slice(0, 60);
   const status = (params.status ?? "").trim().slice(0, 30);
+  const range = shipmentStatusRange(params);
   const page = Math.min(Math.max(1, Math.trunc(params.page ?? 1)), 10_000);
+  const like = literal(search);
+  const inRange: Prisma.TransactionWhereInput = {
+    transactionDate: {
+      gte: businessDateStartUtc(range.from),
+      lt: businessDateAfterUtc(range.to),
+    },
+    ...(search
+      ? {
+          OR: [
+            { awbNo: { contains: like, mode: "insensitive" } },
+            { doNo: { contains: like, mode: "insensitive" } },
+            { senderName: { contains: like, mode: "insensitive" } },
+            { receiverName: { contains: like, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
   const where: Prisma.TransactionWhereInput = {
     deletedAt: null,
     AND: [
       transactionScope(actor),
-      search
-        ? {
-            OR: [
-              { awbNo: { contains: search, mode: "insensitive" } },
-              { doNo: { contains: search, mode: "insensitive" } },
-              { senderName: { contains: search, mode: "insensitive" } },
-              { receiverName: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {},
+      // A full AWB number is found whatever its date (unique index lookup).
+      search ? { OR: [inRange, { awbNo: search }] } : inRange,
       status ? { status } : {},
     ],
   };
@@ -176,6 +234,8 @@ export async function listShipmentStatus(
   return {
     total,
     page,
+    from: range.from,
+    to: range.to,
     pages: Math.max(1, Math.ceil(total / SHIPMENT_STATUS_PAGE_SIZE)),
     statuses: statuses.map((s) => s.status),
     rows: rows.map((t): ShipmentStatusRow => {
@@ -224,7 +284,7 @@ export async function listShipmentStatus(
 /** Status Pengantaran Export Excel (provider button): same rows and filters as the page. */
 export async function shipmentStatusWorkbook(
   actor: AccessActor,
-  params: { search?: string; status?: string },
+  params: { search?: string; status?: string; from?: string; to?: string },
 ) {
   const data = await listShipmentStatus(actor, { ...params, all: true });
   if (data.rows.length > SHIPMENT_STATUS_EXPORT_MAX)

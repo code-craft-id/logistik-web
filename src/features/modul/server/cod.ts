@@ -11,6 +11,11 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import {
+  assertComplete,
+  capRows,
+  REPORT_ROW_LIMIT,
+} from "@/features/reports/server/row-limit";
+import {
   businessDateStartUtc,
   businessDateString,
   jakartaMonthStartUtc,
@@ -158,7 +163,7 @@ export async function codReport(actor: AccessActor, raw: unknown) {
   const parsed = reportInput.safeParse(raw);
   if (!parsed.success) throw new IdentityError("VALIDATION", 400);
   const { month, year } = parsed.data;
-  const rows = await prisma.transaction.findMany({
+  const read = await prisma.transaction.findMany({
     where: {
       ...codWhere(actor),
       transactionDate: {
@@ -181,14 +186,16 @@ export async function codReport(actor: AccessActor, raw: unknown) {
       },
     },
     orderBy: [{ transactionDate: "asc" }, { id: "asc" }],
-    take: 5000,
+    take: REPORT_ROW_LIMIT + 1,
   });
-  return { month, year, rows };
+  const { rows, truncated } = capRows(read);
+  return { month, year, rows, truncated };
 }
 
 export function codReportWorkbook(
   report: Awaited<ReturnType<typeof codReport>>,
 ) {
+  assertComplete(report.truncated);
   const header = [
     "AWB No.",
     "Tanggal",

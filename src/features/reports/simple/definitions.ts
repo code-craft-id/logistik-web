@@ -281,6 +281,22 @@ export const simpleReports: Record<string, ReportDef> = {
         GROUP BY m.id, v.license_plate, co.name ORDER BY m.manifest_date DESC, m.id DESC
         LIMIT ${ROW_LIMIT + 1}`;
       const { rows: page, truncated } = capped(rows);
+      // A cut list must not shrink the totals: sum every manifest in SQL.
+      const [all] = truncated
+        ? await tx.$queryRaw<Row[]>`
+        SELECT count(mi.id)::int AS awb,
+               count(mi.id) FILTER (WHERE t.biaya IS NULL)::int AS tanpa_tarif,
+               COALESCE(sum(t.biaya), 0)::text AS pendapatan,
+               COALESCE(sum(nc.cost), 0)::text AS biaya,
+               (COALESCE(sum(t.biaya), 0) - COALESCE(sum(nc.cost), 0))::text AS gp,
+               count(mi.id) FILTER (WHERE nc.cost IS NULL)::int AS tanpa_biaya
+        FROM manifests m
+        LEFT JOIN manifest_items mi ON mi.manifest_id = m.id AND mi.deleted_at IS NULL AND mi.released_at IS NULL
+        LEFT JOIN transactions t ON t.id = mi.transaction_id
+        LEFT JOIN ${netCost} nc ON nc.transaction_id = t.id
+        WHERE m.deleted_at IS NULL AND ${branchScope(actor, f, Prisma.sql`m.branch_id`)}
+          AND m.manifest_date >= ${f.from} AND m.manifest_date < ${f.toExclusive}`
+        : [];
       return {
         columns: [
           { key: "manifest", label: "Manifest No." },
@@ -296,11 +312,20 @@ export const simpleReports: Record<string, ReportDef> = {
         ],
         rows: page,
         truncated,
-        totals: sumColumns(
-          page,
-          ["awb", "tanpa_tarif", "pendapatan", "biaya", "gp", "tanpa_biaya"],
-          { manifest: "Total" },
-        ),
+        totals: all
+          ? { manifest: "Total", ...all }
+          : sumColumns(
+              page,
+              [
+                "awb",
+                "tanpa_tarif",
+                "pendapatan",
+                "biaya",
+                "gp",
+                "tanpa_biaya",
+              ],
+              { manifest: "Total" },
+            ),
       };
     },
   },
