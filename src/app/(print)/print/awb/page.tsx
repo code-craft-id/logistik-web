@@ -267,7 +267,11 @@ function AwbCopy({
             />
           )}
           <div>
-            <p className="font-bold">{company?.name ?? "Kantor"}</p>
+            {/* Provider header (OBSERVED 2026-12-16): the logo carries the
+                company name and the text block opens with "Kantor :". */}
+            <p className={logo ? undefined : "font-bold"}>
+              {logo ? "Kantor :" : (company?.name ?? "Kantor :")}
+            </p>
             {company?.address && <p>{company.address}</p>}
             {company?.city && <p>{company.city}</p>}
             {company?.phoneNumber && <p>Telp. {company.phoneNumber}</p>}
@@ -366,7 +370,7 @@ function AwbCopy({
               <p>Detail :</p>
               <p>Koli : {koli}</p>
               <p>Kilo : {kilo}</p>
-              <p>Volume : {volume}</p>
+              <p>Volume : {volume} Kg</p>
               {tx.chargeableWeight && (
                 <p>Terberat : {tx.chargeableWeight.toString()} Kg</p>
               )}

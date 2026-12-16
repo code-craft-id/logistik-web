@@ -29,7 +29,7 @@ Keep this file current: move items to "Done" with the commit when finished.
 | N3 | Proses Vendor | Migration 20261123000300; permission `vendor_process` |
 | N4 | Ticket status + Persetujuan Tiketing | Migration 20261123000400; permission `ticket: manage` |
 | N5 | Rekap Manifest + Excel, Laporan Detail Kurir | No schema change |
-| N6 | Print AWB: provider 3-copy A4 layout, Harga / Non Harga | OBSERVED in provider and reference |
+| N6 | Print AWB: provider 3-copy A4 layout (SHIPPER, OPERATIONAL, BILLING), Harga / Non Harga | OBSERVED in provider and reference; rechecked 2026-12-16: header opens with "Kantor :" beside the logo (company name only when there is no logo), Detail box prints "Volume : n Kg"; "Scan me for tracking" kept by owner choice (not in provider) |
 | N7 | Still TBD | COD List / Kas Terima, COD and insurance formulas, SLA / Acc. in in Detail Kurir, ticket rating |
 
 ## A3. Menu parity queue (added 2026-11-24, user: "lanjutkan semuanya")
