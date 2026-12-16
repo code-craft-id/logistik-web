@@ -85,7 +85,19 @@ export function ComboSelect({
   const options = useMemo(() => collect(children), [children]);
   const initial = String(defaultValue ?? options[0]?.value ?? "");
   const [inner, setInner] = useState(initial);
-  const value = controlled !== undefined ? String(controlled) : inner;
+  // The options can change under a mounted select (e.g. the next allowed
+  // statuses after a server action refreshes the page). A kept value that is
+  // no longer offered would show an empty trigger, so fall back to the default
+  // when it is still offered, else the first option, as a native select does.
+  const stale =
+    controlled === undefined &&
+    options.length > 0 &&
+    !options.some((o) => o.value === inner);
+  const fallback = options.some((o) => o.value === initial)
+    ? initial
+    : (options[0]?.value ?? "");
+  const value =
+    controlled !== undefined ? String(controlled) : stale ? fallback : inner;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -112,6 +124,13 @@ export function ComboSelect({
       ? options.filter((o) => o.label.toLowerCase().includes(q))
       : options;
   }, [options, query]);
+
+  // Keep the state and the hidden form control on the fallback value.
+  useEffect(() => {
+    if (!stale) return;
+    setInner(fallback);
+    if (hidden.current) hidden.current.value = fallback;
+  }, [stale, fallback]);
 
   // Restore the default on <form>.reset() like a native select.
   useEffect(() => {
