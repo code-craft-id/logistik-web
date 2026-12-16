@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/patterns/confirm-dialog";
 import { EmptyState, LoadingState } from "@/components/patterns/content-state";
 import { FormField } from "@/components/patterns/form-field";
 import { PageHeading } from "@/components/patterns/page-heading";
@@ -136,6 +137,7 @@ export function UserManagementPageClient({
   capabilities?: IdentityCapabilities;
 }) {
   const [users, setUsers] = useState<User[]>([]);
+  const { confirm: confirmDialog, dialog: confirmDialogNode } = useConfirm();
   const groupOptions = useAssignmentOptions<Group>("groups");
   const filterGroups = useAssignmentOptions<Group>("groups");
   const branchOptions = useAssignmentOptions<Branch>("branches");
@@ -172,6 +174,7 @@ export function UserManagementPageClient({
     status: "ACTIVE" as Status,
   });
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -215,6 +218,7 @@ export function UserManagementPageClient({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError("");
+    setFieldErrors({});
     setSubmitting(true);
 
     try {
@@ -237,6 +241,7 @@ export function UserManagementPageClient({
 
       if (!res.ok) {
         const data = await res.json();
+        setFieldErrors(data.fields ?? {});
         throw new Error(data.message || "Gagal menyimpan");
       }
 
@@ -261,9 +266,12 @@ export function UserManagementPageClient({
 
   const handleDelete = async (id: number) => {
     if (
-      !confirm(
-        "Nonaktifkan user ini? Login akan ditolak dan sesi aktif dicabut. Identitas tetap disimpan.",
-      )
+      !(await confirmDialog({
+        title: "Hapus user ini?",
+        description:
+          "User hilang dari daftar dan tidak bisa diaktifkan lagi; username dan emailnya tidak bisa dipakai ulang. Untuk sementara saja, pakai Edit lalu ubah Status menjadi Nonaktif.",
+        confirmLabel: "Ya, hapus",
+      }))
     )
       return;
 
@@ -272,7 +280,7 @@ export function UserManagementPageClient({
         method: "DELETE",
       });
       if (!res.ok)
-        throw new Error((await res.json()).message || "Gagal menonaktifkan");
+        throw new Error((await res.json()).message || "Gagal menghapus");
       fetchUsers();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Terjadi kesalahan");
@@ -294,6 +302,7 @@ export function UserManagementPageClient({
       status: "ACTIVE",
     });
     setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -319,6 +328,7 @@ export function UserManagementPageClient({
     });
     setSelectedGroupLabel(user.group?.name ?? "");
     setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -400,7 +410,9 @@ export function UserManagementPageClient({
                   </span>
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {new Date(user.createdAt).toLocaleDateString("id-ID")}
+                  {new Date(user.createdAt).toLocaleDateString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                  })}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -421,7 +433,7 @@ export function UserManagementPageClient({
                       size="icon"
                       disabled={!capabilities.delete}
                       onClick={() => handleDelete(user.id)}
-                      aria-label="Nonaktifkan user"
+                      aria-label="Hapus user"
                       className="min-h-11 min-w-11"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -466,6 +478,7 @@ export function UserManagementPageClient({
 
   return (
     <div className="space-y-6">
+      {confirmDialogNode}
       <PageHeading
         title="Manajemen User"
         description="Kelola pengguna sistem, grup, dan akses cabang"
@@ -564,16 +577,22 @@ export function UserManagementPageClient({
                 : "Buat user dengan username, password, dan grup yang menentukan perannya."}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="space-y-4 py-4">
               {formError && (
                 <div className="text-sm text-destructive" role="alert">
                   {formError}
                 </div>
               )}
-              <FormField id="name" label="Nama Lengkap" error={formError}>
+              <FormField
+                id="name"
+                label="Nama Lengkap"
+                error={fieldErrors.name}
+              >
                 <Input
                   id="name"
+                  aria-invalid={!!fieldErrors.name}
+                  aria-describedby={fieldErrors.name ? "name-error" : undefined}
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
@@ -583,9 +602,17 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
               </FormField>
-              <FormField id="username" label="Username">
+              <FormField
+                id="username"
+                label="Username"
+                error={fieldErrors.username}
+              >
                 <Input
                   id="username"
+                  aria-invalid={!!fieldErrors.username}
+                  aria-describedby={
+                    fieldErrors.username ? "username-error" : undefined
+                  }
                   value={formData.username}
                   onChange={(e) =>
                     setFormData({ ...formData, username: e.target.value })
@@ -598,9 +625,13 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
               </FormField>
-              <FormField id="email" label="Email">
+              <FormField id="email" label="Email" error={fieldErrors.email}>
                 <Input
                   id="email"
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={
+                    fieldErrors.email ? "email-error" : undefined
+                  }
                   type="email"
                   value={formData.email}
                   onChange={(e) =>
@@ -613,6 +644,7 @@ export function UserManagementPageClient({
               </FormField>
               <FormField
                 id="password"
+                error={fieldErrors.password}
                 label={
                   editingUser
                     ? "Password Baru (kosongkan jika tidak diubah)"
@@ -622,6 +654,10 @@ export function UserManagementPageClient({
                 <div className="relative">
                   <Input
                     id="password"
+                    aria-invalid={!!fieldErrors.password}
+                    aria-describedby={
+                      fieldErrors.password ? "password-error" : undefined
+                    }
                     minLength={8}
                     maxLength={128}
                     autoComplete="new-password"
@@ -631,7 +667,7 @@ export function UserManagementPageClient({
                       setFormData({ ...formData, password: e.target.value })
                     }
                     placeholder={
-                      editingUser ? "••••••••" : "Minimal 8 karakter"
+                      editingUser ? "••••••••" : "Minimal 6 karakter"
                     }
                     required={!editingUser}
                     disabled={submitting}
@@ -669,7 +705,7 @@ export function UserManagementPageClient({
                   pages={groupOptions.pages}
                   onPageChange={groupOptions.setPage}
                   loading={groupOptions.loading}
-                  error={groupOptions.error}
+                  error={fieldErrors.groupId || groupOptions.error}
                   onValueChange={(value, label) => {
                     setSelectedGroupLabel(label);
                     setFormData((previous) => ({

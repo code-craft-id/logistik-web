@@ -8,13 +8,16 @@ import {
   IdentityError,
 } from "@/features/identity/server/access";
 import type { PrismaClient } from "@/lib/db/generated/client";
-import { whatsappBranchId } from "../contracts";
+import { COMPANY_WHATSAPP_SESSION, whatsappBranchId } from "../contracts";
 import { createWhatsAppGateway } from "./gateway";
 
 export function createWhatsAppConnectionService(
   db: PrismaClient,
   resolveActor: () => Promise<AccessActor | null>,
-  gateway = createWhatsAppGateway(),
+  gateway: Pick<
+    ReturnType<typeof createWhatsAppGateway>,
+    "session" | "qr"
+  > = createWhatsAppGateway(),
 ) {
   async function authorize(input: unknown, manage: boolean) {
     const current = await resolveActor();
@@ -26,6 +29,11 @@ export function createWhatsAppConnectionService(
     if (manage && !isAdministrator(current))
       throw new IdentityError("FORBIDDEN", 403);
     const branchId = whatsappBranchId.parse(input);
+    // The company number belongs to no branch: administrators only.
+    if (branchId === COMPANY_WHATSAPP_SESSION) {
+      if (!isAdministrator(current)) throw new IdentityError("NOT_FOUND", 404);
+      return { current, branchId };
+    }
     const branch = await db.branch.findFirst({
       where: {
         id: branchId,

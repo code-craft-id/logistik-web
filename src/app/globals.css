@@ -15,12 +15,19 @@
   --accent: #e8f2ef;
   --accent-foreground: #0f5c4c;
   --destructive: #b42332;
+  /* Excel actions: Export (blue) and Template (amber); Import uses primary. */
+  --info: #1d6a85;
+  --template: #fbeed3;
+  --template-foreground: #6b4a07;
   --border: #dce2ea;
   --input: #a6b2c2;
   --ring: #0f5c4c;
   --sidebar: #ffffff;
   --workspace: #f8fafc;
   --overlay: #17233480;
+  /* Floating surfaces (select lists, tooltips) must be opaque. */
+  --popover: #ffffff;
+  --popover-foreground: #172334;
   /* Legacy chart palette; values are illustration tokens, never financial data. */
   --chart-1: #0f5c4c;
   --chart-2: #d99717;
@@ -41,12 +48,17 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-info: var(--info);
+  --color-template: var(--template);
+  --color-template-foreground: var(--template-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-workspace: var(--workspace);
   --color-overlay: var(--overlay);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

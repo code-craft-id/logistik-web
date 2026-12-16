@@ -1,5 +1,9 @@
 import "server-only";
 import { hashPassword } from "better-auth/crypto";
+import {
+  lockedMenuKeys,
+  menuInventory,
+} from "@/components/shell/accessible-navigation";
 import type { Prisma, PrismaClient } from "@/lib/db/generated/client";
 import {
   type AccessActor,
@@ -11,6 +15,7 @@ import {
 import {
   identityId,
   listQuerySchema,
+  menuVisibilitySchema,
   permissionCreateSchema,
   permissionMatrixSchema,
   userCreateSchema,
@@ -312,6 +317,7 @@ export function createIdentityService(
         listQuerySchema.parse(input);
       const where: Prisma.UserWhereInput = {
         AND: [visibleUsers(current)],
+        deletedAt: null,
         ...(status ? { status } : {}),
         ...(groupId ? { groupId } : {}),
         ...(search
@@ -346,7 +352,7 @@ export function createIdentityService(
       const current = await actor("view", "user");
       const id = identityId.parse(input);
       const user = await db.user.findFirst({
-        where: { id, AND: [visibleUsers(current)] },
+        where: { id, deletedAt: null, AND: [visibleUsers(current)] },
         select: userSelect,
       });
       if (!user)
@@ -397,7 +403,7 @@ export function createIdentityService(
         : undefined;
       return mutate("update", "user", async (tx, current) => {
         const previous = await tx.user.findFirst({
-          where: { id, AND: [visibleUsers(current)] },
+          where: { id, deletedAt: null, AND: [visibleUsers(current)] },
           select: {
             id: true,
             groupId: true,
@@ -496,8 +502,12 @@ export function createIdentityService(
       const id = identityId.parse(input);
       return mutate("delete", "user", async (tx, current) => {
         const user = await tx.user.findFirst({
-          where: { id, AND: [visibleUsers(current)] },
-          select: { id: true },
+          where: { id, deletedAt: null, AND: [visibleUsers(current)] },
+          select: {
+            id: true,
+            groupId: true,
+            allowedBranches: { select: { branchId: true } },
+          },
         });
         if (!user)
           throw new IdentityError(
@@ -505,9 +515,18 @@ export function createIdentityService(
             404,
             "User tidak ditemukan.",
           );
-        await tx.user.update({ where: { id }, data: { status: "INACTIVE" } });
+        // Soft delete. Group and branches are released so a deleted user never
+        // counts as a member; the audit keeps what they were.
+        await tx.userAllowedBranch.deleteMany({ where: { userId: id } });
+        await tx.user.update({
+          where: { id },
+          data: { status: "INACTIVE", deletedAt: new Date(), groupId: null },
+        });
         await tx.session.deleteMany({ where: { userId: id } });
-        await audit(tx, current, "USER_DISABLED", "user", id);
+        await audit(tx, current, "USER_DELETED", "user", id, {
+          priorGroupId: user.groupId,
+          priorBranchIds: user.allowedBranches.map((entry) => entry.branchId),
+        });
         return { success: true };
       });
     },
@@ -640,6 +659,49 @@ export function createIdentityService(
         })),
       };
     },
+    async listMenuVisibility() {
+      await actor("view", "permission");
+      return db.menuVisibility.findMany({
+        select: { menuKey: true, visible: true },
+      });
+    },
+    /** Sidebar Tampil Y/N for everyone: administrators only, audited. */
+    async setMenuVisibility(input: unknown) {
+      const { key, visible } = menuVisibilitySchema.parse(input);
+      if (!menuInventory().some((item) => item.key === key))
+        throw new IdentityError("NOT_FOUND", 404, "Menu tidak ditemukan.");
+      if (!visible && lockedMenuKeys.has(key))
+        throw new IdentityError(
+          "FORBIDDEN",
+          403,
+          "Menu ini harus selalu tampil.",
+        );
+      return mutate("update", "permission", async (tx, current) => {
+        if (!isAdministrator(current))
+          throw new IdentityError(
+            "FORBIDDEN",
+            403,
+            "Hanya administrator yang boleh mengatur tampilan menu.",
+          );
+        const row = await tx.menuVisibility.upsert({
+          where: { menuKey: key },
+          create: { menuKey: key, visible },
+          update: { visible },
+        });
+        await audit(
+          tx,
+          current,
+          "menu_visibility.update",
+          "menu_visibility",
+          row.id,
+          {
+            key,
+            visible,
+          },
+        );
+        return { key, visible };
+      });
+    },
     async updatePermissionMatrix(input: unknown) {
       const { groupId, permissions } = permissionMatrixSchema.parse(input);
       return mutate("update", "permission", async (tx, current) => {
@@ -653,43 +715,31 @@ export function createIdentityService(
             })
           ).map((grant) => `${grant.resource}:${grant.action}`),
         );
-        for (const grant of permissions) {
-          if (
-            grant.granted &&
-            !permits(current, grant.action, grant.resource)
-          ) {
-            throw new IdentityError(
-              "FORBIDDEN",
-              403,
-              "Tidak boleh memberikan hak akses melebihi peran Anda.",
-            );
-          }
-          if (grant.granted) {
-            await tx.permission.upsert({
-              where: {
-                action_resource_groupId: {
-                  action: grant.action,
-                  resource: grant.resource,
-                  groupId,
-                },
-              },
-              update: {},
-              create: {
-                action: grant.action,
-                resource: grant.resource,
-                groupId,
-              },
-            });
-          } else {
-            await tx.permission.deleteMany({
-              where: {
-                groupId,
-                resource: grant.resource,
-                action: grant.action,
-              },
-            });
-          }
+        if (
+          permissions.some(
+            (grant) =>
+              grant.granted && !permits(current, grant.action, grant.resource),
+          )
+        ) {
+          throw new IdentityError(
+            "FORBIDDEN",
+            403,
+            "Tidak boleh memberikan hak akses melebihi peran Anda.",
+          );
         }
+        // Two statements, not one per grant: the full matrix is ~200 rows and
+        // row-by-row writes exceed the transaction timeout on a distant database.
+        const revoked = permissions
+          .filter((grant) => !grant.granted)
+          .map(({ action, resource }) => ({ action, resource }));
+        if (revoked.length)
+          await tx.permission.deleteMany({ where: { groupId, OR: revoked } });
+        await tx.permission.createMany({
+          data: permissions
+            .filter((grant) => grant.granted)
+            .map(({ action, resource }) => ({ action, resource, groupId })),
+          skipDuplicates: true,
+        });
         await audit(tx, current, "PERMISSIONS_UPDATED", "group", groupId, {
           grants: permissions.map((grant) => ({
             ...grant,
