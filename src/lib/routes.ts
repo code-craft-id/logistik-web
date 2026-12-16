@@ -10,6 +10,8 @@ export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/landing" ||
+    // Share preview image that crawlers fetch without a session.
+    pathname === "/landing/opengraph-image" ||
     pathname === "/login" ||
     pathname === "/api/auth" ||
     pathname.startsWith("/api/auth/") ||

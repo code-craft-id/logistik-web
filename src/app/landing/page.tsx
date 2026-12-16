@@ -14,14 +14,29 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { type LandingIcon, phoneHref } from "@/features/landing/content";
 import { getLandingContent } from "@/features/landing/server/queries";
+import { landingStructuredData } from "@/features/landing/structured-data";
+import { absoluteUrl } from "@/lib/site-url";
 import DeliveryIllustration from "./delivery-illustration";
 import MobileMenu from "./mobile-menu";
 import TrackingPanel from "./tracking-panel";
 
+const title = "RED Logistik | Solusi Pengiriman Barang";
+const description =
+  "Jelajahi layanan Delivery Express, Trucking, Cargo, serta Export & Import dari RED Logistik.";
+
 export const metadata: Metadata = {
-  title: { absolute: "RED Logistik | Solusi Pengiriman Barang" },
-  description:
-    "Jelajahi layanan Delivery Express, Trucking, Cargo, serta Export & Import dari RED Logistik.",
+  title: { absolute: title },
+  description,
+  alternates: { canonical: "/landing" },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    siteName: "RED Logistik",
+    title,
+    description,
+    url: "/landing",
+  },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 const containerClass =
@@ -70,8 +85,18 @@ const navLink =
 export default async function RedLogistikLandingPage() {
   const { settings, services, steps } = await getLandingContent();
   const whatsappUrl = `https://wa.me/${settings.whatsappNumber}`;
+  const structuredData = landingStructuredData(
+    { settings, services, steps },
+    absoluteUrl("/landing"),
+  );
   return (
     <div className="min-h-screen overflow-x-clip bg-redlogistik-paper text-redlogistik-ink [font-family:var(--font-geist-sans,Arial),Helvetica,sans-serif] [&_a]:no-underline selection:bg-redlogistik-red selection:text-white [&_input]:caret-redlogistik-red [&_:is(a,button,input):focus-visible]:outline-[3px] [&_:is(a,button):focus-visible]:outline-redlogistik-red [&_:is(a,button,input):focus-visible]:outline-offset-[3px]">
+      <script
+        type="application/ld+json"
+        // Escaped JSON built from our own content, see landingStructuredData.
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD needs raw script text.
+        dangerouslySetInnerHTML={{ __html: structuredData }}
+      />
       <a
         className="absolute left-3 top-3 z-20 h-px w-px overflow-hidden whitespace-nowrap bg-redlogistik-paper text-redlogistik-ink [clip:rect(0,0,0,0)] [clip-path:inset(50%)] focus:h-auto focus:w-auto focus:p-3 focus:[clip:auto] focus:[clip-path:none]"
         href="#konten"

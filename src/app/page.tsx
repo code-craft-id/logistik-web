@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Profil perusahaan",
   description:
     "Halaman profil perusahaan dan akses ke Logistics Management System.",
+  // The public company page for search results is /landing.
+  robots: { index: false, follow: true },
 };
 
 /** Public surface only. No unapproved company records or internal data are exposed. */
@@ -52,6 +54,12 @@ export default function CompanyProfilePage() {
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
+        <Link
+          href="/landing"
+          className="inline-flex min-h-11 items-center self-start text-sm font-medium text-primary underline underline-offset-4"
+        >
+          Lihat layanan RED Logistik
+        </Link>
       </main>
       <footer className="border-t px-4 py-5 text-sm text-muted-foreground sm:px-6">
         <div className="mx-auto max-w-6xl">Logistics Management System</div>

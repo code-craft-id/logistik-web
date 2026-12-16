@@ -65,7 +65,7 @@ Run `npm run dev`, then visit `http://localhost:3000`.
 
 | Route | Current purpose |
 | --- | --- |
-| `/` | Public company-information placeholder; no fabricated company records |
+| `/` | Public company-information placeholder for LMS sign-in; not indexed by search engines (`noindex`) and links to `/landing` |
 | `/landing` | Public RED Logistik landing page: services, shipping steps, AWB tracking form and contact. Text and lists come from the landing content tables |
 | `/konten-landing` | Hidden, administrators only: edit the landing text, contacts, links, services and shipping steps |
 | `/login` | Username/password login |
@@ -107,6 +107,24 @@ menu; other accounts get "not found". Each save writes an
 `identity_audit_events` row (`LANDING_*` actions) and refreshes the cached page
 at once. If the database cannot be read or the settings row is missing, the page
 falls back to the built-in text in `src/features/landing/content.ts`.
+
+### Search engines and sharing
+
+- `SITE_URL` is the public address of the site (empty means `BETTER_AUTH_URL`).
+  Set it before `next build`; it feeds the canonical link, `robots.txt`,
+  `sitemap.xml`, Open Graph addresses and the JSON-LD `url`. Without either
+  value the sitemap is empty and no canonical address is emitted.
+- `/landing` is the one page in `sitemap.xml`. `robots.txt` allows it, blocks
+  `/api/` and `/login`, and names the sitemap. `/` stays the LMS sign-in
+  placeholder with `noindex, follow`, so it does not compete with the landing.
+- `/landing` has a canonical link, Open Graph and Twitter card tags, and a share
+  image built by `src/app/landing/opengraph-image.tsx` (1200 x 630).
+- The page includes schema.org `LocalBusiness` JSON-LD built from
+  `landing_settings` and the active `landing_services` (name, contact,
+  address, services). `<` is escaped so stored text cannot break the script.
+- `/landing/opengraph-image`, `/robots.txt` and `/sitemap.xml` are public paths
+  in `src/lib/routes.ts`, so crawlers reach them without a session.
+- The whole app now declares `lang="id"`.
 
 ## Branch WhatsApp gateway
 
