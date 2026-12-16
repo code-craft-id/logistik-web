@@ -123,6 +123,53 @@ database transaction that locks the manifest, refuses skipped or stale steps,
 and writes `manifest_status_history` (actor, time, prior and new status),
 shown on the manifest page.
 
+## Booking: received at warehouse, pickup origin, AWB return
+
+As in the provider app, a booking (`/bookings`) now has the status
+**RECEIVE AT WAREHOUSE** and two fields, **Asal Pickup** (free text, where the
+goods are collected) and **AWB Kembali?** (Y/N). Both fields are on the booking
+form, in the list as columns, and on the printed booking slip.
+
+A booking approver of the origin branch presses **Gudang** on a row in
+WAITING TO PICKUP (the shipper dropped the goods off) or SUCCESS PICKUP (the
+courier brought them in). The booking then shows RECEIVE AT WAREHOUSE with the
+time and the user who received it. A received or cancelled booking cannot be
+received again. Harian Kurir counts received bookings as picked up. Service:
+`receiveAtWarehouse` in `src/features/bookings/server/pickup.ts`.
+
+## Invoice reminder and close dates
+
+On an issued invoice (`/finance/invoices/[id]`), the section **Tgl. Pengingat
+dan Tgl. Tutup** records two administrative dates next to the due date and the
+handover date. Tgl. Pengingat must not be before the invoice date and is filled
+with the due date by default. Tgl. Tutup can only be set when the invoice is
+paid in full, cannot be in the future, and is cleared automatically when a
+payment is reversed. Both dates are columns in the invoice list. They do not
+change amounts, journals or AR aging (finance command `invoice.followup`).
+
+Migration `20261216000200_booking_warehouse_invoice_dates` adds these columns.
+Run `npx prisma migrate deploy` on the server after pulling. Rollback is a
+forward fix (drop the new columns in a new migration).
+
+## Core menu mark (~)
+
+The daily-flow menus (Booking, AWB, Status Pengantaran, COD, Manifest, Kurir
+Kota & Print DRS, POD Kembali & Approval, Invoice) show a small faint box with
+"~" at the right of the item, in the top menu dropdowns and in the mobile and
+search navigation. Screen readers hear "menu inti". It is presentation only and
+grants no access. The list is `CORE_FLOW_HREFS` in
+`src/components/shell/core-flow.tsx`.
+
+## Hiding a menu (for example Deposit Agen)
+
+Sistem Setting > **Page** (`/daftar-menu`, administrators) shows or hides each
+menu. The agent menus (Modul / Transaksi Agent with AWB Agent and History
+Deposit Agent, Kantor / Agen, Laporan / Laporan Agen) are hidden by default.
+Set **Modul / Transaksi Agent** to Tidak to hide the whole agent group, or only
+**History Deposit Agent** to hide the deposit history. Hiding only removes the
+menu item; a user group that has the agent right in Hak Akses Menu can still
+open the page by its address. Remove that right to block access.
+
 ## Branch WhatsApp gateway
 
 Office > Perusahaan > WA Notifikasi now includes a branch setup inventory after

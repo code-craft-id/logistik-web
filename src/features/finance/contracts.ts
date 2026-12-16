@@ -15,6 +15,11 @@ export const money = z
   .refine((v) => new Prisma.Decimal(v).gt(0), "Jumlah harus positif")
   .transform((v) => new Prisma.Decimal(v).toFixed(2));
 export const reason = z.string().trim().min(1).max(500);
+/** Optional calendar date from a form: "" or missing means none. */
+export const optionalDate = z.preprocess(
+  (v) => (v === "" || v === undefined ? null : v),
+  date.nullable(),
+);
 const base = { key: z.string().uuid() };
 const invoice = { id, revision: id };
 const items = z
@@ -55,6 +60,14 @@ export const invoiceCommand = z.discriminatedUnion("action", [
     action: z.literal("invoice.handover"),
     handoverDate: date,
     handoverTo: z.string().trim().min(1).max(150),
+  }),
+  z.object({
+    ...base,
+    ...invoice,
+    /** Provider Tgl. Pengingat / Tgl. Tutup; empty clears the date. */
+    action: z.literal("invoice.followup"),
+    reminderDate: optionalDate,
+    closeDate: optionalDate,
   }),
   z.object({
     ...base,

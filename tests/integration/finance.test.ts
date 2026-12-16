@@ -440,8 +440,43 @@ describe("FIN-01 guarded persistence", () => {
     expect(agingAfter.items.find((x) => x.number === row.number)).toMatchObject(
       { handoverDate: "16-11-2026", handoverTo: "Bu Sari" },
     );
+    // Tgl. Pengingat dan Tgl. Tutup: administratif; tutup hanya bila lunas.
+    await expect(
+      service().execute({
+        action: "invoice.followup",
+        key: randomUUID(),
+        id,
+        revision: handed.revision,
+        reminderDate: "2000-01-01",
+        closeDate: "",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      service().execute({
+        action: "invoice.followup",
+        key: randomUUID(),
+        id,
+        revision: handed.revision,
+        reminderDate: "",
+        closeDate: "2026-11-20",
+      }),
+    ).rejects.toThrow();
+    await service().execute({
+      action: "invoice.followup",
+      key: randomUUID(),
+      id,
+      revision: handed.revision,
+      reminderDate: "2026-11-25",
+      closeDate: "",
+    });
+    const followed = await service().detail(id);
+    expect(followed).toMatchObject({
+      reminderDate: "2026-11-25",
+      closeDate: null,
+    });
+    expect(followed.revision).toBeGreaterThan(handed.revision);
     // Later commands use the new revision.
-    row.revision = handed.revision;
+    row.revision = followed.revision;
     expect(agingWorkbook(aging).length).toBeGreaterThan(0);
     // Legacy list columns: snapshot customer/branch, term in days, AWB count.
     const listed = (await service().list({ branchId: branch })).items.find(

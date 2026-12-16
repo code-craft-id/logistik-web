@@ -820,6 +820,57 @@ describe("Booking pickup (berdiri sendiri)", () => {
   });
 });
 
+describe("Booking diterima di gudang (RECEIVE AT WAREHOUSE)", () => {
+  it("receives a waiting or picked-up booking once and refuses other states", async () => {
+    const pickup = await import("../../src/features/bookings/server/pickup");
+    const adminA = actor(ids.approver, [ids.a]);
+    const dropped = await db.booking.create({
+      data: {
+        bookingNo: `${tag}-BKW1`,
+        branchId: ids.a,
+        pickupOrigin: "Gudang pengirim",
+        awbReturn: true,
+      },
+    });
+    // Other branch: refused.
+    await expect(
+      pickup.receiveAtWarehouse(actor(ids.approver, [ids.b]), {
+        bookingId: dropped.id,
+      }),
+    ).rejects.toThrow();
+    const received = await pickup.receiveAtWarehouse(adminA, {
+      bookingId: dropped.id,
+    });
+    expect(received.id).toBe(dropped.id);
+    const saved = await db.booking.findUniqueOrThrow({
+      where: { id: dropped.id },
+    });
+    expect(saved).toMatchObject({
+      status: "RECEIVE AT WAREHOUSE",
+      receivedById: ids.approver,
+      pickupOrigin: "Gudang pengirim",
+      awbReturn: true,
+    });
+    expect(saved.receivedAt).toBeInstanceOf(Date);
+    await expect(
+      pickup.receiveAtWarehouse(adminA, { bookingId: dropped.id }),
+    ).rejects.toThrow("sudah diterima di gudang");
+    expect((await pickup.scanBooking(adminA, `${tag}-BKW1`))?.blocked).toBe(
+      "Barang booking sudah diterima di gudang.",
+    );
+    const cancelled = await db.booking.create({
+      data: {
+        bookingNo: `${tag}-BKW2`,
+        branchId: ids.a,
+        status: "CANCEL PICKUP",
+      },
+    });
+    await expect(
+      pickup.receiveAtWarehouse(adminA, { bookingId: cancelled.id }),
+    ).rejects.toThrow("sudah dibatalkan");
+  });
+});
+
 describe("Cod List / Kas Terima", () => {
   it("receives COD cash once for a delivered AWB of the destination branch", async () => {
     const cod = await import("../../src/features/modul/server/cod");

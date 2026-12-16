@@ -140,12 +140,12 @@ export const simpleReports: Record<string, ReportDef> = {
     title: "Harian Kurir",
     resource: "delivery_report",
     definition:
-      "Satu baris per kurir aktif cabang (seperti Harian Kurir aplikasi lama): Jumlah Terambil = booking SUCCESS PICKUP dan Jumlah Miss Pickup = booking MISS PICKUP yang hasilnya dicatat kurir dalam periode. Kolom antar menghitung AWB di lembar pengantaran (DRS manifest atau DRS Kurir Kota) dengan tanggal DRS dalam periode: berhasil, gagal, retur dan belum ada hasil.",
+      "Satu baris per kurir aktif cabang (seperti Harian Kurir aplikasi lama): Jumlah Terambil = booking SUCCESS PICKUP (termasuk yang sesudahnya diterima di gudang, RECEIVE AT WAREHOUSE) dan Jumlah Miss Pickup = booking MISS PICKUP yang hasilnya dicatat kurir dalam periode. Kolom antar menghitung AWB di lembar pengantaran (DRS manifest atau DRS Kurir Kota) dengan tanggal DRS dalam periode: berhasil, gagal, retur dan belum ada hasil.",
     async run(actor, f, tx) {
       const rows = await tx.$queryRaw<Row[]>`
         WITH p AS (
           SELECT b.courier_id,
-                 count(*) FILTER (WHERE b.status = 'SUCCESS PICKUP')::int AS terambil,
+                 count(*) FILTER (WHERE b.status IN ('SUCCESS PICKUP', 'RECEIVE AT WAREHOUSE'))::int AS terambil,
                  count(*) FILTER (WHERE b.status = 'MISS PICKUP')::int AS miss
           FROM bookings b
           WHERE b.deleted_at IS NULL AND b.courier_id IS NOT NULL

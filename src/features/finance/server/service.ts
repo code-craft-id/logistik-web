@@ -53,6 +53,8 @@ export function invoiceDTO(row: Invoice, payments = true) {
     invoiceDate: day(row.invoiceDate),
     dueDate: day(row.dueDate),
     handoverDate: row.handoverDate ? day(row.handoverDate) : null,
+    reminderDate: row.reminderDate ? day(row.reminderDate) : null,
+    closeDate: row.closeDate ? day(row.closeDate) : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     items: row.items.map((i) => ({ ...i, amount: i.amount.toFixed(2) })),
@@ -181,7 +183,8 @@ export function createFinanceService(
             ? "create"
             : resource === "finance_account"
               ? "manage"
-              : data.action === "invoice.handover"
+              : data.action === "invoice.handover" ||
+                  data.action === "invoice.followup"
                 ? "update"
                 : action;
       const initial = await actor(db, resource, permission);
@@ -380,6 +383,41 @@ export function createFinanceService(
             });
             branchId = row.branchId;
             resultId = row.id;
+          } else if (data.action === "invoice.followup") {
+            // Tgl. Pengingat / Tgl. Tutup: administrative dates only, no
+            // amounts, postings or snapshot change.
+            const row = await invoice(tx, current, data.id);
+            if (row.revision !== data.revision)
+              fail("Invoice telah berubah. Muat ulang.");
+            if (row.status !== "ISSUED")
+              fail("Tanggal pengingat dan tutup hanya untuk invoice terbit.");
+            if (data.reminderDate && data.reminderDate < day(row.invoiceDate))
+              fail("Tanggal pengingat tidak boleh sebelum tanggal invoice.");
+            if (data.closeDate) {
+              if (data.closeDate < day(row.invoiceDate))
+                fail("Tanggal tutup tidak boleh sebelum tanggal invoice.");
+              if (data.closeDate > businessDateString())
+                fail("Tanggal tutup tidak boleh di masa depan.");
+              const net = sum(
+                row.receipts.map((r) =>
+                  r.reversalOfId ? r.amount.negated() : r.amount,
+                ),
+              );
+              if (!net.eq(row.total))
+                fail("Invoice hanya bisa ditutup setelah lunas.");
+            }
+            await tx.finInvoice.update({
+              where: { id: row.id },
+              data: {
+                reminderDate: data.reminderDate
+                  ? asDate(data.reminderDate)
+                  : null,
+                closeDate: data.closeDate ? asDate(data.closeDate) : null,
+                revision: { increment: 1 },
+              },
+            });
+            branchId = row.branchId;
+            resultId = row.id;
           } else if (data.action === "payment.create") {
             const row = await invoice(tx, current, data.invoiceId);
             await branch(tx, current, row.branchId);
@@ -447,6 +485,12 @@ export function createFinanceService(
               "RECEIPT_REVERSAL",
               resultId,
             );
+            // A reversed payment reopens the invoice: Tgl. Tutup no longer holds.
+            if (row.closeDate)
+              await tx.finInvoice.update({
+                where: { id: row.id },
+                data: { closeDate: null, revision: { increment: 1 } },
+              });
             branchId = row.branchId;
           }
           const result = { id: resultId };

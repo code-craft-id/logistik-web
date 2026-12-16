@@ -134,7 +134,9 @@ export default async function Page({
                         .filter(Boolean)
                         .join(" · ") || null,
                     ],
+                    ["Asal Pickup", b.pickupOrigin],
                     ["Tujuan", b.destination],
+                    ["AWB Kembali", b.awbReturn ? "Y" : "N"],
                     [
                       "Layanan / Moda",
                       [b.deliveryService?.name, b.transportMode?.name]

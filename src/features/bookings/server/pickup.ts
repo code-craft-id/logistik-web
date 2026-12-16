@@ -14,15 +14,25 @@ import { prisma } from "@/lib/db";
  * Booking pickup lifecycle: WAITING / PROGRESS / CANCEL are OBSERVED in the
  * provider app. SUCCESS / MISS are the courier's outcome after PROGRESS
  * (owner request 2026-11-24, D-39), counted by Harian Kurir as Jumlah
- * Terambil / Jumlah Miss Pickup like the real web.
+ * Terambil / Jumlah Miss Pickup like the real web. WAREHOUSE (RECEIVE AT
+ * WAREHOUSE, OBSERVED 2026-12-16) is the last step: the goods are at the
+ * origin branch warehouse, after a successful pickup or when the shipper
+ * drops them off while the booking still waits.
  */
 export const BOOKING_STATUS = {
   WAITING: "WAITING TO PICKUP",
   PROGRESS: "PROGRESS PICKUP",
   SUCCESS: "SUCCESS PICKUP",
   MISS: "MISS PICKUP",
+  WAREHOUSE: "RECEIVE AT WAREHOUSE",
   CANCEL: "CANCEL PICKUP",
 } as const;
+
+/** Statuses from which the goods can be received at the warehouse. */
+export const RECEIVABLE_BOOKING_STATUSES: readonly string[] = [
+  BOOKING_STATUS.WAITING,
+  BOOKING_STATUS.SUCCESS,
+];
 
 export class PickupError extends Error {
   constructor(message: string) {
@@ -138,6 +148,41 @@ export async function cancelBooking(actor: AccessActor, input: unknown) {
   });
 }
 
+const receiveSchema = z.object({
+  bookingId: z.coerce.number().int().positive(),
+});
+
+/**
+ * Terima di Gudang: the goods reached the origin branch warehouse
+ * (RECEIVE AT WAREHOUSE). Allowed after SUCCESS PICKUP, or straight from
+ * WAITING TO PICKUP when the shipper brings the goods in.
+ */
+export async function receiveAtWarehouse(actor: AccessActor, input: unknown) {
+  assertPermission(actor, "approve", "booking");
+  const data = receiveSchema.parse(input);
+  return prisma.$transaction(async (tx) => {
+    await lock(tx, data.bookingId);
+    const booking = await bookingInScope(tx, actor, data.bookingId);
+    if (!RECEIVABLE_BOOKING_STATUSES.includes(booking.status))
+      throw new PickupError(
+        booking.status === BOOKING_STATUS.WAREHOUSE
+          ? "Barang booking sudah diterima di gudang."
+          : booking.status === BOOKING_STATUS.CANCEL
+            ? "Booking sudah dibatalkan."
+            : `Barang hanya bisa diterima di gudang saat ${BOOKING_STATUS.WAITING} atau ${BOOKING_STATUS.SUCCESS}.`,
+      );
+    return tx.booking.update({
+      where: { id: booking.id },
+      data: {
+        status: BOOKING_STATUS.WAREHOUSE,
+        receivedAt: new Date(),
+        receivedById: actor.id,
+      },
+      select: { id: true },
+    });
+  });
+}
+
 export type BookingScanView = {
   id: number;
   bookingNo: string;
@@ -203,11 +248,13 @@ function toView(b: {
         ? "Booking sedang dijemput. Catat hasilnya: Terambil atau Miss Pickup."
         : b.status === BOOKING_STATUS.SUCCESS
           ? "Barang booking sudah terambil."
-          : b.status === BOOKING_STATUS.MISS
-            ? "Pickup gagal (Miss Pickup). Minta admin menugaskan ulang kurir."
-            : !b.courierId
-              ? "Booking belum ditugaskan ke kurir. Minta admin cabang menugaskan kurir dulu."
-              : null;
+          : b.status === BOOKING_STATUS.WAREHOUSE
+            ? "Barang booking sudah diterima di gudang."
+            : b.status === BOOKING_STATUS.MISS
+              ? "Pickup gagal (Miss Pickup). Minta admin menugaskan ulang kurir."
+              : !b.courierId
+                ? "Booking belum ditugaskan ke kurir. Minta admin cabang menugaskan kurir dulu."
+                : null;
   return {
     id: b.id,
     bookingNo: b.bookingNo ?? `#${b.id}`,

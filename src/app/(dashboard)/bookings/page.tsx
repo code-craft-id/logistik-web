@@ -14,7 +14,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BookingRowActions } from "@/features/bookings/components/booking-row-actions";
-import { BOOKING_STATUS } from "@/features/bookings/server/pickup";
+import {
+  BOOKING_STATUS,
+  RECEIVABLE_BOOKING_STATUSES,
+} from "@/features/bookings/server/pickup";
 import {
   bookingCourierOptions,
   listBookings,
@@ -73,6 +76,8 @@ export default async function Page({
     [BOOKING_STATUS.PROGRESS]: "border-primary",
     [BOOKING_STATUS.SUCCESS]: "border-primary bg-primary/10",
     [BOOKING_STATUS.MISS]: "border-destructive/60",
+    [BOOKING_STATUS.WAREHOUSE]:
+      "border-primary bg-primary text-primary-foreground",
     [BOOKING_STATUS.CANCEL]: "border-destructive text-destructive",
   };
 
@@ -84,7 +89,7 @@ export default async function Page({
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Kelola Booking
           </h1>
-          <InfoTip text="Booking adalah pesanan jemput dan berdiri sendiri (tidak tertaut ke AWB). Alur: WAITING TO PICKUP → ✔ tugaskan kurir → kurir scan barcode booking (Konfirmasi Jemput) → PROGRESS PICKUP → kurir mencatat hasil: SUCCESS PICKUP (barang terambil) atau MISS PICKUP (wajib catatan; admin bisa ✔ tugaskan ulang kurir, booking kembali WAITING TO PICKUP); atau ✖ batalkan → CANCEL PICKUP. AWB dibuat terpisah setelah barang tiba." />
+          <InfoTip text="Booking adalah pesanan jemput dan berdiri sendiri (tidak tertaut ke AWB). Alur: WAITING TO PICKUP → ✔ tugaskan kurir → kurir scan barcode booking (Konfirmasi Jemput) → PROGRESS PICKUP → kurir mencatat hasil: SUCCESS PICKUP (barang terambil) atau MISS PICKUP (wajib catatan; admin bisa ✔ tugaskan ulang kurir, booking kembali WAITING TO PICKUP); atau ✖ batalkan → CANCEL PICKUP. Saat barang sampai di gudang cabang (setelah SUCCESS PICKUP, atau langsung dari WAITING TO PICKUP bila pengirim mengantar sendiri), tekan Gudang → RECEIVE AT WAREHOUSE. AWB dibuat terpisah setelah barang tiba." />
         </div>
         <Button asChild className="min-h-11">
           <Link href="/bookings/new">Tambah Booking</Link>
@@ -109,7 +114,7 @@ export default async function Page({
         className="min-w-0 rounded-lg border bg-background"
       >
         <div className="overflow-x-auto">
-          <Table className="min-w-[80rem]">
+          <Table className="min-w-[88rem]">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10">
@@ -119,6 +124,7 @@ export default async function Page({
                 <TableHead>Booking No.</TableHead>
                 <TableHead>Tanggal</TableHead>
                 <TableHead>Asal</TableHead>
+                <TableHead>Asal Pickup</TableHead>
                 <TableHead>Tujuan</TableHead>
                 <TableHead>Pengirim</TableHead>
                 <TableHead>Penerima</TableHead>
@@ -126,6 +132,7 @@ export default async function Page({
                 <TableHead className="text-right">Kilo</TableHead>
                 <TableHead className="text-right">Volume</TableHead>
                 <TableHead className="text-right">Tarif (Rp)</TableHead>
+                <TableHead>AWB Kembali</TableHead>
                 <TableHead>Dibuat Oleh</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Kurir</TableHead>
@@ -136,7 +143,7 @@ export default async function Page({
               {bookings.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={16}
+                    colSpan={18}
                     className="p-4 text-center text-muted-foreground"
                   >
                     Belum ada booking.
@@ -147,6 +154,9 @@ export default async function Page({
                   const waiting =
                     b.status === BOOKING_STATUS.WAITING ||
                     b.status === BOOKING_STATUS.MISS;
+                  const receivable = RECEIVABLE_BOOKING_STATUSES.includes(
+                    b.status,
+                  );
                   const branchCouriers = couriers.filter(
                     (c) => c.branchId === null || c.branchId === b.branchId,
                   );
@@ -170,6 +180,7 @@ export default async function Page({
                       </TableCell>
                       <TableCell>{businessDateString(b.bookingDate)}</TableCell>
                       <TableCell>{b.branch?.name ?? "-"}</TableCell>
+                      <TableCell>{b.pickupOrigin || "-"}</TableCell>
                       <TableCell>{b.destination || "-"}</TableCell>
                       <TableCell>{b.senderName || "-"}</TableCell>
                       <TableCell>{b.receiverName || "-"}</TableCell>
@@ -185,6 +196,7 @@ export default async function Page({
                       <TableCell className="text-right tabular-nums">
                         {formatRupiah(b.biaya, { prefix: false })}
                       </TableCell>
+                      <TableCell>{b.awbReturn ? "Y" : "N"}</TableCell>
                       <TableCell>{b.createdBy?.name ?? "-"}</TableCell>
                       <TableCell>
                         <span
@@ -209,8 +221,10 @@ export default async function Page({
                           >
                             Print
                           </a>
-                          {waiting && canApprove && (
+                          {(waiting || receivable) && canApprove && (
                             <BookingRowActions
+                              canAssign={waiting}
+                              canReceive={receivable}
                               bookingId={b.id}
                               bookingNo={b.bookingNo ?? `#${b.id}`}
                               courierId={b.courierId}

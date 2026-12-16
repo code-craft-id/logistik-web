@@ -11,51 +11,115 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ActionForm } from "@/features/modul/components/action-form";
-import { assignCourierAction, cancelBookingAction } from "../pickup-actions";
+import {
+  assignCourierAction,
+  cancelBookingAction,
+  receiveAtWarehouseAction,
+} from "../pickup-actions";
 
 type Courier = { id: number; name: string };
 
 /**
  * Compact ✔ / ✖ like the provider's booking list. ✔ opens the courier
  * choice, ✖ asks for the cancel reason; both in a dialog, so the table row
- * stays small. The cancel dialog is also the confirmation.
+ * stays small. The cancel dialog is also the confirmation. "Gudang" marks
+ * the goods as received at the warehouse (RECEIVE AT WAREHOUSE).
  */
 export function BookingRowActions({
   bookingId,
   bookingNo,
   courierId,
   couriers,
+  canAssign = true,
+  canReceive = false,
 }: {
   bookingId: number;
   bookingNo: string;
   courierId: number | null;
   couriers: Courier[];
+  /** WAITING TO PICKUP / MISS PICKUP: ✔ assign and ✖ cancel. */
+  canAssign?: boolean;
+  /** WAITING TO PICKUP / SUCCESS PICKUP: receive at the warehouse. */
+  canReceive?: boolean;
 }) {
-  const [open, setOpen] = useState<"assign" | "cancel" | null>(null);
+  const [open, setOpen] = useState<"assign" | "cancel" | "receive" | null>(
+    null,
+  );
   const close = () => setOpen(null);
   return (
     <div className="flex gap-2">
-      <Button
-        type="button"
-        size="icon"
-        className="size-11"
-        aria-label={`Tugaskan kurir booking ${bookingNo}`}
-        title="Tugaskan kurir"
-        onClick={() => setOpen("assign")}
-      >
-        ✔
-      </Button>
-      <Button
-        type="button"
-        size="icon"
-        variant="outline"
-        className="size-11 text-destructive"
-        aria-label={`Batalkan booking ${bookingNo}`}
-        title="Batalkan booking"
-        onClick={() => setOpen("cancel")}
-      >
-        ✖
-      </Button>
+      {canReceive && (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          aria-label={`Terima di gudang booking ${bookingNo}`}
+          title="Terima di gudang (RECEIVE AT WAREHOUSE)"
+          onClick={() => setOpen("receive")}
+        >
+          Gudang
+        </Button>
+      )}
+      {canAssign && (
+        <>
+          <Button
+            type="button"
+            size="icon"
+            className="size-11"
+            aria-label={`Tugaskan kurir booking ${bookingNo}`}
+            title="Tugaskan kurir"
+            onClick={() => setOpen("assign")}
+          >
+            ✔
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="size-11 text-destructive"
+            aria-label={`Batalkan booking ${bookingNo}`}
+            title="Batalkan booking"
+            onClick={() => setOpen("cancel")}
+          >
+            ✖
+          </Button>
+        </>
+      )}
+
+      <Dialog open={open === "receive"} onOpenChange={(o) => !o && close()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Terima barang booking {bookingNo} di gudang?
+            </DialogTitle>
+            <DialogDescription>
+              Status menjadi RECEIVE AT WAREHOUSE. Setelah itu booking tidak
+              bisa ditugaskan ulang atau dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <ActionForm
+            action={receiveAtWarehouseAction}
+            onDone={close}
+            submit={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={close}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" className="min-h-11">
+                  Ya, terima di gudang
+                </Button>
+              </>
+            }
+          >
+            <input type="hidden" name="bookingId" value={bookingId} />
+          </ActionForm>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open === "assign"} onOpenChange={(o) => !o && close()}>
         <DialogContent>

@@ -17,6 +17,11 @@ model FinInvoice {
   /// customer received the invoice; feeds Report AR. Not a financial field.
   handoverDate DateTime?        @db.Date
   handoverTo   String?          @db.VarChar(150)
+  /// Provider invoice list "Tgl. Pengingat" and "Tgl. Tutup" (OBSERVED
+  /// 2026-12-16): follow-up reminder date and the date the paid invoice was
+  /// closed. Administrative dates only: no amounts or postings.
+  reminderDate DateTime?        @db.Date
+  closeDate    DateTime?        @db.Date
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
   items        FinInvoiceItem[]

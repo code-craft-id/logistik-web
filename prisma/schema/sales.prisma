@@ -162,9 +162,16 @@ model Booking {
   kilo                Decimal?         @db.Decimal(10, 2)
   volume              Decimal?         @db.Decimal(10, 3)
   biaya               Decimal?         @db.Decimal(15, 2)
+  /// Provider Tambah Booking "Asal Pickup" (OBSERVED 2026-12-16): where the
+  /// goods are picked up, free text.
+  pickupOrigin        String?          @map("pickup_origin") @db.VarChar(150)
+  /// Provider Tambah Booking "AWB Kembali? (Y/N)" (OBSERVED 2026-12-16):
+  /// the signed AWB/POD must come back to the shipper.
+  awbReturn           Boolean          @default(false) @map("awb_return")
   /// Pickup lifecycle as in the provider app (OBSERVED 2026-11-19):
-  /// WAITING TO PICKUP, PROGRESS PICKUP, CANCEL PICKUP. Bookings stand alone
-  /// (not linked to AWBs in the provider web).
+  /// WAITING TO PICKUP, PROGRESS PICKUP, CANCEL PICKUP, and RECEIVE AT
+  /// WAREHOUSE (OBSERVED 2026-12-16). Bookings stand alone (not linked to
+  /// AWBs in the provider web).
   status              String           @default("WAITING TO PICKUP") @db.VarChar(30)
   courierId           Int?             @map("courier_id")
   courier             Courier?         @relation("BookingCourier", fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -179,6 +186,10 @@ model Booking {
   pickupResultById    Int?             @map("pickup_result_by_id")
   pickupResultBy      User?            @relation("BookingPickupResultBy", fields: [pickupResultById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   pickupNote          String?          @map("pickup_note") @db.VarChar(500)
+  /// RECEIVE AT WAREHOUSE: goods received at the origin branch warehouse.
+  receivedAt          DateTime?        @map("received_at")
+  receivedById        Int?             @map("received_by_id")
+  receivedBy          User?            @relation("BookingReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cancelledAt         DateTime?        @map("cancelled_at")
   cancelledById       Int?             @map("cancelled_by_id")
   cancelledBy         User?            @relation("BookingCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -198,6 +209,7 @@ model Booking {
   @@index([courierId])
   @@index([destinationBranchId])
   @@index([pickupResultById])
+  @@index([receivedById])
   @@map("bookings")
 }
 

@@ -106,6 +106,16 @@ export const createBookingSchema = withDimensionClaim({
   doNo: z.string().trim().max(255).optional().nullable(),
   destination: z.string().trim().max(150).optional().nullable(),
   destinationBranchId: optionalPositiveInt,
+  /** Provider "Asal Pickup": where the goods are picked up. */
+  pickupOrigin: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(150).optional().nullable(),
+  ),
+  /** Provider "AWB Kembali? (Y/N)". */
+  awbReturn: z.preprocess(
+    (v) => v === true || v === "Y" || v === "on" || v === "true",
+    z.boolean().optional(),
+  ),
   senderAddress: z.preprocess(
     emptyToUndefined,
     z.string().trim().max(500).optional().nullable(),

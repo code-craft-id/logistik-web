@@ -395,6 +395,12 @@ export function BookingForm({
             value={route.origin}
             onChange={pick("origin")}
           />
+          <Text
+            name="pickupOrigin"
+            text="Asal Pickup"
+            placeholder="Lokasi jemput barang"
+            maxLength={150}
+          />
           <Choice
             name="destinationBranchId"
             text="Tujuan"
@@ -468,6 +474,21 @@ export function BookingForm({
             text="Pembayaran"
             options={options?.costTypes ?? []}
           />
+          <div className={row}>
+            <label htmlFor="booking-awbReturn" className={label}>
+              AWB Kembali?
+            </label>
+            <select
+              key={`awb-return-${version}`}
+              id="booking-awbReturn"
+              name="awbReturn"
+              defaultValue="N"
+              className={field}
+            >
+              <option value="N">N</option>
+              <option value="Y">Y</option>
+            </select>
+          </div>
           <Text name="description" text="Isi Barang" maxLength={500} />
           <Text name="remarks" text="Keterangan" maxLength={500} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

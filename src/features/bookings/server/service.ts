@@ -419,6 +419,8 @@ export async function createBooking(
         doNo: data.doNo ?? null,
         destination: destinationName,
         destinationBranchId: data.destinationBranchId ?? null,
+        pickupOrigin: data.pickupOrigin ?? null,
+        awbReturn: data.awbReturn ?? false,
         senderAddress: data.senderAddress ?? null,
         senderPhone: data.senderPhone ?? null,
         consigneeId: data.consigneeId ?? null,

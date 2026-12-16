@@ -114,8 +114,11 @@ export async function InvoiceListPage({
                 "Customer",
                 "Invoice No",
                 "Tgl. Dibuat",
+                "Tgl. Diterima",
                 "Termin",
+                "Tgl. Pengingat",
                 "Status",
+                "Tgl. Tutup",
                 "Tot. AWB",
                 "Cabang",
                 "Tagihan IDR",
@@ -150,10 +153,13 @@ export async function InvoiceListPage({
                   </Link>
                 </TableCell>
                 <TableCell>{r.invoiceDate}</TableCell>
+                <TableCell>{r.handoverDate ?? "-"}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {r.termDays} hari
                 </TableCell>
+                <TableCell>{r.reminderDate ?? "-"}</TableCell>
                 <TableCell>{r.paymentStatus}</TableCell>
+                <TableCell>{r.closeDate ?? "-"}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {r.awbCount}
                 </TableCell>
@@ -342,6 +348,49 @@ export async function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
                   id="handoverTo"
                   maxLength={150}
                   defaultValue={row.handoverTo ?? undefined}
+                />
+              </FormField>
+            </CommandForm>
+          )}
+        </section>
+      )}
+      {row.status === "ISSUED" && (
+        <section
+          aria-label="Tanggal pengingat dan tutup"
+          className="space-y-3 rounded-lg border bg-background p-4"
+        >
+          <h2 className="font-medium">Tgl. Pengingat dan Tgl. Tutup</h2>
+          <p className="text-sm">
+            {`Pengingat: ${row.reminderDate ?? "belum diisi"}. Tutup: ${row.closeDate ?? "belum ditutup"}.`}{" "}
+            Tgl. Tutup hanya bisa diisi setelah invoice lunas; kosongkan isian
+            untuk menghapus tanggal.
+          </p>
+          {permits(actor, "update", "invoice") && (
+            <CommandForm
+              label="Simpan tanggal"
+              values={{
+                action: "invoice.followup",
+                id: row.id,
+                revision: row.revision,
+              }}
+            >
+              <FormField id="reminderDate" label="Tgl. Pengingat">
+                <Input
+                  className="min-h-11"
+                  type="date"
+                  name="reminderDate"
+                  id="reminderDate"
+                  defaultValue={row.reminderDate ?? row.dueDate}
+                />
+              </FormField>
+              <FormField id="closeDate" label="Tgl. Tutup">
+                <Input
+                  className="min-h-11"
+                  type="date"
+                  name="closeDate"
+                  id="closeDate"
+                  disabled={row.paymentStatus !== "PAID" && !row.closeDate}
+                  defaultValue={row.closeDate ?? undefined}
                 />
               </FormField>
             </CommandForm>

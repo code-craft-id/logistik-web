@@ -12,6 +12,7 @@ import {
   cancelBooking,
   confirmPickup,
   PickupError,
+  receiveAtWarehouse,
   recordPickupResult,
   scanBooking,
 } from "./server/pickup";
@@ -52,6 +53,18 @@ export async function cancelBookingAction(
     await cancelBooking(await actor(), Object.fromEntries(formData));
     revalidatePath("/bookings");
     return { ok: true, message: "Booking dibatalkan (CANCEL PICKUP)." };
+  } catch (e) {
+    return { ok: false, message: message(e) };
+  }
+}
+
+export async function receiveAtWarehouseAction(
+  formData: FormData,
+): Promise<ModulResult> {
+  try {
+    await receiveAtWarehouse(await actor(), Object.fromEntries(formData));
+    revalidatePath("/bookings");
+    return { ok: true, message: "Barang diterima di gudang." };
   } catch (e) {
     return { ok: false, message: message(e) };
   }
