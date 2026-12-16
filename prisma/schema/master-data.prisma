@@ -49,6 +49,7 @@ model Regency {
 /// filled from the Kemendagri code prefix only, never guessed from names.
 model District {
   consignees Consignee[]
+  bookings   Booking[]    @relation("BookingPickupDistrict")
   villages   Village[]
   deletedAt  DateTime?    @map("deleted_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")

@@ -128,9 +128,9 @@ shown on the manifest page.
 ## Booking: received at warehouse, pickup origin, AWB return
 
 As in the provider app, a booking (`/bookings`) now has the status
-**RECEIVE AT WAREHOUSE** and two fields, **Asal Pickup** (free text, where the
-goods are collected) and **AWB Kembali?** (Y/N). Both fields are on the booking
-form, in the list as columns, and on the printed booking slip.
+**RECEIVE AT WAREHOUSE** and two fields, **Asal Pickup** (where the goods are
+collected) and **AWB Kembali?** (Y/N). Both are on the booking form and on the
+printed booking slip.
 
 A booking approver of the origin branch presses **Gudang** on a row in
 WAITING TO PICKUP (the shipper dropped the goods off) or SUCCESS PICKUP (the
@@ -138,6 +138,51 @@ courier brought them in). The booking then shows RECEIVE AT WAREHOUSE with the
 time and the user who received it. A received or cancelled booking cannot be
 received again. Harian Kurir counts received bookings as picked up. Service:
 `receiveAtWarehouse` in `src/features/bookings/server/pickup.ts`.
+
+## Booking form and list as in the provider app
+
+Checked against the provider's pages on 2026-12-16 (screenshots in the project
+files under `screenshots/booking-form/`).
+
+**Tambah Booking** (`/bookings/new`) has the provider's fields, order, labels
+and dropdown texts. Left: AWB No. and Tanggal, Pricing Type (Harga/Kg,
+Harga/Koli, Trucking), Pickup By (courier of the origin branch; choosing one
+assigns the booking), Asal Pickup, Asal, Tujuan, Customer, Marketing, sender
+Nama, Alamat, No. Telp and DO / Reff, Layanan and DOC / PAC, Via Moda and
+Pembayaran, Isi Barang, Keterangan, then Koli, Use Dimensi, Volume, Berat (Kg)
+and Terberat (Kg). Right: Penerima (earlier receivers, with a checkbox to type
+a new one), receiver Nama, Alamat Penerima, No. Telp, AWB Kembali?, Harga Kg I,
+Min KG and LT (Hari) from the route tariff, Harga/Kg and Asuransi (N/Y), Biaya
+Lain, Biaya Packing, Biaya Pickup, Total Biaya, Discount(%), PPN(%) (checkbox,
+11%), Grand Total with Ganti Harga, and Simpan.
+
+- **Asal Pickup** is now a searchable list of kecamatan (`pickupDistrictId`),
+  as on the provider page; the name is also kept in `pickupOrigin`, so older
+  bookings and the slip keep working. The list shows "Kecamatan, Kabupaten"
+  because many kecamatan share a name.
+- **Price** is calculated on the server like Entry AWB (`priceAwb`): Harga/Kg x
+  max(Terberat, Min KG), Harga/Koli x Koli, or one Trucking price, plus Biaya
+  Lain, Packing and Pickup, minus Discount(%), plus PPN(%) on the discounted
+  amount. Grand Total is stored in `biaya`.
+- Marketing must belong to the user's branch (or no branch).
+
+**Kelola Booking** (`/bookings`) shows the provider's 18 columns in the same
+order: Action (Print), Pickup (courier, ✔ assign, Gudang), Disapprove (✖
+cancel), Booking No., Tanggal, Asal, Tujuan, Pengirim, Penerima, Koli, Kilo,
+Volume, Goods Value, Persentase(%), Fee COD, Tarif(Rp.), Dibuat Oleh and
+Status. A booking has no goods value or COD (the provider form has neither), so
+those three columns read 0 as on the provider. The search bar is the
+provider's: Select Searching (Booking No. or Periode Date), Search, Refresh and
+Tambah Booking. The checkbox in Action still selects bookings for "Print
+terpilih (barcode)".
+
+Migration `20261216000700_booking_form_pricing` adds `pickup_district_id`,
+`pricing_type`, `marketing_person_id`, `lead_time`, `insured`, `other_fee`,
+`packing_fee`, `pickup_fee`, `discount_percent` and `ppn_percent` to
+`bookings` (all optional, `insured` defaults to false). Run
+`npx prisma migrate deploy` on the server after pulling. Rollback is a forward
+fix (drop the two foreign keys, the two indexes and the ten columns in a new
+migration).
 
 ## Invoice reminder and close dates
 
@@ -174,8 +219,9 @@ AWBs (measured on 500k AWBs, see `docs/LOAD_TEST.md`).
   partial file. Total rows (Aging AR, agent reports, Rekap Manifest, Gross
   Profit) are summed in SQL over all matching rows, not over the rows shown.
   Shared helpers: `src/features/reports/server/row-limit.ts`.
-- **Daftar Booking** pages on the server (50 per page) with a search on
-  booking number, DO, sender, receiver and destination.
+- **Daftar Booking** pages on the server (50 per page). Booking No. searches
+  booking number, DO, sender, receiver and destination; Periode Date filters
+  by booking date (Jakarta days).
 - **Entry AWB and Booking** pick the customer with a searchable list that loads
   20 customers at a time from the server (`CustomerPicker`), instead of the first
   1,000 customers.

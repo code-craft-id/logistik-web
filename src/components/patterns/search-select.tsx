@@ -22,6 +22,7 @@ export function SearchSelect({
   pages = 1,
   onPageChange,
   error,
+  placeholder,
 }: {
   id: string;
   name?: string;
@@ -39,6 +40,8 @@ export function SearchSelect({
   pages?: number;
   onPageChange?: (page: number) => void;
   error?: string;
+  /** Shown when nothing is chosen; defaults to "Cari atau pilih …". */
+  placeholder?: string;
 }) {
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -100,7 +103,7 @@ export function SearchSelect({
           required={required}
           disabled={disabled}
           className="min-h-11 pr-24"
-          placeholder={`Cari atau pilih ${label.toLowerCase()}`}
+          placeholder={placeholder ?? `Cari atau pilih ${label.toLowerCase()}`}
           value={open ? query : currentLabel}
           onClick={() => {
             if (!open) {

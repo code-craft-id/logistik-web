@@ -3,6 +3,7 @@ model MarketingPerson {
   /// Accounts whose Manajemen User "Marketing" points here (label only).
   users            User[]        @relation("UserMarketingPerson")
   transactions     Transaction[]
+  bookings         Booking[]     @relation("BookingMarketingPerson")
   customers        Customer[]
   deletedAt        DateTime?     @map("deleted_at")
   updatedAt        DateTime      @updatedAt @map("updated_at")
@@ -139,7 +140,8 @@ model Booking {
   doNo                String?          @map("do_no") @db.VarChar(255)
   destination         String?
   /// Booking form fields as in the provider's Tambah Booking (OBSERVED
-  /// 2026-11-19): same shape as the AWB form without fees/discount/PPN.
+  /// 2026-11-19, rechecked 2026-12-16): the AWB form's shape, with pricing
+  /// type, fees, Discount(%) and PPN(%) but without Nilai Barang/COD.
   destinationBranchId Int?             @map("destination_branch_id")
   destinationBranch   Branch?          @relation("BookingDestinationBranch", fields: [destinationBranchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   senderAddress       String?          @map("sender_address") @db.VarChar(500)
@@ -166,9 +168,24 @@ model Booking {
   kilo                Decimal?         @db.Decimal(10, 2)
   volume              Decimal?         @db.Decimal(10, 3)
   biaya               Decimal?         @db.Decimal(15, 2)
-  /// Provider Tambah Booking "Asal Pickup" (OBSERVED 2026-12-16): where the
-  /// goods are picked up, free text.
+  /// Provider Tambah Booking "Asal Pickup" (OBSERVED 2026-12-16): a
+  /// kecamatan dropdown. The name is kept here too (list, slip, older rows).
   pickupOrigin        String?          @map("pickup_origin") @db.VarChar(150)
+  pickupDistrictId    Int?             @map("pickup_district_id")
+  pickupDistrict      District?        @relation("BookingPickupDistrict", fields: [pickupDistrictId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Pricing block of the provider Tambah Booking (OBSERVED 2026-12-16),
+  /// same meaning as on the AWB: KG, KOLI or TRUCKING; fees, Discount(%),
+  /// PPN(%). Grand Total is `biaya`, Total Biaya is `totalCost`.
+  pricingType         String?          @map("pricing_type") @db.VarChar(10)
+  marketingPersonId   Int?             @map("marketing_person_id")
+  marketingPerson     MarketingPerson? @relation("BookingMarketingPerson", fields: [marketingPersonId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  leadTime            String?          @map("lead_time") @db.VarChar(50)
+  insured             Boolean          @default(false)
+  otherFee            Decimal?         @map("other_fee") @db.Decimal(15, 2)
+  packingFee          Decimal?         @map("packing_fee") @db.Decimal(15, 2)
+  pickupFee           Decimal?         @map("pickup_fee") @db.Decimal(15, 2)
+  discountPercent     Decimal?         @map("discount_percent") @db.Decimal(5, 2)
+  ppnPercent          Decimal?         @map("ppn_percent") @db.Decimal(5, 2)
   /// Provider Tambah Booking "AWB Kembali? (Y/N)" (OBSERVED 2026-12-16):
   /// the signed AWB/POD must come back to the shipper.
   awbReturn           Boolean          @default(false) @map("awb_return")
@@ -214,6 +231,8 @@ model Booking {
   @@index([destinationBranchId])
   @@index([pickupResultById])
   @@index([receivedById])
+  @@index([pickupDistrictId])
+  @@index([marketingPersonId])
   @@map("bookings")
 }
 

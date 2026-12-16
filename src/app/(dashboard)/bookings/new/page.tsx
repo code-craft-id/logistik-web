@@ -27,16 +27,8 @@ export default async function Page() {
       options.branches.some((b) => b.id === id),
     ) ?? (options.branches.length === 1 ? options.branches[0].id : undefined);
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Tambah Booking
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Pesanan jemput, berdiri sendiri (tidak tertaut ke AWB). Nomor otomatis
-          setelah Asal dipilih; tekan Manual AWB untuk mengetik nomor sendiri.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Tambah Booking</h1>
       <BookingForm
         defaultOrigin={defaultOrigin}
         options={{
@@ -49,6 +41,7 @@ export default async function Page() {
           transportModes: options.transportModes,
           costTypes: options.costTypes,
           couriers,
+          marketing: options.marketing,
           consignees: options.consignees,
           tariffs: options.tariffs,
         }}

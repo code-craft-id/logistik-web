@@ -111,6 +111,39 @@ export const createBookingSchema = withDimensionClaim({
     emptyToUndefined,
     z.string().trim().max(150).optional().nullable(),
   ),
+  /** Provider "Asal Pickup" dropdown (OBSERVED 2026-12-16): a kecamatan. */
+  pickupDistrictId: optionalPositiveInt,
+  /** Provider "Pricing Type": Harga/Kg, Harga/Koli or Trucking. */
+  pricingType: z.preprocess(
+    emptyToUndefined,
+    z.enum(["KG", "KOLI", "TRUCKING"]).optional(),
+  ),
+  marketingPersonId: optionalPositiveInt,
+  /** Provider "LT (Hari)": lead time copied from the route tariff. */
+  leadTime: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(50).optional().nullable(),
+  ),
+  insured: z.preprocess(
+    (v) =>
+      v === "Y" || v === true
+        ? true
+        : v === "N" || v === false
+          ? false
+          : undefined,
+    z.boolean().optional(),
+  ),
+  otherFee: decimalField(13, 2),
+  packingFee: decimalField(13, 2),
+  pickupFee: decimalField(13, 2),
+  discountPercent: decimalField(3, 2).refine(
+    (v) => v == null || Number(v) <= 100,
+    "Discount maksimal 100%",
+  ),
+  ppnPercent: decimalField(3, 2).refine(
+    (v) => v == null || Number(v) <= 100,
+    "PPN maksimal 100%",
+  ),
   /** Provider "AWB Kembali? (Y/N)". */
   awbReturn: z.preprocess(
     (v) => v === true || v === "Y" || v === "on" || v === "true",

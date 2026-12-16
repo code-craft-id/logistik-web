@@ -409,6 +409,95 @@ describe("Entry AWB capture fields", () => {
     });
   });
 
+  it("saves the 2026-12-16 booking form: pricing type, fees, discount, PPN, Asal Pickup and Marketing", async () => {
+    const district = await db.district.create({
+      data: { name: `${tag} Kec`, status: "ACTIVE" },
+    });
+    const marketing = await db.marketingPerson.create({
+      data: {
+        name: `${tag} marketing`,
+        address: "-",
+        nationalIdNumber: "3",
+        phone: "3",
+        branchId: ids.branch,
+      },
+    });
+    const foreignMarketing = await db.marketingPerson.create({
+      data: {
+        name: `${tag} marketing lain`,
+        address: "-",
+        nationalIdNumber: "4",
+        phone: "4",
+        branchId: ids.other,
+      },
+    });
+    const made: number[] = [];
+    try {
+      // Harga/Koli: 3 koli x 20.000 + 5.000 + 2.000 + 1.000 = 68.000,
+      // - 10% = 61.200, + PPN 11% = 67.932.
+      const koli = await service.createBooking(
+        {
+          branchId: ids.branch,
+          autoBookingNo: true,
+          pricingType: "KOLI",
+          koli: 3,
+          kilo: "2",
+          pricePerKg: "20000",
+          otherFee: "5000",
+          packingFee: "2000",
+          pickupFee: "1000",
+          discountPercent: "10",
+          ppnPercent: "11",
+          insured: true,
+          leadTime: "2-3",
+          pickupDistrictId: district.id,
+          marketingPersonId: marketing.id,
+        },
+        actor([ids.branch]),
+      );
+      made.push(koli.id);
+      expect(koli).toMatchObject({
+        pricingType: "KOLI",
+        insured: true,
+        leadTime: "2-3",
+        pickupDistrictId: district.id,
+        pickupOrigin: district.name,
+        marketingPersonId: marketing.id,
+      });
+      expect(koli.otherFee?.toString()).toBe("5000");
+      expect(koli.discountPercent?.toString()).toBe("10");
+      expect(koli.biaya?.toString()).toBe("67932");
+      // Trucking: one flat price, no Min KG.
+      const truck = await service.createBooking(
+        {
+          branchId: ids.branch,
+          autoBookingNo: true,
+          pricingType: "TRUCKING",
+          koli: 1,
+          kilo: "900",
+          pricePerKg: "1500000",
+        },
+        actor([ids.branch]),
+      );
+      made.push(truck.id);
+      expect(truck.biaya?.toString()).toBe("1500000");
+      expect(truck.insured).toBe(false);
+      // Marketing of another branch is refused for a branch user.
+      await expect(
+        service.createBooking(
+          { branchId: ids.branch, marketingPersonId: foreignMarketing.id },
+          actor([ids.branch]),
+        ),
+      ).rejects.toThrow("VALIDATION_MASTER_NOT_FOUND");
+    } finally {
+      await db.booking.deleteMany({ where: { id: { in: made } } });
+      await db.marketingPerson.deleteMany({
+        where: { id: { in: [marketing.id, foreignMarketing.id] } },
+      });
+      await db.district.deleteMany({ where: { id: district.id } });
+    }
+  });
+
   it("prices with the Dimensi Terberat (sum of per-koli max) within sane bounds", async () => {
     const base = {
       originBranchId: ids.branch,

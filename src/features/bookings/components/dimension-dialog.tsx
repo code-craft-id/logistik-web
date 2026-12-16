@@ -64,11 +64,14 @@ export function DimensionDialog({
   divider,
   modeName,
   onApply,
+  buttonText = "Dimensi",
 }: {
   koli: number;
   divider: number;
   modeName: string | null;
   onApply: (result: DimensionResult) => void;
+  /** Trigger text; Tambah Booking shows "Use Dimensi" like the provider. */
+  buttonText?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -118,7 +121,7 @@ export function DimensionDialog({
         onClick={openDialog}
         aria-label="Dimensi per koli"
       >
-        Dimensi
+        {buttonText}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">

@@ -2,21 +2,30 @@
 
 import { useEffect, useState } from "react";
 import { SearchSelect } from "@/components/patterns/search-select";
-import { searchCustomerOptionsAction } from "../lookup-actions";
+import {
+  searchCustomerOptionsAction,
+  searchDistrictOptionsAction,
+} from "../lookup-actions";
 
-/**
- * Customer field of Entry AWB and Tambah Booking. Customers are searched on
- * the server page by page, so a branch with thousands of customers can still
- * pick any of them. Submits `name` (customerId) like the old select.
- */
-export function CustomerPicker({
-  name = "customerId",
-  label = "Customer",
+type Page = { rows: { id: number; name: string }[]; pages: number };
+type Load = (
+  search: string,
+  page: number,
+) => Promise<{ ok: true; data: Page } | { ok: false; message: string }>;
+
+/** A select searched on the server page by page. Submits `name` (the id). */
+function LookupPicker({
+  name,
+  label,
+  load,
+  placeholder,
   rowClassName,
   labelClassName,
 }: {
-  name?: string;
-  label?: string;
+  name: string;
+  label: string;
+  load: Load;
+  placeholder?: string;
   rowClassName?: string;
   labelClassName?: string;
 }) {
@@ -34,7 +43,7 @@ export function CustomerPicker({
     let cancelled = false;
     setLoading(true);
     setError(undefined);
-    searchCustomerOptionsAction(search, page)
+    load(search, page)
       .then((result) => {
         if (cancelled) return;
         if (result.ok) {
@@ -51,7 +60,7 @@ export function CustomerPicker({
     return () => {
       cancelled = true;
     };
-  }, [opened, search, page]);
+  }, [opened, search, page, load]);
   return (
     <div className={rowClassName}>
       <label htmlFor={name} className={labelClassName}>
@@ -61,6 +70,7 @@ export function CustomerPicker({
         id={name}
         name={name}
         label={label}
+        placeholder={placeholder}
         value={value}
         selectedLabel={selectedLabel}
         options={options}
@@ -81,5 +91,54 @@ export function CustomerPicker({
         onPageChange={setPage}
       />
     </div>
+  );
+}
+
+type PickerProps = {
+  name?: string;
+  label?: string;
+  placeholder?: string;
+  rowClassName?: string;
+  labelClassName?: string;
+};
+
+/**
+ * Customer field of Entry AWB and Tambah Booking. Customers are searched on
+ * the server page by page, so a branch with thousands of customers can still
+ * pick any of them. Submits `name` (customerId) like the old select.
+ */
+export function CustomerPicker({
+  name = "customerId",
+  label = "Customer",
+  ...rest
+}: PickerProps) {
+  return (
+    <LookupPicker
+      name={name}
+      label={label}
+      load={searchCustomerOptionsAction}
+      {...rest}
+    />
+  );
+}
+
+/**
+ * Asal Pickup of Tambah Booking: a kecamatan picked from master data, as on
+ * the provider's form. Submits `pickupDistrictId`.
+ */
+export function DistrictPicker({
+  name = "pickupDistrictId",
+  label = "Asal Pickup",
+  placeholder = "Select Asal Pickup ...",
+  ...rest
+}: PickerProps) {
+  return (
+    <LookupPicker
+      name={name}
+      label={label}
+      placeholder={placeholder}
+      load={searchDistrictOptionsAction}
+      {...rest}
+    />
   );
 }

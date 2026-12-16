@@ -10,6 +10,7 @@ import { transactionLookupSchema } from "./schemas";
 import {
   lookupTransactionByAwb,
   searchCustomerOptions,
+  searchDistrictOptions,
 } from "./server/queries";
 
 type LookupTransactionResult = Transaction & {
@@ -96,6 +97,20 @@ export async function searchCustomerOptionsAction(search: string, page = 1) {
   if (!allowed)
     return { ok: false as const, message: "Anda tidak memiliki akses." };
   const data = await searchCustomerOptions(current.actor, {
+    search: String(search ?? ""),
+    page: Number(page) || 1,
+  });
+  return { ok: true as const, data };
+}
+
+/** Asal Pickup picker on Tambah Booking: one page of kecamatan. */
+export async function searchDistrictOptionsAction(search: string, page = 1) {
+  const current = await currentIdentity();
+  if (!current)
+    return { ok: false as const, message: "Silakan masuk kembali." };
+  if (!permits(current.actor, "create", "booking"))
+    return { ok: false as const, message: "Anda tidak memiliki akses." };
+  const data = await searchDistrictOptions({
     search: String(search ?? ""),
     page: Number(page) || 1,
   });

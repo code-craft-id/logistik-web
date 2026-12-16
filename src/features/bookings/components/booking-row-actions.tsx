@@ -32,6 +32,7 @@ export function BookingRowActions({
   couriers,
   canAssign = true,
   canReceive = false,
+  show = ["receive", "assign", "cancel"],
 }: {
   bookingId: number;
   bookingNo: string;
@@ -41,6 +42,11 @@ export function BookingRowActions({
   canAssign?: boolean;
   /** WAITING TO PICKUP / SUCCESS PICKUP: receive at the warehouse. */
   canReceive?: boolean;
+  /**
+   * Which buttons this cell shows. The list puts ✔ and Gudang in the
+   * provider's "Pickup" column and ✖ in its "Disapprove" column.
+   */
+  show?: ("receive" | "assign" | "cancel")[];
 }) {
   const [open, setOpen] = useState<"assign" | "cancel" | "receive" | null>(
     null,
@@ -48,7 +54,7 @@ export function BookingRowActions({
   const close = () => setOpen(null);
   return (
     <div className="flex gap-2">
-      {canReceive && (
+      {canReceive && show.includes("receive") && (
         <Button
           type="button"
           variant="outline"
@@ -60,30 +66,30 @@ export function BookingRowActions({
           Gudang
         </Button>
       )}
-      {canAssign && (
-        <>
-          <Button
-            type="button"
-            size="icon"
-            className="size-11"
-            aria-label={`Tugaskan kurir booking ${bookingNo}`}
-            title="Tugaskan kurir"
-            onClick={() => setOpen("assign")}
-          >
-            ✔
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className="size-11 text-destructive"
-            aria-label={`Batalkan booking ${bookingNo}`}
-            title="Batalkan booking"
-            onClick={() => setOpen("cancel")}
-          >
-            ✖
-          </Button>
-        </>
+      {canAssign && show.includes("assign") && (
+        <Button
+          type="button"
+          size="icon"
+          className="size-11"
+          aria-label={`Tugaskan kurir booking ${bookingNo}`}
+          title="Tugaskan kurir"
+          onClick={() => setOpen("assign")}
+        >
+          ✔
+        </Button>
+      )}
+      {canAssign && show.includes("cancel") && (
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          className="size-11 text-destructive"
+          aria-label={`Batalkan booking ${bookingNo}`}
+          title="Batalkan booking"
+          onClick={() => setOpen("cancel")}
+        >
+          ✖
+        </Button>
       )}
 
       <Dialog open={open === "receive"} onOpenChange={(o) => !o && close()}>

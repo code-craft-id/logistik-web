@@ -5,6 +5,10 @@ import { isAdministrator } from "@/features/identity/permissions";
 import { IdentityError } from "@/features/identity/server/access";
 import { currentIdentity } from "@/features/identity/server/context";
 import { getUserBranchScope } from "@/lib/auth/session";
+import {
+  businessDateAfterUtc,
+  businessDateStartUtc,
+} from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/db/generated/client";
 
@@ -27,7 +31,14 @@ export const BOOKING_PAGE_SIZE = 50;
  * sender, receiver, destination) and pages of BOOKING_PAGE_SIZE.
  */
 export async function listBookings(
-  params: { search?: string; page?: number; limit?: number } = {},
+  params: {
+    search?: string;
+    page?: number;
+    limit?: number;
+    /** Provider "Periode Date": booking dates from..to, YYYY-MM-DD. */
+    from?: string;
+    to?: string;
+  } = {},
 ) {
   const current = await currentIdentity();
   const actor = current?.actor ?? null;
@@ -46,9 +57,28 @@ export async function listBookings(
     requireNonEmptyBranchScope(branchIds, actor);
     scope = { branchId: { in: branchIds } };
   }
+  const day = (v: string | undefined) => {
+    if (!v) return null;
+    try {
+      businessDateStartUtc(v);
+      return v;
+    } catch {
+      return null; // not a real date: ignore the filter
+    }
+  };
+  const from = day(params.from);
+  const to = day(params.to);
   const where: Prisma.BookingWhereInput = {
     deletedAt: null,
     ...scope,
+    ...(from || to
+      ? {
+          bookingDate: {
+            ...(from ? { gte: businessDateStartUtc(from) } : {}),
+            ...(to ? { lt: businessDateAfterUtc(to) } : {}),
+          },
+        }
+      : {}),
     ...(search
       ? {
           OR: [
@@ -371,6 +401,46 @@ export async function searchCustomerOptions(
   };
 }
 
+/** Asal Pickup on Tambah Booking: one page of active kecamatan. */
+export async function searchDistrictOptions(params: {
+  search?: string;
+  page?: number;
+}) {
+  const search = (params.search ?? "").trim().slice(0, 60);
+  const page = Math.min(Math.max(1, Math.trunc(params.page ?? 1) || 1), 1000);
+  const where: Prisma.DistrictWhereInput = {
+    deletedAt: null,
+    status: "ACTIVE",
+    ...(search
+      ? {
+          name: {
+            contains: search.replace(/[\\%_]/g, "\\$&"),
+            mode: "insensitive",
+          },
+        }
+      : {}),
+  };
+  const [total, rows] = await Promise.all([
+    prisma.district.count({ where }),
+    prisma.district.findMany({
+      where,
+      select: { id: true, name: true, regency: { select: { name: true } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (page - 1) * CUSTOMER_OPTION_PAGE_SIZE,
+      take: CUSTOMER_OPTION_PAGE_SIZE,
+    }),
+  ]);
+  return {
+    // Kecamatan names repeat across kabupaten, so the kabupaten is shown.
+    rows: rows.map((d) => ({
+      id: d.id,
+      name: d.regency ? `${d.name}, ${d.regency.name}` : d.name,
+    })),
+    page,
+    pages: Math.max(1, Math.ceil(total / CUSTOMER_OPTION_PAGE_SIZE)),
+  };
+}
+
 export async function transactionFormOptions(actor: AccessActor) {
   const admin = isAdministrator(actor);
   const active = { deletedAt: null, status: "ACTIVE" as const };
@@ -458,6 +528,7 @@ export async function transactionFormOptions(actor: AccessActor) {
         deliveryServiceId: true,
         pricePerKg: true,
         minWeight: true,
+        eta: true,
       },
       take: 5000,
     }),
@@ -517,6 +588,7 @@ export async function transactionFormOptions(actor: AccessActor) {
       deliveryServiceId: t.deliveryServiceId,
       pricePerKg: t.pricePerKg.toString(),
       minWeight: t.minWeight.toString(),
+      eta: t.eta ?? "",
     })),
   };
 }

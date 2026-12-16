@@ -355,6 +355,27 @@ export async function createBooking(
       // Kept in the free-text column too (Inbound Booking, older rows).
       destinationName = destination.name;
     }
+    // Asal Pickup is a kecamatan; its name is also kept as text.
+    let pickupOrigin: string | null = data.pickupOrigin ?? null;
+    if (data.pickupDistrictId) {
+      const district = await tx.district.findFirst({
+        where: { id: data.pickupDistrictId, deletedAt: null, status: "ACTIVE" },
+        select: { name: true },
+      });
+      if (!district) throw new Error("VALIDATION_MASTER_NOT_FOUND");
+      pickupOrigin = district.name;
+    }
+    if (data.marketingPersonId) {
+      const marketing = await tx.marketingPerson.findFirst({
+        where: {
+          id: data.marketingPersonId,
+          deletedAt: null,
+          ...scopedParty,
+        },
+        select: { id: true },
+      });
+      if (!marketing) throw new Error("VALIDATION_MASTER_NOT_FOUND");
+    }
     for (const [id, model] of [
       [data.transportModeId, tx.transportMode],
       [data.deliveryServiceId, tx.deliveryService],
@@ -382,10 +403,18 @@ export async function createBooking(
           select: { divider: true },
         })
       : null;
-    // Booking price as on the provider form: Harga/Kg x max(Terberat, Min
-    // KG); "Ganti Harga" keeps the typed Grand Total.
+    // Booking price as on the provider form, same rules as the AWB: freight
+    // by Pricing Type, plus Biaya Lain/Packing/Pickup, less Discount(%),
+    // plus PPN(%); "Ganti Harga" keeps the typed Grand Total.
+    const pricingType = data.pricingType ?? "KG";
     const priced = priceAwb({
-      pricingType: "KG",
+      pricingType,
+      koli: data.koli ?? null,
+      otherFee: data.otherFee ?? null,
+      packingFee: data.packingFee ?? null,
+      pickupFee: data.pickupFee ?? null,
+      discountPercent: data.discountPercent ?? null,
+      ppnPercent: data.ppnPercent ?? null,
       kilo: data.kilo ?? null,
       volume: data.volume ?? null,
       chargeableWeight: data.chargeableWeight ?? null,
@@ -422,8 +451,18 @@ export async function createBooking(
         doNo: data.doNo ?? null,
         destination: destinationName,
         destinationBranchId: data.destinationBranchId ?? null,
-        pickupOrigin: data.pickupOrigin ?? null,
+        pickupOrigin,
+        pickupDistrictId: data.pickupDistrictId ?? null,
         awbReturn: data.awbReturn ?? false,
+        pricingType: data.pricingType ?? (data.pricePerKg ? "KG" : null),
+        marketingPersonId: data.marketingPersonId ?? null,
+        leadTime: data.leadTime ?? null,
+        insured: data.insured ?? false,
+        otherFee: data.otherFee ?? null,
+        packingFee: priced.packingFee,
+        pickupFee: data.pickupFee ?? null,
+        discountPercent: data.discountPercent ?? null,
+        ppnPercent: data.ppnPercent ?? null,
         senderAddress: data.senderAddress ?? null,
         senderPhone: data.senderPhone ?? null,
         consigneeId: data.consigneeId ?? null,
