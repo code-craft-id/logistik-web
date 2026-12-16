@@ -505,7 +505,7 @@ export async function importAwbs(
         ],
         (ids) =>
           prisma.branch.findMany({
-            where: { id: { in: ids }, deletedAt: null },
+            where: { id: { in: ids }, ...active },
             select: pick,
           }),
       ),
@@ -547,12 +547,17 @@ export async function importAwbs(
       ),
     ]);
   const MASTER_CHECKS: [string, Map<number, unknown>, number, string][] = [
-    ["originBranchId", branches, COL.origin, "Kode cabang tidak ditemukan."],
+    [
+      "originBranchId",
+      branches,
+      COL.origin,
+      "Kode cabang tidak aktif atau tidak ditemukan.",
+    ],
     [
       "destinationBranchId",
       branches,
       COL.destination,
-      "Kode cabang tidak ditemukan.",
+      "Kode cabang tidak aktif atau tidak ditemukan.",
     ],
     [
       "pickupCourierId",
@@ -645,14 +650,12 @@ export async function importAwbs(
       )
         flag(column, message);
     }
-    for (const [field, column] of [
-      ["originBranchId", COL.origin],
-      ["destinationBranchId", COL.destination],
-    ] as const) {
-      const value = defined[field];
-      if (value !== undefined && !permitsBranch(actor, Number(value)))
-        flag(column, "Cabang ini di luar hak akses Anda.");
-    }
+    // Only Asal must be your branch; Tujuan may be any active branch.
+    if (
+      defined.originBranchId !== undefined &&
+      !permitsBranch(actor, Number(defined.originBranchId))
+    )
+      flag(COL.origin, "Cabang ini di luar hak akses Anda.");
     const parsed = createTransactionSchema.safeParse(defined);
     if (parsed.success) {
       ready.push({ line: row.line, data: parsed.data });

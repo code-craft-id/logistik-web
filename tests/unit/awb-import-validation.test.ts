@@ -144,6 +144,27 @@ describe("importAwbs all-or-nothing", () => {
     ]);
   });
 
+  it("saves a row whose destination is another active branch, like the provider app", async () => {
+    // Branch 9 exists but is not one of the actor's branches (1, 2).
+    const result = await importAwbs(
+      actor,
+      file([row({ ...good("FAKE001"), 8: 9 })]),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.created).toBe(1);
+    expect(createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ originBranchId: 1, destinationBranchId: 9 }),
+      actor,
+      expect.anything(),
+    );
+    // Branch codes are looked up among active, not deleted branches only.
+    expect(prisma.branch.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ deletedAt: null, status: "ACTIVE" }),
+      }),
+    );
+  });
+
   it("reports every bad row and column, not only the first", async () => {
     const result = await importAwbs(
       actor,
@@ -237,7 +258,7 @@ describe("importAwbs all-or-nothing", () => {
     expect(createTransaction).not.toHaveBeenCalled();
     expect(result.issues.map((i) => [i.column, i.message])).toEqual([
       ["E", "Kode kurir tidak ditemukan atau di luar cabang Anda."],
-      ["G", "Kode cabang tidak ditemukan."],
+      ["G", "Kode cabang tidak aktif atau tidak ditemukan."],
       ["O", "Kode service tidak ditemukan atau tidak aktif."],
       ["AK", "Kode jenis pembayaran tidak ditemukan atau tidak aktif."],
     ]);
@@ -262,7 +283,7 @@ describe("importAwbs all-or-nothing", () => {
     expect(result.issues).toEqual([
       expect.objectContaining({
         column: "I",
-        message: "Kode cabang tidak ditemukan.",
+        message: "Kode cabang tidak aktif atau tidak ditemukan.",
       }),
     ]);
   });

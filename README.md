@@ -87,6 +87,18 @@ Primitives live in `src/components/ui/`, shared compositions in
 Follow `DESIGN.md`; read the installed Next.js guides in
 `node_modules/next/dist/docs/` before implementation.
 
+## AWB to another branch
+
+As in the provider app, Entry AWB, agent AWBs and the Excel AWB import let a
+branch user pick any **active** branch as Tujuan (destination). Only Asal
+(origin) must be one of the user's own branches; administrators may use any
+branch. A deleted or inactive destination is refused (`VALIDATION_MASTER_NOT_FOUND`,
+or "Kode cabang tidak aktif atau tidak ditemukan." on the import). The
+destination branch then sees the AWB through its usual inbound scope (On Site
+Inbound, Cek Inbound, DRS, Modul and reports). Rules live in `createTransaction`
+in `src/features/bookings/server/service.ts` and in
+`src/features/bookings/server/awb-import.ts`.
+
 ## Manifest status flow
 
 On `/manifest/[id]`, staff with `manifest:update` move a manifest one step at a

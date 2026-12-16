@@ -164,6 +164,68 @@ describe("Entry AWB capture fields", () => {
     ).rejects.toThrow("VALIDATION_MASTER_NOT_FOUND");
   });
 
+  it("lets a branch user send an AWB to another active branch, like the provider app", async () => {
+    const result = await service.createTransaction(
+      {
+        awbNo: `${tag}-X1`,
+        originBranchId: ids.branch,
+        destinationBranchId: ids.other,
+      },
+      actor([ids.branch]),
+    );
+    ids.tx.push(result.transaction.id);
+    expect(result.transaction).toMatchObject({
+      originBranchId: ids.branch,
+      destinationBranchId: ids.other,
+    });
+    // The destination branch still sees it (On Site Inbound, Modul scope).
+    const { transactionScope } = await import(
+      "../../src/features/modul/server/common"
+    );
+    const seen = await db.transaction.findFirst({
+      where: {
+        id: result.transaction.id,
+        ...transactionScope(actor([ids.other])),
+      },
+      select: { id: true },
+    });
+    expect(seen?.id).toBe(result.transaction.id);
+    // Asal stays limited to the user's own branches.
+    await expect(
+      service.createTransaction(
+        {
+          awbNo: `${tag}-X2`,
+          originBranchId: ids.other,
+          destinationBranchId: ids.branch,
+        },
+        actor([ids.branch]),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    // An inactive destination branch is refused.
+    const inactive = await db.branch.create({
+      data: {
+        officeId: ids.office,
+        name: `${tag}C`,
+        code: `${tag}C`,
+        status: "INACTIVE",
+      },
+    });
+    try {
+      await expect(
+        service.createTransaction(
+          {
+            awbNo: `${tag}-X3`,
+            originBranchId: ids.branch,
+            destinationBranchId: inactive.id,
+          },
+          actor([ids.branch]),
+        ),
+      ).rejects.toThrow("VALIDATION_MASTER_NOT_FOUND");
+    } finally {
+      await db.branch.delete({ where: { id: inactive.id } });
+    }
+  });
+
   it("numbers automatic AWBs per branch and month without duplicates", async () => {
     const date = new Date("2026-11-05T00:00:00.000Z");
     const made = await Promise.all(

@@ -44,6 +44,7 @@ type MockTxClient = {
     updateMany?: MockFn<() => Promise<unknown>>;
   };
   transactionStatusHistory?: { create?: MockFn<() => Promise<unknown>> };
+  branch?: { findFirst?: MockFn<() => Promise<unknown>> };
   customer?: { findFirst?: MockFn<() => Promise<unknown>> };
   courier?: { findFirst?: MockFn<() => Promise<unknown>> };
   manifest?: {
@@ -240,6 +241,69 @@ describe("Authorization regression - Booking/Transaction/Manifest/Delivery", () 
         actor,
       );
       expect(result).toBeDefined();
+    });
+
+    it("allows non-admin to send to another active branch (destination is not scoped)", async () => {
+      const actor = makeActor([1], false);
+      const { prisma } = await import("@/lib/db");
+      const branchFindFirst = vi.fn().mockResolvedValue({ id: 2 });
+      (prisma.$transaction as Mock).mockImplementation(
+        async (fn: (tx: MockTxClient) => Promise<unknown>) => {
+          const tx = {
+            branch: { findFirst: branchFindFirst },
+            transaction: {
+              create: vi.fn().mockResolvedValue({ id: 1 }),
+              findUnique: vi.fn(),
+              findFirst: vi.fn(),
+            },
+            transactionStatusHistory: { create: vi.fn() },
+            booking: { findFirst: vi.fn().mockResolvedValue(null) },
+            courier: { findFirst: vi.fn().mockResolvedValue(null) },
+          };
+          return fn(tx);
+        },
+      );
+      const result = await createTransaction(
+        {
+          originBranchId: 1,
+          destinationBranchId: 2,
+          transactionDate: new Date(),
+        } as CreateTransactionInput,
+        actor,
+      );
+      expect(result).toBeDefined();
+      expect(branchFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 2, deletedAt: null, status: "ACTIVE" },
+        }),
+      );
+    });
+
+    it("rejects a destination branch that is inactive or deleted", async () => {
+      const actor = makeActor([1], false);
+      const { prisma } = await import("@/lib/db");
+      const create = vi.fn().mockResolvedValue({ id: 1 });
+      (prisma.$transaction as Mock).mockImplementation(
+        async (fn: (tx: MockTxClient) => Promise<unknown>) => {
+          const tx = {
+            branch: { findFirst: vi.fn().mockResolvedValue(null) },
+            transaction: { create, findUnique: vi.fn(), findFirst: vi.fn() },
+            transactionStatusHistory: { create: vi.fn() },
+          };
+          return fn(tx);
+        },
+      );
+      await expect(
+        createTransaction(
+          {
+            originBranchId: 1,
+            destinationBranchId: 2,
+            transactionDate: new Date(),
+          } as CreateTransactionInput,
+          actor,
+        ),
+      ).rejects.toThrow("VALIDATION_MASTER_NOT_FOUND");
+      expect(create).not.toHaveBeenCalled();
     });
 
     it("rejects non-admin trying to create transaction for different origin branch", async () => {

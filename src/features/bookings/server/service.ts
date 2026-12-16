@@ -341,7 +341,11 @@ export async function createBooking(
     let destinationName: string | null = data.destination ?? null;
     if (data.destinationBranchId) {
       const destination = await tx.branch.findFirst({
-        where: { id: data.destinationBranchId, deletedAt: null },
+        where: {
+          id: data.destinationBranchId,
+          deletedAt: null,
+          status: "ACTIVE",
+        },
         select: { name: true },
       });
       if (!destination) throw new Error("VALIDATION_MASTER_NOT_FOUND");
@@ -661,29 +665,14 @@ export async function createTransaction(
       );
     }
   }
-  if (isAdministrator(actor)) {
-    if (!permitsBranch(actor, data.originBranchId)) {
-      throw new IdentityError("FORBIDDEN_BRANCH", 403);
-    }
-    if (
-      data.destinationBranchId &&
-      !permitsBranch(actor, data.destinationBranchId)
-    ) {
-      throw new IdentityError("FORBIDDEN_BRANCH", 403);
-    }
-  } else {
-    if (!actor.branchIds || actor.branchIds.length === 0) {
-      throw new IdentityError("FORBIDDEN_BRANCH", 403);
-    }
-    if (!permitsBranch(actor, data.originBranchId)) {
-      throw new IdentityError("FORBIDDEN_BRANCH", 403);
-    }
-    if (
-      data.destinationBranchId &&
-      !permitsBranch(actor, data.destinationBranchId)
-    ) {
-      throw new IdentityError("FORBIDDEN_BRANCH", 403);
-    }
+  // Only the origin branch is scoped: as in the provider app, a branch user
+  // may send to any active branch (checked in the transaction below). The
+  // destination branch then sees the AWB through its inbound scope.
+  if (!isAdministrator(actor) && !actor.branchIds?.length) {
+    throw new IdentityError("FORBIDDEN_BRANCH", 403);
+  }
+  if (!permitsBranch(actor, data.originBranchId)) {
+    throw new IdentityError("FORBIDDEN_BRANCH", 403);
   }
 
   let matchPayload: Record<string, unknown> = data;
@@ -692,6 +681,17 @@ export async function createTransaction(
       const { isAdministrator } = await import(
         "@/features/identity/permissions"
       );
+      if (data.destinationBranchId) {
+        const destination = await tx.branch.findFirst({
+          where: {
+            id: data.destinationBranchId,
+            deletedAt: null,
+            status: "ACTIVE",
+          },
+          select: { id: true },
+        });
+        if (!destination) throw new Error("VALIDATION_MASTER_NOT_FOUND");
+      }
       if (data.bookingId) {
         const booking = await tx.booking.findFirst({
           where: {
