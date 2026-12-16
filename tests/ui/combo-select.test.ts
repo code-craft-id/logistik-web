@@ -1,7 +1,10 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { ComboSelect } from "../../src/components/ui/combo-select";
+import {
+  ComboSelect,
+  type ComboSelectProps,
+} from "../../src/components/ui/combo-select";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
@@ -23,8 +26,11 @@ const render = (values: string[]) =>
         null,
         createElement(
           ComboSelect,
-          { name: "newStatus" },
-          values.map((v) => createElement("option", { key: v, value: v }, v)),
+          // children arrive as the extra createElement arguments below.
+          { name: "newStatus" } as ComboSelectProps,
+          ...values.map((v) =>
+            createElement("option", { key: v, value: v }, v),
+          ),
         ),
       ),
     ),
