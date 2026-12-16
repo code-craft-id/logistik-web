@@ -184,6 +184,31 @@ AWBs (measured on 500k AWBs, see `docs/LOAD_TEST.md`).
   are read with at most 5,001 rows (`src/lib/excel/bounded-read.ts`); a longer
   sheet is refused with "File lebih dari 5.000 baris".
 
+## User account linked to a courier
+
+As in the provider app, Sistem Setting > **Manajemen User** (`/user-management`)
+has an optional **Kurir** field on the add and edit form. It links one login
+account to one Master Kurir record (Master Data > Divisi Logistik > Kurir); the
+link is stored on the account (`auth_users.courier_id`), not on the courier.
+The user list shows the linked courier in the **Kurir** column.
+
+- Leave it empty for accounts that are not couriers; clearing it removes the link.
+- Only active couriers can be newly linked. A courier that is later set
+  inactive stays linked and is marked "nonaktif" in the list.
+- One courier can be linked to only one account (unique). The choice list
+  hides couriers already linked to another account, and the server refuses a
+  second link with a message under the field. Deleting a user releases its
+  courier.
+- Administrators can pick any courier. Other user managers can pick couriers of
+  their own branches or couriers without a branch, as on other courier pickers.
+- The link does not change any permission: booking pickup confirmation and
+  scans still follow Hak Akses Menu and branch scope as before.
+
+Service: `src/features/identity/server/service.ts` (`assertCourier`,
+`getCouriersForAssignment`). Migration `20261216000500_user_courier_link`
+adds the column. Run `npx prisma migrate deploy` on the server after pulling.
+Rollback is a forward fix (drop the column in a new migration).
+
 ## Core menu mark (~)
 
 The daily-flow menus (Booking, AWB, Status Pengantaran, COD, Manifest, Kurir

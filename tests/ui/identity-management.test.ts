@@ -66,20 +66,22 @@ beforeEach(() => {
           ? { items: [member], pagination: { total: 1, totalPages: 1 } }
           : url.startsWith("/user-management/api/groups")
             ? [{ id: 2, name: group.name }]
-            : url.startsWith("/user-management/api/branches")
-              ? [
-                  {
-                    id: 3,
-                    code: "FAKE",
-                    name: "FAKE Branch",
-                    office: { name: "FAKE Office" },
-                  },
-                ]
-              : url === "/profile/api"
-                ? { ...member, image: null }
-                : url.startsWith("/profile/api/sessions")
-                  ? { items: [], pagination: { total: 0, totalPages: 1 } }
-                  : matrix;
+            : url.startsWith("/user-management/api/couriers")
+              ? [{ id: 7, name: "FAKE Kurir (FAKE)" }]
+              : url.startsWith("/user-management/api/branches")
+                ? [
+                    {
+                      id: 3,
+                      code: "FAKE",
+                      name: "FAKE Branch",
+                      office: { name: "FAKE Office" },
+                    },
+                  ]
+                : url === "/profile/api"
+                  ? { ...member, image: null }
+                  : url.startsWith("/profile/api/sessions")
+                    ? { items: [], pagination: { total: 0, totalPages: 1 } }
+                    : matrix;
       return { ok: true, json: async () => data };
     });
   vi.stubGlobal("fetch", fetchMock);
@@ -252,6 +254,77 @@ describe("existing identity frontend wired to persistent data", () => {
     expect(payload.groupId).toBe(2);
     expect(payload).not.toHaveProperty("password");
     expect(payload).not.toHaveProperty("role");
+  });
+  it("shows the linked courier, keeps it on edit and clears it with null", async () => {
+    const original = fetchMock.getMockImplementation() as
+      | ((url: string, options?: RequestInit) => Promise<unknown>)
+      | undefined;
+    fetchMock.mockImplementation(async (url: string, options?: RequestInit) =>
+      url.startsWith("/user-management/api?")
+        ? {
+            ok: true,
+            json: async () => ({
+              items: [
+                {
+                  ...member,
+                  courier: {
+                    id: 7,
+                    name: "FAKE Kurir",
+                    branchCode: "FAKE",
+                    active: true,
+                  },
+                },
+              ],
+              pagination: { total: 1, totalPages: 1 },
+            }),
+          }
+        : original?.(url, options),
+    );
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    expect(host.textContent).toContain("Kurir");
+    expect(host.textContent).toContain("FAKE Kurir (FAKE)");
+    await act(async () => button("Edit user").click());
+    expect(
+      fetchMock.mock.calls.some(
+        ([url]) =>
+          String(url).startsWith("/user-management/api/couriers?") &&
+          new URL(String(url), "http://localhost").searchParams.get(
+            "exceptUserId",
+          ) === "10",
+      ),
+    ).toBe(true);
+    const submit = async () =>
+      act(async () =>
+        document
+          .querySelector("form")
+          ?.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+          ),
+      );
+    await submit();
+    let patches = fetchMock.mock.calls.filter(
+      ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patches[0]?.[1]?.body)).courierId).toBe(7);
+
+    await act(async () => button("Edit user").click());
+    await act(async () => button("Kosongkan Kurir").click());
+    await submit();
+    patches = fetchMock.mock.calls.filter(
+      ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patches[1]?.[1]?.body)).courierId).toBeNull();
+  });
+  it("offers the Kurir field as optional when adding a user", async () => {
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    await act(async () => button("Tambah User").click());
+    expect(host.ownerDocument.body.textContent).toContain(
+      "Kurir (tidak wajib)",
+    );
   });
   it("marks the wrong input and shows its message under it", async () => {
     await act(async () =>

@@ -36,6 +36,8 @@ const branchIds = z
     (ids) => new Set(ids).size === ids.length,
     "Cabang tidak boleh duplikat",
   );
+/** Optional Master Kurir link (Manajemen User "Courier"); null clears it. */
+const courierId = identityId.nullable();
 export const loginSchema = z.object({ username, password });
 export const userGroupCreateSchema = z.strictObject({
   name: name.max(50),
@@ -54,6 +56,7 @@ export const userCreateSchema = z.strictObject({
   password,
   groupId: identityId,
   branchIds: branchIds.default([]),
+  courierId: courierId.default(null),
   status: status.default("ACTIVE"),
 });
 export const userUpdateSchema = z.strictObject({
@@ -63,6 +66,7 @@ export const userUpdateSchema = z.strictObject({
   password: password.optional(),
   groupId: identityId.optional(),
   branchIds: branchIds.optional(),
+  courierId: courierId.optional(),
   status: status.optional(),
 });
 export const listQuerySchema = z.object({
@@ -71,6 +75,13 @@ export const listQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: status.optional(),
   groupId: identityId.optional(),
+});
+/** Courier choices for Manajemen User; exceptUserId keeps the edited user's own link. */
+export const courierOptionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  search: z.string().trim().max(100).optional(),
+  exceptUserId: identityId.optional(),
 });
 export const permissionCreateSchema = z
   .strictObject({

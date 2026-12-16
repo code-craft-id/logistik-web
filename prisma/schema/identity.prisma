@@ -58,6 +58,11 @@ model User {
   authAccounts             AuthAccount[]
   group                    UserGroup?                 @relation(fields: [groupId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   groupId                  Int?                       @map("group_id")
+  /// Optional link to one Master Kurir record (OBSERVED 2026-12-16: the provider's
+  /// Manajemen User form has a non-required Courier select). One courier per account.
+  /// Link only: it does not change which bookings the account may confirm or scan.
+  courierId                Int?                       @unique @map("courier_id")
+  courier                  Courier?                   @relation("UserCourier", fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   /// Retained unused column from the first PLT-01 migration; never an authorization source.
   legacyBranchIds          Int[]                      @map("branch_ids") @ignore
   allowedBranches          UserAllowedBranch[]

@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   password: "Password",
   groupId: "Grup User",
   branchIds: "Cabang",
+  courierId: "Kurir",
   status: "Status",
   description: "Deskripsi",
 };

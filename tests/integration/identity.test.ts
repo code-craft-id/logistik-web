@@ -16,6 +16,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 const users: number[] = [];
 const groups: number[] = [];
 const branches: number[] = [];
+const couriers: number[] = [];
 let companyId: number;
 let officeId: number;
 let adminId: number;
@@ -102,11 +103,13 @@ afterEach(async () => {
   // Exact fixture IDs only; no reset, truncate or production/development connection.
   await db.identityAuditEvent.deleteMany({ where: { actorId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
+  await db.courier.deleteMany({ where: { id: { in: couriers } } });
   await db.userGroup.deleteMany({ where: { id: { in: groups } } });
   await db.branch.deleteMany({ where: { id: { in: branches } } });
   await db.office.delete({ where: { id: officeId } });
   await db.company.delete({ where: { id: companyId } });
   users.length = 0;
+  couriers.length = 0;
   groups.length = 0;
   branches.length = 0;
 });
@@ -509,5 +512,163 @@ describe("PLT-01 persistent groups and permission inheritance", () => {
         },
       }),
     ).toBe(1);
+  });
+});
+
+describe("Manajemen User optional courier link (OBSERVED provider Courier field)", () => {
+  async function courier(
+    branchId: number | null,
+    status: "ACTIVE" | "INACTIVE" = "ACTIVE",
+  ) {
+    const record = await db.courier.create({
+      data: {
+        name: `FAKE Kurir ${randomUUID().slice(0, 6)}`,
+        address: "FAKE address",
+        nationalIdNumber: "0000000000000000",
+        phone: "0800000000",
+        branchId,
+        status,
+      },
+    });
+    couriers.push(record.id);
+    return record.id;
+  }
+  function newUser(extra: Record<string, unknown> = {}) {
+    const suffix = randomUUID().slice(0, 8);
+    return {
+      name: "FAKE Courier account",
+      username: `fake_${suffix}`,
+      email: `${suffix}@example.invalid`,
+      password: "FAKE-password",
+      groupId: readerGroupId,
+      branchIds: [branches[0]],
+      ...extra,
+    };
+  }
+  async function manager() {
+    const group = await db.userGroup.create({
+      data: {
+        name: `FAKE Manager ${randomUUID().slice(0, 8)}`,
+        permissions: {
+          create: ["view", "create", "update", "delete"].map((action) => ({
+            resource: "user",
+            action,
+          })),
+        },
+      },
+    });
+    groups.push(group.id);
+    return user(group.id, branches[0]);
+  }
+
+  it("is optional, shows on the user and is audited", async () => {
+    const plain = await service(adminId).createUser(newUser());
+    users.push(plain.id);
+    expect((await service(adminId).getUserById(plain.id)).courier).toBeNull();
+
+    const courierId = await courier(branches[0]);
+    const linked = await service(adminId).createUser(newUser({ courierId }));
+    users.push(linked.id);
+    const dto = await service(adminId).getUserById(linked.id);
+    expect(dto.courier).toMatchObject({ id: courierId, active: true });
+    const created = await db.identityAuditEvent.findFirstOrThrow({
+      where: { action: "USER_CREATED", subjectId: linked.id },
+    });
+    expect(created.details).toMatchObject({ courierId });
+
+    await service(adminId).updateUser(linked.id, { courierId: null });
+    expect((await service(adminId).getUserById(linked.id)).courier).toBeNull();
+    const updated = await db.identityAuditEvent.findFirstOrThrow({
+      where: { action: "USER_UPDATED", subjectId: linked.id },
+    });
+    expect(updated.details).toMatchObject({
+      priorCourierId: courierId,
+      courierId: null,
+    });
+  });
+
+  it("links one courier to at most one account and releases it on delete", async () => {
+    const courierId = await courier(branches[0]);
+    await service(adminId).updateUser(memberId, { courierId });
+    await expect(
+      service(adminId).createUser(newUser({ courierId })),
+    ).rejects.toMatchObject({ code: "COURIER_TAKEN", status: 409 });
+    await expect(
+      service(adminId).updateUser(readerId, { courierId }),
+    ).rejects.toMatchObject({ code: "COURIER_TAKEN" });
+    // Saving the same user again with its own courier is allowed.
+    await service(adminId).updateUser(memberId, { courierId, name: "FAKE B" });
+
+    await service(adminId).deleteUser(memberId);
+    expect(
+      (await db.user.findUniqueOrThrow({ where: { id: memberId } })).courierId,
+    ).toBeNull();
+    await service(adminId).updateUser(readerId, { courierId });
+    expect((await service(adminId).getUserById(readerId)).courier?.id).toBe(
+      courierId,
+    );
+  });
+
+  it("rejects inactive or unknown couriers for a new link but keeps an existing one", async () => {
+    const inactive = await courier(branches[0], "INACTIVE");
+    await expect(
+      service(adminId).updateUser(memberId, { courierId: inactive }),
+    ).rejects.toMatchObject({ code: "INVALID_COURIER", status: 400 });
+    await expect(
+      service(adminId).updateUser(memberId, { courierId: 2_000_000_000 }),
+    ).rejects.toMatchObject({ code: "INVALID_COURIER" });
+
+    const courierId = await courier(branches[0]);
+    await service(adminId).updateUser(memberId, { courierId });
+    await db.courier.update({
+      where: { id: courierId },
+      data: { status: "INACTIVE" },
+    });
+    await service(adminId).updateUser(memberId, { courierId, name: "FAKE C" });
+    expect(
+      (await service(adminId).getUserById(memberId)).courier,
+    ).toMatchObject({ id: courierId, active: false });
+  });
+
+  it("limits branch-scoped managers to couriers of their branches or without a branch", async () => {
+    const managerId = await manager();
+    const own = await courier(branches[0]);
+    const shared = await courier(null);
+    const other = await courier(branches[1]);
+    const taken = await courier(branches[0]);
+    await service(adminId).updateUser(readerId, { courierId: taken });
+
+    const options = await service(managerId).getCouriersForAssignment({});
+    const ids = options.map((option) => option.id);
+    expect(ids).toEqual(expect.arrayContaining([own, shared]));
+    expect(ids).not.toContain(other);
+    expect(ids).not.toContain(taken);
+    expect(
+      (
+        await service(managerId).getCouriersForAssignment({
+          exceptUserId: readerId,
+        })
+      ).map((option) => option.id),
+    ).toContain(taken);
+    expect(options.find((option) => option.id === shared)?.name).toMatch(
+      /semua cabang/,
+    );
+
+    await expect(
+      service(managerId).updateUser(memberId, { courierId: other }),
+    ).rejects.toMatchObject({ code: "INVALID_COURIER" });
+    await service(managerId).updateUser(memberId, { courierId: own });
+    const created = await service(managerId).createUser(
+      newUser({ courierId: shared }),
+    );
+    users.push(created.id);
+    expect((await service(adminId).getUserById(created.id)).courier?.id).toBe(
+      shared,
+    );
+    expect(
+      (await service(adminId).getCouriersForAssignment({})).map(
+        (option) => option.id,
+      ),
+    ).toContain(other);
   });
 });

@@ -13,6 +13,7 @@ import {
   permits,
 } from "../permissions";
 import {
+  courierOptionsQuerySchema,
   identityId,
   listQuerySchema,
   menuVisibilitySchema,
@@ -49,12 +50,30 @@ const userSelect = {
   allowedBranches: {
     select: { branch: { select: { id: true, name: true, code: true } } },
   },
+  courier: {
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      deletedAt: true,
+      branch: { select: { code: true } },
+    },
+  },
 } satisfies Prisma.UserSelect;
 type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 function userDto(user: UserRow) {
   return {
     ...user,
     group: user.group ? { id: user.group.id, name: user.group.name } : null,
+    courier: user.courier
+      ? {
+          id: user.courier.id,
+          name: user.courier.name,
+          branchCode: user.courier.branch?.code ?? null,
+          active:
+            user.courier.status === "ACTIVE" && user.courier.deletedAt === null,
+        }
+      : null,
     fullAccess:
       user.status === "ACTIVE" &&
       user.group?.status === "ACTIVE" &&
@@ -222,6 +241,56 @@ export function createIdentityService(
       }
     }
   }
+  /** Courier choices a non-administrator may link: their branches or unbranched. */
+  function courierScope(current: AccessActor): Prisma.CourierWhereInput {
+    return isAdministrator(current)
+      ? {}
+      : { OR: [{ branchId: { in: current.branchIds } }, { branchId: null }] };
+  }
+  /**
+   * Manajemen User "Courier" (OBSERVED in the provider app): an optional link to
+   * one active Master Kurir record in the actor's scope, held by one account.
+   */
+  async function assertCourier(
+    tx: Prisma.TransactionClient,
+    current: AccessActor,
+    courierId: number,
+    userId?: number,
+  ) {
+    const courier = await tx.courier.findFirst({
+      where: {
+        id: courierId,
+        deletedAt: null,
+        status: "ACTIVE",
+        AND: [courierScope(current)],
+      },
+      select: { id: true },
+    });
+    if (!courier)
+      throw new IdentityError(
+        "INVALID_COURIER",
+        400,
+        "Kurir tidak ditemukan, tidak aktif, atau di luar cabang Anda.",
+        {
+          courierId:
+            "Kurir tidak ditemukan, tidak aktif, atau di luar cabang Anda",
+        },
+      );
+    const holder = await tx.user.findFirst({
+      where: {
+        courierId,
+        ...(userId ? { NOT: { id: userId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (holder)
+      throw new IdentityError(
+        "COURIER_TAKEN",
+        409,
+        "Kurir ini sudah ditautkan ke akun lain. Lepas dulu dari akun itu.",
+        { courierId: "Kurir ini sudah ditautkan ke akun lain" },
+      );
+  }
   return {
     async getUserGroups(input: unknown = {}) {
       const current = await actor("view", "user_group");
@@ -365,6 +434,8 @@ export function createIdentityService(
       const encodedPassword = await hashPassword(data.password);
       return mutate("create", "user", async (tx, current) => {
         await assertAssignments(tx, current, data.groupId, data.branchIds);
+        if (data.courierId !== null)
+          await assertCourier(tx, current, data.courierId);
         const user = await tx.user.create({
           data: {
             name: data.name,
@@ -372,6 +443,7 @@ export function createIdentityService(
             displayUsername: data.username,
             email: data.email,
             groupId: data.groupId,
+            courierId: data.courierId,
             status: data.status,
             allowedBranches: {
               create: data.branchIds.map((branchId) => ({ branchId })),
@@ -389,6 +461,7 @@ export function createIdentityService(
         await audit(tx, current, "USER_CREATED", "user", user.id, {
           groupId: data.groupId,
           branchIds: data.branchIds,
+          courierId: data.courierId,
           status: data.status,
         });
         return { id: user.id, username: user.username };
@@ -410,6 +483,7 @@ export function createIdentityService(
             status: true,
             email: true,
             username: true,
+            courierId: true,
             allowedBranches: { select: { branchId: true } },
           },
         });
@@ -439,6 +513,14 @@ export function createIdentityService(
             needsActiveAssignments,
           );
         }
+        // Only a new link is checked; an existing one may stay after its
+        // courier is deactivated, like inactive branch assignments.
+        if (
+          data.courierId !== undefined &&
+          data.courierId !== null &&
+          data.courierId !== previous.courierId
+        )
+          await assertCourier(tx, current, data.courierId, id);
         if (data.branchIds) {
           await tx.userAllowedBranch.deleteMany({ where: { userId: id } });
           await tx.userAllowedBranch.createMany({
@@ -493,6 +575,9 @@ export function createIdentityService(
             data.branchIds ??
             previous.allowedBranches.map((entry) => entry.branchId),
           status: data.status ?? previous.status,
+          priorCourierId: previous.courierId,
+          courierId:
+            data.courierId === undefined ? previous.courierId : data.courierId,
           passwordChanged: !!encodedPassword,
         });
         return { success: true };
@@ -506,6 +591,7 @@ export function createIdentityService(
           select: {
             id: true,
             groupId: true,
+            courierId: true,
             allowedBranches: { select: { branchId: true } },
           },
         });
@@ -515,17 +601,24 @@ export function createIdentityService(
             404,
             "User tidak ditemukan.",
           );
-        // Soft delete. Group and branches are released so a deleted user never
-        // counts as a member; the audit keeps what they were.
+        // Soft delete. Group, branches and courier link are released so a
+        // deleted user never counts as a member or holds a courier; the audit
+        // keeps what they were.
         await tx.userAllowedBranch.deleteMany({ where: { userId: id } });
         await tx.user.update({
           where: { id },
-          data: { status: "INACTIVE", deletedAt: new Date(), groupId: null },
+          data: {
+            status: "INACTIVE",
+            deletedAt: new Date(),
+            groupId: null,
+            courierId: null,
+          },
         });
         await tx.session.deleteMany({ where: { userId: id } });
         await audit(tx, current, "USER_DELETED", "user", id, {
           priorGroupId: user.groupId,
           priorBranchIds: user.allowedBranches.map((entry) => entry.branchId),
+          priorCourierId: user.courierId,
         });
         return { success: true };
       });
@@ -574,6 +667,43 @@ export function createIdentityService(
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       });
+    },
+    /** Active Master Kurir records not linked to another account. */
+    async getCouriersForAssignment(input: unknown = {}) {
+      const current = await actor("view", "user");
+      const query = courierOptionsQuerySchema.parse(input);
+      const couriers = await db.courier.findMany({
+        where: {
+          deletedAt: null,
+          status: "ACTIVE",
+          AND: [
+            courierScope(current),
+            query.exceptUserId
+              ? {
+                  OR: [
+                    { user: { is: null } },
+                    { user: { is: { id: query.exceptUserId } } },
+                  ],
+                }
+              : { user: { is: null } },
+          ],
+          ...(query.search
+            ? {
+                name: { contains: query.search, mode: "insensitive" as const },
+              }
+            : {}),
+        },
+        select: { id: true, name: true, branch: { select: { code: true } } },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      });
+      return couriers.map((courier) => ({
+        id: courier.id,
+        name: courier.branch
+          ? `${courier.name} (${courier.branch.code})`
+          : `${courier.name} (semua cabang)`,
+      }));
     },
     async getGroupsForAssignment(input: unknown = {}) {
       const current = await actor("view", "user");

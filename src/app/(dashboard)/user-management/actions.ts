@@ -56,3 +56,10 @@ export async function getGroupsForAssignment(input: unknown = {}) {
   );
   return result;
 }
+
+export async function getCouriersForAssignment(input: unknown = {}) {
+  const result = await identityAction(() =>
+    identityService.getCouriersForAssignment(input),
+  );
+  return result;
+}

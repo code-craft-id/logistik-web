@@ -145,6 +145,8 @@ model Courier {
   status             RecordStatus    @default(ACTIVE)
   transactions       Transaction[]
   manifests          Manifest[]
+  /// Login account linked in Manajemen User (optional, at most one).
+  user               User?           @relation("UserCourier")
 
   @@index([branchId])
   @@index([status])

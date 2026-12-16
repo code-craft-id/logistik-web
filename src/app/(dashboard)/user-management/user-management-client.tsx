@@ -53,12 +53,23 @@ interface User {
   allowedBranches: Array<{
     branch: { id: number; name: string; code: string };
   }>;
+  courier: {
+    id: number;
+    name: string;
+    branchCode: string | null;
+    active: boolean;
+  } | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   canAccess: boolean;
 }
 
 interface Group {
+  id: number;
+  name: string;
+}
+
+interface CourierOption {
   id: number;
   name: string;
 }
@@ -72,7 +83,16 @@ interface Branch {
 
 type Status = "ACTIVE" | "INACTIVE";
 
-function useAssignmentOptions<T>(kind: "groups" | "branches") {
+function courierLabel(courier: NonNullable<User["courier"]>) {
+  return courier.branchCode
+    ? `${courier.name} (${courier.branchCode})`
+    : `${courier.name} (semua cabang)`;
+}
+
+function useAssignmentOptions<T>(
+  kind: "groups" | "branches" | "couriers",
+  exceptUserId?: number,
+) {
   const [items, setItems] = useState<T[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -87,6 +107,7 @@ function useAssignmentOptions<T>(kind: "groups" | "branches") {
           search,
           page: String(page),
           pageSize: "50",
+          ...(exceptUserId ? { exceptUserId: String(exceptUserId) } : {}),
         });
         const response = await fetch(`/user-management/api/${kind}?${params}`, {
           signal: controller.signal,
@@ -115,7 +136,7 @@ function useAssignmentOptions<T>(kind: "groups" | "branches") {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, search, page]);
+  }, [kind, search, page, exceptUserId]);
   return {
     items,
     search,
@@ -141,6 +162,12 @@ export function UserManagementPageClient({
   const groupOptions = useAssignmentOptions<Group>("groups");
   const filterGroups = useAssignmentOptions<Group>("groups");
   const branchOptions = useAssignmentOptions<Branch>("branches");
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const courierOptions = useAssignmentOptions<CourierOption>(
+    "couriers",
+    editingUser?.id,
+  );
+  const [selectedCourierLabel, setSelectedCourierLabel] = useState("");
   const [selectedGroupLabel, setSelectedGroupLabel] = useState("");
   const [filterGroupLabel, setFilterGroupLabel] = useState("");
   const [branchLabels, setBranchLabels] = useState<Record<number, string>>({});
@@ -163,7 +190,6 @@ export function UserManagementPageClient({
     )?.focus();
   };
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     username: "",
@@ -171,6 +197,7 @@ export function UserManagementPageClient({
     password: "",
     groupId: "",
     branchIds: [] as number[],
+    courierId: "",
     status: "ACTIVE" as Status,
   });
   const [formError, setFormError] = useState("");
@@ -232,6 +259,7 @@ export function UserManagementPageClient({
         password:
           editingUser && !formData.password ? undefined : formData.password,
         branchIds: formData.branchIds,
+        courierId: formData.courierId ? Number(formData.courierId) : null,
       };
       const res = await fetch(url, {
         method,
@@ -254,6 +282,7 @@ export function UserManagementPageClient({
         password: "",
         groupId: "",
         branchIds: [],
+        courierId: "",
         status: "ACTIVE",
       });
       fetchUsers();
@@ -290,6 +319,7 @@ export function UserManagementPageClient({
   const openCreateDialog = (event: React.MouseEvent<HTMLButtonElement>) => {
     dialogTrigger.current = event.currentTarget;
     setSelectedGroupLabel("");
+    setSelectedCourierLabel("");
     setBranchLabels({});
     setEditingUser(null);
     setFormData({
@@ -299,6 +329,7 @@ export function UserManagementPageClient({
       password: "",
       groupId: "",
       branchIds: [],
+      courierId: "",
       status: "ACTIVE",
     });
     setFormError("");
@@ -324,9 +355,11 @@ export function UserManagementPageClient({
       password: "",
       groupId: user.group?.id.toString() || "",
       branchIds: user.allowedBranches.map((ab) => ab.branch.id),
+      courierId: user.courier?.id.toString() ?? "",
       status: user.status,
     });
     setSelectedGroupLabel(user.group?.name ?? "");
+    setSelectedCourierLabel(user.courier ? courierLabel(user.courier) : "");
     setFormError("");
     setFieldErrors({});
     setDialogOpen(true);
@@ -344,6 +377,7 @@ export function UserManagementPageClient({
               <TableHead>Email</TableHead>
               <TableHead className="w-36">Grup</TableHead>
               <TableHead className="w-48">Cabang</TableHead>
+              <TableHead className="w-40">Kurir</TableHead>
               <TableHead className="w-32">Status</TableHead>
               <TableHead className="w-40">Dibuat</TableHead>
               <TableHead className="w-56">Aksi</TableHead>
@@ -395,6 +429,21 @@ export function UserManagementPageClient({
                         ? "Semua cabang (Administrator)"
                         : "Belum ditugaskan"}
                     </span>
+                  )}
+                </TableCell>
+                <TableCell className="text-sm">
+                  {user.courier ? (
+                    <span>
+                      {courierLabel(user.courier)}
+                      {!user.courier.active && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · nonaktif
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -715,6 +764,34 @@ export function UserManagementPageClient({
                   }}
                   disabled={submitting}
                   required
+                />
+              </FormField>
+              <FormField
+                id="courierId"
+                label="Kurir (tidak wajib)"
+                hint="Tautkan akun ini ke satu data kurir dari Master Kurir, misalnya untuk akun grup COURIER. Satu kurir hanya bisa ditautkan ke satu akun. Kosongkan bila tidak perlu."
+              >
+                <SearchSelect
+                  id="courierId"
+                  label="Kurir"
+                  value={formData.courierId}
+                  selectedLabel={selectedCourierLabel}
+                  options={courierOptions.items}
+                  search={courierOptions.search}
+                  onSearchChange={courierOptions.setSearch}
+                  page={courierOptions.page}
+                  pages={courierOptions.pages}
+                  onPageChange={courierOptions.setPage}
+                  loading={courierOptions.loading}
+                  error={fieldErrors.courierId || courierOptions.error}
+                  onValueChange={(value, label) => {
+                    setSelectedCourierLabel(label);
+                    setFormData((previous) => ({
+                      ...previous,
+                      courierId: value,
+                    }));
+                  }}
+                  disabled={submitting}
                 />
               </FormField>
               <fieldset className="min-w-0 space-y-3 rounded-md border p-3">
