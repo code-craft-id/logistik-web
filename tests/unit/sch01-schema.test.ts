@@ -109,8 +109,9 @@ describe("SCH-01 preservation and adapter contract", () => {
           // never deleted); the outbox is a delivery log.
           "WhatsAppTemplate",
           "WhatsAppOutbox",
-          // Single configuration row, edited in place.
+          // Single configuration rows, edited in place.
           "HelpAiSetting",
+          "LandingSetting",
           ...noSoftDelete,
         ].includes(name)
       ) {

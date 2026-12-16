@@ -3,12 +3,14 @@
 import { ArrowUpRight, ScanLine } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-const TRACKING_URL = "https://www.redlogistik.co.id/tracking";
-
 const visuallyHiddenClass =
   "absolute h-px w-px overflow-hidden whitespace-nowrap [clip:rect(0,0,0,0)] [clip-path:inset(50%)]";
 
-export default function TrackingPanel() {
+export default function TrackingPanel({
+  trackingUrl,
+}: {
+  trackingUrl: string;
+}) {
   const [awb, setAwb] = useState("");
   const [message, setMessage] = useState("");
 
@@ -21,7 +23,7 @@ export default function TrackingPanel() {
       return;
     }
 
-    const trackingWindow = window.open(TRACKING_URL, "_blank");
+    const trackingWindow = window.open(trackingUrl, "_blank");
     if (trackingWindow) trackingWindow.opener = null;
     const nextStep = trackingWindow
       ? "Halaman tracking dibuka. "

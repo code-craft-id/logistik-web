@@ -66,7 +66,8 @@ Run `npm run dev`, then visit `http://localhost:3000`.
 | Route | Current purpose |
 | --- | --- |
 | `/` | Public company-information placeholder; no fabricated company records |
-| `/landing` | Public RED Logistik landing page: services, shipping steps, AWB tracking form and contact |
+| `/landing` | Public RED Logistik landing page: services, shipping steps, AWB tracking form and contact. Text and lists come from the landing content tables |
+| `/konten-landing` | Hidden, administrators only: edit the landing text, contacts, links, services and shipping steps |
 | `/login` | Username/password login |
 | `/dashboard` | Protected existing dashboard preview; no live KPIs |
 | `/group-user`, `/user-management`, `/hak-akses-menu` | Partial PLT-01 identity management with server permission checks |
@@ -87,6 +88,25 @@ Primitives live in `src/components/ui/`, shared compositions in
 `src/components/patterns/`, and shared tokens only in `src/app/globals.css`.
 Follow `DESIGN.md`; read the installed Next.js guides in
 `node_modules/next/dist/docs/` before implementation.
+
+## Landing content
+
+`/landing` reads its text from PostgreSQL. The migration
+`20261216000100_landing_content` creates three tables and fills them with the
+current page text, so the page looks the same right after migrating.
+
+| Table | What it holds |
+| --- | --- |
+| `landing_settings` | Exactly one row (`id = 1`): hero and section titles, contact text, address, phone, WhatsApp number (country code, no `+`), email, the rate/product/tracking links and the footer text |
+| `landing_services` | One row per service: `name`, `slug` (the `#anchor`, unique among live rows), `summary`, `details` (text array, one bullet each), `icon` (`package`, `truck`, `container` or `globe`), `sort_order`, `is_active`, soft delete via `deleted_at` |
+| `landing_steps` | One row per shipping step: `title`, `description`, `sort_order`, `is_active`, soft delete via `deleted_at` |
+
+Only active, not deleted rows show, by `sort_order` then `id`. Administrators
+(`system_admin:manage`) edit everything at `/konten-landing`, which is not in the
+menu; other accounts get "not found". Each save writes an
+`identity_audit_events` row (`LANDING_*` actions) and refreshes the cached page
+at once. If the database cannot be read or the settings row is missing, the page
+falls back to the built-in text in `src/features/landing/content.ts`.
 
 ## Branch WhatsApp gateway
 

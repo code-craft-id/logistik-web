@@ -1,0 +1,64 @@
+/// Public landing page text and contacts, one row (id = 1).
+/// Edited by administrators only; configuration, so no soft delete.
+model LandingSetting {
+  id                 Int      @id @default(1)
+  heroTitle          String   @map("hero_title") @db.VarChar(160)
+  heroSubtitle       String   @map("hero_subtitle") @db.VarChar(400)
+  servicesTitle      String   @map("services_title") @db.VarChar(160)
+  stepsTitle         String   @map("steps_title") @db.VarChar(160)
+  stepsDescription   String   @map("steps_description") @db.VarChar(600)
+  contactTitle       String   @map("contact_title") @db.VarChar(160)
+  contactDescription String   @map("contact_description") @db.VarChar(400)
+  tagline            String   @db.VarChar(160)
+  companyName        String   @map("company_name") @db.VarChar(160)
+  address            String   @db.VarChar(300)
+  phone              String   @db.VarChar(30)
+  /// Digits with country code, used for wa.me links (for example 6281...).
+  whatsappNumber     String   @map("whatsapp_number") @db.VarChar(20)
+  email              String   @db.VarChar(160)
+  rateUrl            String   @map("rate_url") @db.VarChar(300)
+  productUrl         String   @map("product_url") @db.VarChar(300)
+  trackingUrl        String   @map("tracking_url") @db.VarChar(300)
+  footerNote         String   @map("footer_note") @db.VarChar(300)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("landing_settings")
+}
+
+/// A service shown on the landing page. Deleting sets deletedAt;
+/// isActive hides a service without deleting it.
+model LandingService {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(80)
+  /// Anchor on the page (#slug); unique among services that are not deleted.
+  slug      String    @db.VarChar(80)
+  summary   String    @db.VarChar(300)
+  /// Bullet points, in display order.
+  details   String[]  @default([])
+  /// One of: package, truck, container, globe.
+  icon      String    @default("package") @db.VarChar(20)
+  sortOrder Int       @default(0) @map("sort_order")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([deletedAt, isActive, sortOrder])
+  @@map("landing_services")
+}
+
+/// A step in the "Cara kirim" section, shown in sortOrder.
+model LandingStep {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(80)
+  description String    @db.VarChar(300)
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  @@index([deletedAt, isActive, sortOrder])
+  @@map("landing_steps")
+}
