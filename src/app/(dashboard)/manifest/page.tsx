@@ -90,10 +90,12 @@ export default async function Page({
     "Tot. Koli",
     "Tot. Berat (kg)",
     "Tot. Volume",
+    "Tot. Biaya (Rp.)",
     "Kendaraan",
     "Driver",
     ...(agent ? ["Agen / Vendor"] : []),
     ...(type === "Transit" ? ["User Transit", "Transit Date"] : []),
+    "Keberangkatan",
     "Status",
     ...(type === "Transit" || type === "Inbound" ? ["Action"] : []),
   ];
@@ -257,6 +259,11 @@ export default async function Page({
                       <TableCell className="text-right tabular-nums">
                         {row.volume ?? "Tidak tersedia"}
                       </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.biaya === null
+                          ? "Tidak tersedia"
+                          : Number(row.biaya).toLocaleString("id-ID")}
+                      </TableCell>
                       <TableCell>{row.vehicle ?? "—"}</TableCell>
                       <TableCell>{row.courier ?? "—"}</TableCell>
                       {agent && <TableCell>{row.vendor ?? "—"}</TableCell>}
@@ -268,6 +275,9 @@ export default async function Page({
                           </TableCell>
                         </>
                       )}
+                      <TableCell className="tabular-nums">
+                        {row.departedAt ?? "-"}
+                      </TableCell>
                       <TableCell>{row.status}</TableCell>
                       {(type === "Transit" || type === "Inbound") && (
                         <TableCell>

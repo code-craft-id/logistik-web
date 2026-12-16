@@ -123,6 +123,9 @@ afterAll(async () => {
   await db.deliverySheet.deleteMany({
     where: { manifestId: { in: ids.manifests } },
   });
+  await db.manifestStatusHistory.deleteMany({
+    where: { manifestId: { in: ids.manifests } },
+  });
   await db.manifestItem.deleteMany({
     where: { manifestId: { in: ids.manifests } },
   });
@@ -153,6 +156,23 @@ describe("manifest list/detail queries", () => {
     const [a] = ids.branches;
     const scoped = await queries.listManifests(actor([a]), { search: tag });
     expect(scoped.items.map((m) => m.manifestNo)).toEqual([`${tag}-A`]);
+    // Tot. Biaya is unknown while any active AWB has no biaya; Keberangkatan
+    // is empty until the manifest goes In Transit.
+    expect(scoped.items[0]).toMatchObject({ biaya: null, departedAt: null });
+    await db.transaction.updateMany({
+      where: { id: { in: ids.transactions } },
+      data: { biaya: "10000" },
+    });
+    await db.manifestStatusHistory.create({
+      data: {
+        manifestId: ids.manifests[0],
+        newStatus: "In Transit",
+        changedAt: new Date("2026-12-01T03:00:00Z"),
+      },
+    });
+    expect(
+      (await queries.listManifests(actor([a]), { search: tag })).items[0],
+    ).toMatchObject({ biaya: "20000", departedAt: "2026-12-01" });
     const admin = await queries.listManifests(actor([], true), { search: tag });
     expect(admin.total).toBe(2);
     expect((await queries.listManifests(actor([]))).total).toBe(0);

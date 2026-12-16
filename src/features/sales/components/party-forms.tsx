@@ -10,30 +10,39 @@ import { Label } from "@/components/ui/label";
 import { deletePartyAction, savePartyAction } from "../party-actions";
 
 type Option = { id: number; name: string };
-export type PartyField =
-  | {
-      key: string;
-      label: string;
-      type: "text" | "email";
-      required?: boolean;
-      max: number;
-    }
-  | {
-      key: string;
-      label: string;
-      type: "choice";
-      options: Option[];
-      emptyLabel: string;
-    }
-  | {
-      key: string;
-      label: string;
-      /** Aktif (Y) / Nonaktif (N), e.g. provider "WA Notif". */
-      type: "toggle";
-    };
+type FieldBase = {
+  key: string;
+  label: string;
+  /** Provider form tab the field sits on, e.g. "NPWP". */
+  section?: string;
+  placeholder?: string;
+};
+export type PartyField = FieldBase &
+  (
+    | { type: "text" | "email"; required?: boolean; max: number }
+    | { type: "choice"; options: Option[]; emptyLabel: string }
+    /** ON (Y) / OFF (N), e.g. provider "WA Notif". */
+    | { type: "toggle" }
+    /** Fixed provider choices, e.g. Status ON/OFF or POD. */
+    | {
+        type: "fixed";
+        options: { value: string; label: string }[];
+        defaultValue: string;
+      }
+  );
 
 const select =
   "min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm";
+
+/** Keeps the provider's tab order: fields without a section come first. */
+function groupBySection(fields: PartyField[]) {
+  const groups = new Map<string, PartyField[]>();
+  for (const field of fields) {
+    const key = field.section ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), field]);
+  }
+  return [...groups.entries()];
+}
 
 export function PartyForm({
   kind,
@@ -71,55 +80,80 @@ export function PartyForm({
     >
       <input type="hidden" name="kind" value={kind} />
       {id && <input type="hidden" name="id" value={id} />}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {fields.map((field) => {
-          const fieldId = `party-${field.key}`;
-          const value = values?.[field.key];
-          return (
-            <div key={field.key} className="min-w-0 space-y-2">
-              <Label htmlFor={fieldId}>
-                {field.label}
-                {"required" in field && field.required ? " *" : ""}
-              </Label>
-              {field.type === "toggle" ? (
-                <select
-                  id={fieldId}
-                  name={field.key}
-                  defaultValue={value === "Y" ? "Y" : "N"}
-                  className={select}
-                >
-                  <option value="Y">Aktif</option>
-                  <option value="N">Nonaktif</option>
-                </select>
-              ) : field.type === "choice" ? (
-                <ComboSelect
-                  id={fieldId}
-                  name={field.key}
-                  defaultValue={value ?? ""}
-                  className={select}
-                >
-                  <option value="">{field.emptyLabel}</option>
-                  {field.options.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </ComboSelect>
-              ) : (
-                <Input
-                  id={fieldId}
-                  name={field.key}
-                  type={field.type}
-                  required={field.required}
-                  maxLength={field.max}
-                  defaultValue={value ?? ""}
-                  className="min-h-11"
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {groupBySection(fields).map(([section, group]) => (
+        <fieldset key={section || "main"} className="min-w-0 space-y-3">
+          {section && (
+            <legend className="mb-2 font-medium text-sm">{section}</legend>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {group.map((field) => {
+              const fieldId = `party-${field.key}`;
+              const value = values?.[field.key];
+              return (
+                <div key={field.key} className="min-w-0 space-y-2">
+                  <Label htmlFor={fieldId}>
+                    {field.label}
+                    {"required" in field && field.required ? " *" : ""}
+                  </Label>
+                  {field.type === "fixed" ? (
+                    <select
+                      id={fieldId}
+                      name={field.key}
+                      defaultValue={
+                        value === null || value === undefined
+                          ? field.defaultValue
+                          : String(value)
+                      }
+                      className={select}
+                    >
+                      {field.options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "toggle" ? (
+                    <select
+                      id={fieldId}
+                      name={field.key}
+                      defaultValue={value === "Y" ? "Y" : "N"}
+                      className={select}
+                    >
+                      <option value="Y">ON</option>
+                      <option value="N">OFF</option>
+                    </select>
+                  ) : field.type === "choice" ? (
+                    <ComboSelect
+                      id={fieldId}
+                      name={field.key}
+                      defaultValue={value ?? ""}
+                      className={select}
+                    >
+                      <option value="">{field.emptyLabel}</option>
+                      {field.options.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </ComboSelect>
+                  ) : (
+                    <Input
+                      id={fieldId}
+                      name={field.key}
+                      type={field.type}
+                      required={field.required}
+                      maxLength={field.max}
+                      defaultValue={value ?? ""}
+                      placeholder={field.placeholder}
+                      className="min-h-11"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
       {error && (
         <p
           role="alert"

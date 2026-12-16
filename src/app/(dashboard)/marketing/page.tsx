@@ -71,9 +71,11 @@ export default async function Page({
     permits(actor, "create", kind) || permits(actor, "update", kind);
   const empty = {
     branches: [],
+    regencies: [],
     marketing: [],
     terms: [],
     costTypes: [],
+    accounts: [],
     customers: [],
   };
   const lastId = kind === "customer" ? await lastCustomerId(actor) : 0;
@@ -91,6 +93,25 @@ export default async function Page({
     options: options.branches,
     emptyLabel: "Semua cabang (khusus admin)",
   };
+  const statusField: PartyField = {
+    key: "status",
+    label: "Status",
+    type: "fixed",
+    options: [
+      { value: "ACTIVE", label: "ON" },
+      { value: "INACTIVE", label: "OFF" },
+    ],
+    defaultValue: "ACTIVE",
+  };
+  const regencyField: PartyField = {
+    key: "regencyId",
+    label: "Kabupaten",
+    type: "choice",
+    options: options.regencies,
+    emptyLabel: "Select Kabupaten ...",
+  };
+  // Field order and tabs follow the provider's Tambah Customer / Tambah
+  // Consignee forms (OBSERVED 2026-12-16).
   const fields: PartyField[] =
     kind === "customer"
       ? [
@@ -102,35 +123,129 @@ export default async function Page({
             max: 150,
           },
           { key: "address", label: "Alamat", type: "text", max: 500 },
+          regencyField,
           { key: "phone", label: "No. Telp", type: "text", max: 30 },
-          { key: "contactPerson", label: "Kontak", type: "text", max: 100 },
+          { key: "fax", label: "Fax", type: "text", max: 30 },
+          {
+            key: "contactPerson",
+            label: "Nama Kontak",
+            type: "text",
+            max: 100,
+          },
           { key: "email", label: "Email", type: "email", max: 150 },
-          branchField,
           {
             key: "marketingPersonId",
             label: "Marketing",
             type: "choice",
             options: options.marketing,
-            emptyLabel: "Tidak dipilih",
+            emptyLabel: "Pilih Marketing ...",
+          },
+          branchField,
+          {
+            key: "termId",
+            label: "Term",
+            type: "choice",
+            options: options.terms,
+            emptyLabel: "--Please Select--",
+          },
+          {
+            key: "podRequired",
+            label: "POD",
+            type: "fixed",
+            options: [
+              { value: "0", label: "Not Required" },
+              { value: "1", label: "Required" },
+            ],
+            defaultValue: "0",
           },
           {
             key: "costTypeId",
-            label: "Pembayaran",
+            label: "Jenis Biaya",
             type: "choice",
             options: options.costTypes,
-            emptyLabel: "Tidak dipilih",
+            emptyLabel: "Select Billing Type ...",
           },
-          {
-            key: "termId",
-            label: "Termin",
-            type: "choice",
-            options: options.terms,
-            emptyLabel: "Tidak dipilih",
-          },
+          statusField,
           {
             key: "whatsAppNotificationEnabled",
             label: "WA Notif",
             type: "toggle",
+          },
+          {
+            key: "taxNumber",
+            label: "NPWP",
+            type: "text",
+            max: 30,
+            section: "NPWP",
+          },
+          {
+            key: "taxName",
+            label: "Nama NPWP",
+            type: "text",
+            max: 150,
+            section: "NPWP",
+          },
+          {
+            key: "taxAddress1",
+            label: "Alamat",
+            type: "text",
+            max: 500,
+            section: "NPWP",
+            placeholder: "Address 1",
+          },
+          {
+            key: "taxAddress2",
+            label: "Alamat 2",
+            type: "text",
+            max: 500,
+            section: "NPWP",
+            placeholder: "Address 2",
+          },
+          {
+            key: "taxCity",
+            label: "Kota",
+            type: "text",
+            max: 100,
+            section: "NPWP",
+          },
+          {
+            key: "taxPostalCode",
+            label: "Kode Pos",
+            type: "text",
+            max: 10,
+            section: "NPWP",
+          },
+          {
+            key: "accountCode",
+            label: "Akun",
+            type: "text",
+            max: 30,
+            section: "Data Account",
+            placeholder: "Otomatis, mis. CUST0005",
+          },
+          {
+            key: "debitFinAccountId",
+            label: "Debit Account",
+            type: "choice",
+            options: options.accounts,
+            emptyLabel: "Pilih Account ...",
+            section: "Data Account",
+          },
+          {
+            key: "creditFinAccountId",
+            label: "Credit Account",
+            type: "choice",
+            options: options.accounts,
+            emptyLabel: "Pilih Account ...",
+            section: "Data Account",
+          },
+          {
+            key: "maxDebt",
+            label: "Max Debt",
+            type: "text",
+            max: 20,
+            section: "Data Account",
+            placeholder: "Kosong = tanpa batas",
           },
         ]
       : [
@@ -141,32 +256,57 @@ export default async function Page({
             required: true,
             max: 150,
           },
-          { key: "address1", label: "Alamat", type: "text", max: 500 },
+          {
+            key: "address1",
+            label: "Alamat",
+            type: "text",
+            max: 500,
+            placeholder: "Address 1",
+          },
+          {
+            key: "address2",
+            label: "Alamat 2",
+            type: "text",
+            max: 500,
+            placeholder: "Address 2",
+          },
+          regencyField,
           { key: "phone", label: "No. Telp", type: "text", max: 30 },
+          { key: "fax", label: "Fax", type: "text", max: 30 },
           { key: "pic", label: "PIC", type: "text", max: 100 },
+          { key: "email", label: "Email", type: "email", max: 150 },
           {
             key: "customerId",
             label: "Customer",
             type: "choice",
             options: options.customers,
-            emptyLabel: "Tidak dipilih",
+            emptyLabel: "Pilih Customer ...",
           },
           branchField,
+          statusField,
         ];
   const headers =
     kind === "customer"
       ? [
+          "Cust. ID",
+          "Nama",
+          "Akun",
+          "No. Telp",
+          "Nama Kontak",
+          "Marketing",
+          "Cabang",
+          "Status",
+        ]
+      : [
           "Nama",
           "Alamat",
+          "Kabupaten",
           "No. Telp",
-          "Kontak",
+          "PIC",
+          "Customer",
           "Cabang",
-          "Marketing",
-          "Pembayaran",
-          "Termin",
-          "WA Notif",
-        ]
-      : ["Nama", "Alamat", "No. Telp", "PIC", "Customer", "Cabang"];
+          "Status",
+        ];
   const editing = result.items.find((item) => item.id === editId);
   const canCreate = permits(actor, "create", kind);
   const canUpdate = permits(actor, "update", kind);

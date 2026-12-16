@@ -372,6 +372,8 @@ export async function searchCustomerOptions(
   const page = Math.min(Math.max(1, Math.trunc(params.page ?? 1) || 1), 1000);
   const where: Prisma.CustomerWhereInput = {
     deletedAt: null,
+    // Provider Status OFF: hidden from the picker, old documents keep it.
+    status: "ACTIVE",
     ...(isAdministrator(actor)
       ? {}
       : { OR: [{ branchId: { in: actor.branchIds } }, { branchId: null }] }),

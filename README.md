@@ -184,6 +184,43 @@ Migration `20261216000700_booking_form_pricing` adds `pickup_district_id`,
 fix (drop the two foreign keys, the two indexes and the ten columns in a new
 migration).
 
+## Customer, Penerima, Manifest and DRS fields as in the provider app
+
+Checked against the provider's pages on 2026-12-16 (read only).
+
+**Customer** (`/marketing`, tab Customer). The form has the provider's three
+tabs, shown as three groups. Data Customer: Nama, Alamat, Kabupaten, No. Telp,
+Fax, Nama Kontak, Email, Marketing, Cabang, Term, POD (Not Required /
+Required), Jenis Biaya, Status (ON/OFF) and WA Notif (ON/OFF). NPWP: NPWP,
+Nama NPWP, Alamat 1 and 2, Kota and Kode Pos (stored in
+`customer_tax_profiles`). Data Account: Akun (left blank it becomes `CUST` and
+the id padded to 4 digits, e.g. CUST0005), Debit Account and Credit Account
+(active accounts from Perkiraan, `fin_accounts`) and Max Debt (recorded only;
+it does not block AWBs yet). The list shows the provider's columns: Cust. ID,
+Nama, Akun, No. Telp, Nama Kontak, Marketing, Cabang and Status. A customer
+with Status OFF is hidden from the Customer picker on Booking and Entry AWB;
+older documents keep it.
+
+**Penerima** (`/marketing`, tab Penerima). The form adds Alamat 2, Kabupaten,
+Fax, Email and Status (ON/OFF); the columns already existed. Penerima OFF is
+not offered in the Penerima picker. The list shows Nama, Alamat, Kabupaten, No.
+Telp, PIC, Customer, Cabang and Status.
+
+**Manifest** list adds Tot. Biaya (Rp.), the sum of the active AWBs' Grand
+Total, shown as "Tidak tersedia" when an AWB has no price, and Keberangkatan,
+the date the manifest first moved to In Transit.
+
+**Tambah DRS** (Kurir Kota) has the provider's Status choice: Tujuan (deliver
+to the receivers) or Agent (then Agen is required). Placeholders read Select
+Courier / Driver / Vehicle as on the provider. The DRS list adds Status
+(Tujuan/Agent) and Create DRS (who made it).
+
+Migration `20261216000800_customer_form_provider_fields` adds `status`
+(default ACTIVE), `account_code`, `max_debt`, `debit_fin_account_id` and
+`credit_fin_account_id` to `customers`. Run `npx prisma migrate deploy` on the
+server after pulling. Rollback is a forward fix (drop the two foreign keys, the
+three indexes and the five columns in a new migration).
+
 ## Invoice reminder and close dates
 
 On an issued invoice (`/finance/invoices/[id]`), the section **Tgl. Pengingat

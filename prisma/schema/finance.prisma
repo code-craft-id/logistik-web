@@ -140,6 +140,8 @@ model FinAccount {
   revenueMappings    FinMapping[]       @relation("MappingRevenue")
   costMappings       FinMapping[]       @relation("MappingCost")
   liabilityMappings  FinMapping[]       @relation("MappingLiability")
+  customerDebits     Customer[]         @relation("CustomerDebitFinAccount")
+  customerCredits    Customer[]         @relation("CustomerCreditFinAccount")
 
   @@index([kind, active])
   @@index([parentId])

@@ -22,6 +22,7 @@ import {
   one,
   selectClass,
 } from "@/features/modul/components/page-bits";
+import { DrsTargetFields } from "@/features/shipments/components/drs-target-fields";
 import { createDeliverySheetAction } from "@/features/shipments/delivery-sheet-actions";
 import {
   deliverySheetFormOptions,
@@ -153,7 +154,7 @@ export default async function Page({
                     defaultValue=""
                     className={selectClass}
                   >
-                    <option value="">Pilih kurir…</option>
+                    <option value="">Select Courier ...</option>
                     {options.couriers.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -169,7 +170,7 @@ export default async function Page({
                     defaultValue=""
                     className={selectClass}
                   >
-                    <option value="">Tanpa driver</option>
+                    <option value="">Select Driver ...</option>
                     {options.drivers.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
@@ -185,7 +186,7 @@ export default async function Page({
                     defaultValue=""
                     className={selectClass}
                   >
-                    <option value="">Tanpa kendaraan</option>
+                    <option value="">Select Vehicle ...</option>
                     {options.vehicles.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.licensePlate} · {v.name}
@@ -193,22 +194,10 @@ export default async function Page({
                     ))}
                   </select>
                 </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="drs-agent">Agen</Label>
-                  <select
-                    id="drs-agent"
-                    name="agentId"
-                    defaultValue=""
-                    className={selectClass}
-                  >
-                    <option value="">Tanpa agen (antar ke tujuan)</option>
-                    {options.agents.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <DrsTargetFields
+                  agents={options.agents}
+                  selectClass={selectClass}
+                />
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="drs-remarks">Keterangan</Label>
                   <Input
@@ -253,6 +242,8 @@ export default async function Page({
                 <TableHead className="text-right">Tot. Koli</TableHead>
                 <TableHead className="text-right">Tot. Kg</TableHead>
                 <TableHead className="text-right">Tot. Volume</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Create DRS</TableHead>
                 <TableHead>Selesai</TableHead>
                 <TableHead>Aksi</TableHead>
               </TableRow>
@@ -282,6 +273,8 @@ export default async function Page({
                   <TableCell className="text-right">{row.koli}</TableCell>
                   <TableCell className="text-right">{row.kilo}</TableCell>
                   <TableCell className="text-right">{row.volume}</TableCell>
+                  <TableCell>{row.agent ? "Agent" : "Tujuan"}</TableCell>
+                  <TableCell>{row.createdBy ?? "-"}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     {row.done}/{row.awb}
                   </TableCell>

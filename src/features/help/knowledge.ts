@@ -581,7 +581,7 @@ export const helpEntries: HelpEntry[] = [
       "tambah manifest",
     ],
     answer:
-      "Modul > Operasional > Manifest. Tambah Manifest: isi nomor, tanggal, jenis, cabang pemilik, asal, tujuan, kendaraan, kurir dan vendor. Manifest dibuat berstatus Draft. Di detail manifest, ketik nomor AWB lalu Tambahkan. Satu AWB hanya boleh di satu manifest aktif; total koli/berat/volume dihitung otomatis. Tab Transit (Cek Transit) menampilkan kolom Transit1 sampai Transit5, tab Inbound (Cek Inbound) satu kolom Transit berisi rute transit; kolom Kendaraan dan Driver (kurir manifest) tampil di semua tab.",
+      "Modul > Operasional > Manifest. Tambah Manifest: isi nomor, tanggal, jenis, cabang pemilik, asal, tujuan, kendaraan, kurir dan vendor. Manifest dibuat berstatus Draft. Di detail manifest, ketik nomor AWB lalu Tambahkan. Satu AWB hanya boleh di satu manifest aktif; total koli/berat/volume dihitung otomatis. Tab Transit (Cek Transit) menampilkan kolom Transit1 sampai Transit5, tab Inbound (Cek Inbound) satu kolom Transit berisi rute transit; kolom Kendaraan dan Driver (kurir manifest) tampil di semua tab. Daftar Manifest juga punya kolom Tot. Biaya (Rp., jumlah Grand Total AWB aktif; Tidak tersedia bila ada AWB tanpa biaya) dan Keberangkatan (tanggal manifest pertama kali In Transit), seperti Print Manifest di aplikasi lama.",
     href: "/manifest",
   },
   {
@@ -602,7 +602,7 @@ export const helpEntries: HelpEntry[] = [
       "bukti terima",
     ],
     answer:
-      "Di detail manifest, bagian Lembar Pengantaran: klik Buat DRS (satu DRS per manifest). Lalu di tabel AWB pilih hasil antar (Terkirim, Gagal, Retur) dan nama penerima, klik Simpan. Foto bukti terima (opsional) diunggah di detail AWB, bagian Bukti Terima (POD): pilih foto atau buka kamera, foto dikompres ke WebP lalu disimpan di Cloudinary; foto yang sudah ada tidak bisa diganti. Konfirmasi DITERIMA/RETUR lewat Scan AWB otomatis mengisi hasil antar di DRS yang sama. Cetak manifest/DRS memuat barcode dan QR. Terkirim mengubah status AWB menjadi Delivered; Terkirim dan Retur bersifat final.",
+      "Di detail manifest, bagian Lembar Pengantaran: klik Buat DRS (satu DRS per manifest). Lalu di tabel AWB pilih hasil antar (Terkirim, Gagal, Retur) dan nama penerima, klik Simpan. Foto bukti terima (opsional) diunggah di detail AWB, bagian Bukti Terima (POD): pilih foto atau buka kamera, foto dikompres ke WebP lalu disimpan di Cloudinary; foto yang sudah ada tidak bisa diganti. Konfirmasi DITERIMA/RETUR lewat Scan AWB otomatis mengisi hasil antar di DRS yang sama. Cetak manifest/DRS memuat barcode dan QR. Terkirim mengubah status AWB menjadi Delivered; Terkirim dan Retur bersifat final. Tambah DRS di Kurir Kota seperti aplikasi lama: DRS No., Tanggal, Kurir, Driver, Nopol, Status (Tujuan = diantar ke penerima, Agent = diserahkan ke agen; bila Agent, pilih Agen) dan Keterangan. Daftar DRS memuat Status (Tujuan/Agent) dan Create DRS (pembuat DRS).",
 
     href: "/manifest",
   },
@@ -619,7 +619,7 @@ export const helpEntries: HelpEntry[] = [
       "marketing",
     ],
     answer:
-      "Modul > Pemasaran/Penjualan. Tab Customer dan Penerima: cari, tambah (klik + Tambah), ubah dan hapus. Isian WA Notif (Aktif/Nonaktif) menentukan apakah customer itu boleh menerima notifikasi WhatsApp; default Nonaktif. Pengguna cabang hanya bisa mengubah data cabangnya sendiri; data 'Semua cabang' hanya bisa dibuat admin. Data yang dihapus tetap tercatat di AWB lama.",
+      "Modul > Pemasaran/Penjualan. Tab Customer dan Penerima: cari, tambah (klik + Tambah), ubah dan hapus. Form Customer seperti aplikasi lama, dengan tiga bagian. Data Customer: Nama, Alamat, Kabupaten, No. Telp, Fax, Nama Kontak, Email, Marketing, Cabang, Term, POD (Not Required/Required), Jenis Biaya, Status (ON/OFF) dan WA Notif (ON/OFF; ON = customer itu boleh menerima notifikasi WhatsApp, default OFF). NPWP: NPWP, Nama NPWP, Alamat 1 dan 2, Kota, Kode Pos. Data Account: Akun (kosongkan, otomatis CUST + id 4 digit, misalnya CUST0005), Debit Account dan Credit Account (dari daftar Perkiraan aktif) dan Max Debt (batas piutang Rp; kosong = tanpa batas; baru dicatat, belum memblokir AWB). Status OFF menyembunyikan customer dari pilihan Customer di Booking dan Entry AWB; AWB lama tetap memakai customer itu. Daftar Customer: Cust. ID, Nama, Akun, No. Telp, Nama Kontak, Marketing, Cabang, Status. Form Penerima: Nama, Alamat 1 dan 2, Kabupaten, No. Telp, Fax, PIC, Email, Customer, Cabang dan Status (ON/OFF); penerima OFF tidak muncul di pilihan Penerima. Pengguna cabang hanya bisa mengubah data cabangnya sendiri; data 'Semua cabang' hanya bisa dibuat admin. Data yang dihapus tetap tercatat di AWB lama.",
     href: "/marketing",
   },
   {

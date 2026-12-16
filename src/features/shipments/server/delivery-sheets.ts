@@ -446,6 +446,7 @@ export async function listStandaloneDeliverySheets(
         driver: { select: { name: true } },
         vehicle: { select: { licensePlate: true } },
         agent: { select: { name: true } },
+        createdBy: { select: { name: true } },
         items: {
           where: { deletedAt: null },
           select: {
@@ -469,6 +470,7 @@ export async function listStandaloneDeliverySheets(
       driver: row.driver?.name ?? null,
       vehicle: row.vehicle?.licensePlate ?? null,
       agent: row.agent?.name ?? null,
+      createdBy: row.createdBy?.name ?? null,
       remarks: row.remarks,
       ...sheetTotals(row.items),
     })),

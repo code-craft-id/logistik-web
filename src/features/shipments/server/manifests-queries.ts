@@ -8,7 +8,7 @@ import {
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
-import { nextManifestStatuses } from "../manifest-status";
+import { MANIFEST_STATUS, nextManifestStatuses } from "../manifest-status";
 import { firstTransitScans } from "./manifest-scan";
 
 export const MANIFEST_PAGE_SIZE = 25;
@@ -38,6 +38,7 @@ type TotalRow = {
   koli: number | null;
   kilo: string | null;
   volume: string | null;
+  biaya: string | null;
 };
 /**
  * Active-item totals for many manifests in one aggregate query (no per-row
@@ -50,7 +51,8 @@ async function manifestTotals(manifestIds: number[]) {
            count(*)::int AS awb,
            CASE WHEN count(t.koli) = count(*) THEN COALESCE(sum(t.koli), 0)::int END AS koli,
            CASE WHEN count(t.kilo) = count(*) THEN COALESCE(sum(t.kilo), 0)::text END AS kilo,
-           CASE WHEN count(t.volume) = count(*) THEN COALESCE(sum(t.volume), 0)::text END AS volume
+           CASE WHEN count(t.volume) = count(*) THEN COALESCE(sum(t.volume), 0)::text END AS volume,
+           CASE WHEN count(t.biaya) = count(*) THEN COALESCE(sum(t.biaya), 0)::text END AS biaya
     FROM manifest_items mi
     JOIN transactions t ON t.id = mi.transaction_id
     WHERE mi.manifest_id IN (${Prisma.join(manifestIds)})
@@ -58,7 +60,25 @@ async function manifestTotals(manifestIds: number[]) {
     GROUP BY mi.manifest_id`;
   return new Map(rows.map((row) => [row.manifestId, row]));
 }
-const noItems = { awb: 0, koli: 0, kilo: "0", volume: "0" };
+const noItems = { awb: 0, koli: 0, kilo: "0", volume: "0", biaya: "0" };
+
+/** Keberangkatan: when each manifest first moved to In Transit. */
+async function departures(manifestIds: number[]) {
+  if (!manifestIds.length) return new Map<number, Date>();
+  const rows = await prisma.manifestStatusHistory.groupBy({
+    by: ["manifestId"],
+    where: {
+      manifestId: { in: manifestIds },
+      newStatus: MANIFEST_STATUS.IN_TRANSIT,
+    },
+    _min: { changedAt: true },
+  });
+  return new Map(
+    rows
+      .filter((r) => r._min.changedAt)
+      .map((r) => [r.manifestId, r._min.changedAt as Date]),
+  );
+}
 const trim = (value: string | null) =>
   value === null ? null : new Prisma.Decimal(value).toString();
 
@@ -152,13 +172,14 @@ export async function listManifests(
   const branchIds = [
     ...new Set(rows.flatMap((r) => [r.originBranchId, r.destinationBranchId])),
   ].filter((v): v is number => v !== null);
-  const [branches, sums, transitScans] = await Promise.all([
+  const [branches, sums, transitScans, departed] = await Promise.all([
     prisma.branch.findMany({
       where: { id: { in: branchIds } },
       select: { id: true, name: true },
     }),
     manifestTotals(rows.map((r) => r.id)),
     firstTransitScans(rows.map((r) => r.id)),
+    departures(rows.map((r) => r.id)),
   ]);
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   return {
@@ -188,6 +209,10 @@ export async function listManifests(
         /** First transit koli scan (provider User Transit / Transit Date). */
         transitUser: transitScans.get(row.id)?.user ?? null,
         transitDate: firstTransit ? businessDateString(firstTransit.at) : null,
+        /** Keberangkatan as on the provider's Print Manifest list. */
+        departedAt: departed.has(row.id)
+          ? businessDateString(departed.get(row.id) as Date)
+          : null,
         /** Transit1..Transit5 as on the provider's Cek Transit list. */
         transits: [
           row.transit1,
@@ -204,6 +229,7 @@ export async function listManifests(
                 koli: sum.koli,
                 kilo: trim(sum.kilo),
                 volume: trim(sum.volume),
+                biaya: trim(sum.biaya),
               }
             : noItems;
         })(),

@@ -51,6 +51,17 @@ model Customer {
   /// Provider "WA Notif" on/off per customer (OBSERVED, owner decision D-37).
   /// true = automatic WhatsApp notifications are sent for this customer AWBs.
   whatsAppNotificationEnabled Boolean?                       @map("whatsapp_notification_enabled")
+  /// Provider Status ON/OFF (OBSERVED 2026-12-16): OFF hides the customer
+  /// from the Booking/AWB customer picker; old documents keep it.
+  status                      RecordStatus                   @default(ACTIVE)
+  /// Provider Data Account tab: Akun (auto CUSTnnnn), Debit/Credit Account
+  /// from the live chart of accounts, and Max Debt (credit limit, Rp).
+  accountCode                 String?                        @map("account_code") @db.VarChar(30)
+  maxDebt                     Decimal?                       @map("max_debt") @db.Decimal(18, 2)
+  debitFinAccountId           Int?                           @map("debit_fin_account_id")
+  debitFinAccount             FinAccount?                    @relation("CustomerDebitFinAccount", fields: [debitFinAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creditFinAccountId          Int?                           @map("credit_fin_account_id")
+  creditFinAccount            FinAccount?                    @relation("CustomerCreditFinAccount", fields: [creditFinAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   consignees                  Consignee[]
   taxProfile                  CustomerTaxProfile?
   accounting                  CustomerAccounting?
@@ -67,6 +78,9 @@ model Customer {
   @@index([termId])
   @@index([costTypeId])
   @@index([name])
+  @@index([status])
+  @@index([debitFinAccountId])
+  @@index([creditFinAccountId])
   @@map("customers")
 }
 

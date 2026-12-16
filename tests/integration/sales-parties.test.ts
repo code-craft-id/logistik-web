@@ -74,6 +74,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.transaction.deleteMany({ where: { awbNo: { startsWith: tag } } });
   await db.consignee.deleteMany({ where: { name: { startsWith: tag } } });
+  await db.customerTaxProfile.deleteMany({
+    where: { customer: { name: { startsWith: tag } } },
+  });
   await db.customer.deleteMany({ where: { name: { startsWith: tag } } });
   await db.branch.deleteMany({ where: { id: { in: [ids.a, ids.b] } } });
   await db.office.deleteMany({ where: { id: ids.office } });
@@ -113,6 +116,126 @@ describe("customer and consignee maintenance", () => {
     expect(
       (await db.customer.findUnique({ where: { id: created.id } }))?.deletedAt,
     ).not.toBeNull();
+  });
+
+  it("saves the provider form fields: Kabupaten, POD, Status, NPWP and Data Account", async () => {
+    const me = actor([ids.a]);
+    const regency = await db.regency.create({
+      data: { name: `${tag} Kab`, status: "ACTIVE" },
+    });
+    try {
+      const created = await parties.saveParty(me, "customer", {
+        name: `${tag} Lengkap`,
+        branchId: String(ids.a),
+        regencyId: String(regency.id),
+        fax: "021-1",
+        podRequired: "1",
+        status: "INACTIVE",
+        taxNumber: "01.234.567.8-901.000",
+        taxName: "PT Lengkap",
+        taxCity: "Jakarta",
+        accountCode: "",
+        maxDebt: "1.500.000",
+      });
+      const stored = await db.customer.findUniqueOrThrow({
+        where: { id: created.id },
+        include: { taxProfile: true },
+      });
+      expect(stored).toMatchObject({
+        regencyId: regency.id,
+        fax: "021-1",
+        podRequired: true,
+        status: "INACTIVE",
+        accountCode: parties.customerAccountCode(created.id),
+      });
+      expect(stored.maxDebt?.toString()).toBe("1500000");
+      expect(stored.taxProfile).toMatchObject({
+        taxNumber: "01.234.567.8-901.000",
+        registeredName: "PT Lengkap",
+        city: "Jakarta",
+      });
+      const row = (
+        await parties.listParties(me, "customer", { search: `${tag} Lengkap` })
+      ).items[0];
+      expect(row?.columns).toEqual([
+        String(created.id),
+        `${tag} Lengkap`,
+        parties.customerAccountCode(created.id),
+        null,
+        null,
+        null,
+        `${tag}A`,
+        "OFF",
+      ]);
+      // An update that leaves the NPWP tab out keeps the stored NPWP.
+      await parties.saveParty(
+        me,
+        "customer",
+        { name: `${tag} Lengkap`, branchId: String(ids.a) },
+        created.id,
+      );
+      expect(
+        (
+          await db.customerTaxProfile.findUniqueOrThrow({
+            where: { customerId: created.id },
+          })
+        ).taxNumber,
+      ).toBe("01.234.567.8-901.000");
+      await expect(
+        parties.saveParty(me, "customer", {
+          name: `${tag} Salah`,
+          branchId: String(ids.a),
+          maxDebt: "abc",
+        }),
+      ).rejects.toThrow();
+
+      const consignee = await parties.saveParty(me, "consignee", {
+        name: `${tag} Penerima Lengkap`,
+        address1: "Jl. Satu",
+        address2: "Blok B",
+        regencyId: String(regency.id),
+        fax: "021-2",
+        email: "penerima@example.com",
+        branchId: String(ids.a),
+        status: "INACTIVE",
+      });
+      expect(
+        await db.consignee.findUniqueOrThrow({ where: { id: consignee.id } }),
+      ).toMatchObject({
+        address2: "Blok B",
+        regencyId: regency.id,
+        fax: "021-2",
+        email: "penerima@example.com",
+        status: "INACTIVE",
+      });
+      expect(
+        (
+          await parties.listParties(me, "consignee", {
+            search: `${tag} Penerima Lengkap`,
+          })
+        ).items[0]?.columns,
+      ).toEqual([
+        `${tag} Penerima Lengkap`,
+        "Jl. Satu, Blok B",
+        `${tag} Kab`,
+        null,
+        null,
+        null,
+        `${tag}A`,
+        "OFF",
+      ]);
+    } finally {
+      await db.consignee.deleteMany({
+        where: { name: { startsWith: `${tag} Penerima Lengkap` } },
+      });
+      await db.customerTaxProfile.deleteMany({
+        where: { customer: { name: { startsWith: tag } } },
+      });
+      await db.customer.deleteMany({
+        where: { name: { startsWith: `${tag} Lengkap` } },
+      });
+      await db.regency.delete({ where: { id: regency.id } });
+    }
   });
 
   it("denies other branches and requires an owned branch for non-admins", async () => {
