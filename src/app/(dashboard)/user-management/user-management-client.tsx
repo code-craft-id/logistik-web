@@ -717,7 +717,7 @@ export function UserManagementPageClient({
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent onCloseAutoFocus={restoreFocus} className="max-w-2xl">
+        <DialogContent onCloseAutoFocus={restoreFocus} className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {editingUser ? "Edit User" : "Tambah User"}
@@ -729,9 +729,12 @@ export function UserManagementPageClient({
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} noValidate>
-            <div className="space-y-4 py-4">
+            <div className="grid gap-4 py-4 md:grid-cols-2">
               {formError && (
-                <div className="text-sm text-destructive" role="alert">
+                <div
+                  className="text-sm text-destructive md:col-span-2"
+                  role="alert"
+                >
                   {formError}
                 </div>
               )}
@@ -752,43 +755,41 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
               </FormField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField
+              <FormField
+                id="firstName"
+                label="Nama Depan"
+                error={fieldErrors.firstName}
+              >
+                <Input
                   id="firstName"
-                  label="Nama Depan"
-                  error={fieldErrors.firstName}
-                >
-                  <Input
-                    id="firstName"
-                    aria-invalid={!!fieldErrors.firstName}
-                    value={formData.firstName}
-                    onChange={(e) =>
-                      setFormData({ ...formData, firstName: e.target.value })
-                    }
-                    placeholder="First Name"
-                    maxLength={100}
-                    required
-                    disabled={submitting}
-                  />
-                </FormField>
-                <FormField
+                  aria-invalid={!!fieldErrors.firstName}
+                  value={formData.firstName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, firstName: e.target.value })
+                  }
+                  placeholder="First Name"
+                  maxLength={100}
+                  required
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField
+                id="lastName"
+                label="Nama Belakang (tidak wajib)"
+                error={fieldErrors.lastName}
+              >
+                <Input
                   id="lastName"
-                  label="Nama Belakang (tidak wajib)"
-                  error={fieldErrors.lastName}
-                >
-                  <Input
-                    id="lastName"
-                    aria-invalid={!!fieldErrors.lastName}
-                    value={formData.lastName}
-                    onChange={(e) =>
-                      setFormData({ ...formData, lastName: e.target.value })
-                    }
-                    placeholder="Last Name"
-                    maxLength={100}
-                    disabled={submitting}
-                  />
-                </FormField>
-              </div>
+                  aria-invalid={!!fieldErrors.lastName}
+                  value={formData.lastName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, lastName: e.target.value })
+                  }
+                  placeholder="Last Name"
+                  maxLength={100}
+                  disabled={submitting}
+                />
+              </FormField>
               <FormField
                 id="username"
                 label="Username"
@@ -815,11 +816,7 @@ export function UserManagementPageClient({
               <FormField
                 id="password"
                 error={fieldErrors.password}
-                label={
-                  editingUser
-                    ? "Password Baru (kosongkan jika tidak diubah)"
-                    : "Password"
-                }
+                label={editingUser ? "Password Baru" : "Password"}
               >
                 <div className="relative">
                   <Input
@@ -912,7 +909,6 @@ export function UserManagementPageClient({
                 id="photo"
                 label="Foto (tidak wajib)"
                 error={fieldErrors.photo}
-                hint="JPG, PNG atau WebP. Foto dikecilkan otomatis sebelum diunggah."
               >
                 <div className="flex flex-wrap items-center gap-3">
                   {editingUser?.image && !removePhoto && !photoFile && (
@@ -946,11 +942,7 @@ export function UserManagementPageClient({
                   )}
                 </div>
               </FormField>
-              <FormField
-                id="groupId"
-                label="Grup User"
-                hint="Hak akses user mengikuti izin grup ini. Grup dapat diganti kapan saja oleh pengelola yang berwenang."
-              >
+              <FormField id="groupId" label="Grup User">
                 <SearchSelect
                   id="groupId"
                   label="Grup User"
@@ -977,32 +969,12 @@ export function UserManagementPageClient({
               </FormField>
               {(
                 [
-                  [
-                    "customerId",
-                    "Customer",
-                    customerOptions,
-                    "Untuk akun milik pelanggan, misalnya grup CUSTOMER.",
-                  ],
-                  [
-                    "vendorId",
-                    "Vendor",
-                    vendorOptions,
-                    "Untuk akun milik vendor, misalnya grup VENDOR.",
-                  ],
-                  [
-                    "marketingPersonId",
-                    "Marketing",
-                    marketingOptions,
-                    "Untuk akun milik orang marketing dari Master Pemasaran.",
-                  ],
+                  ["customerId", "Customer", customerOptions],
+                  ["vendorId", "Vendor", vendorOptions],
+                  ["marketingPersonId", "Marketing", marketingOptions],
                 ] as const
-              ).map(([key, label, options, hint]) => (
-                <FormField
-                  key={key}
-                  id={key}
-                  label={`${label} (tidak wajib)`}
-                  hint={`${hint} Hanya penanda, tidak mengubah hak akses.`}
-                >
+              ).map(([key, label, options]) => (
+                <FormField key={key} id={key} label={`${label} (tidak wajib)`}>
                   <SearchSelect
                     id={key}
                     label={label}
@@ -1034,7 +1006,6 @@ export function UserManagementPageClient({
                 id="level"
                 label="Level (tidak wajib)"
                 error={fieldErrors.level}
-                hint="Dicatat seperti web asli. Akses tetap mengikuti Grup User dan Cabang yang diizinkan."
               >
                 <Select
                   value={formData.level || "none"}
@@ -1058,11 +1029,7 @@ export function UserManagementPageClient({
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField
-                id="courierId"
-                label="Kurir (tidak wajib)"
-                hint="Tautkan akun ini ke satu data kurir dari Master Kurir, misalnya untuk akun grup COURIER. Satu kurir hanya bisa ditautkan ke satu akun. Kosongkan bila tidak perlu."
-              >
+              <FormField id="courierId" label="Kurir (tidak wajib)">
                 <SearchSelect
                   id="courierId"
                   label="Kurir"
@@ -1105,14 +1072,12 @@ export function UserManagementPageClient({
                   </SelectContent>
                 </Select>
               </FormField>
-              <fieldset className="min-w-0 space-y-3 rounded-md border p-3">
+              <fieldset className="min-w-0 space-y-3 rounded-md border p-3 md:col-span-2">
                 <legend className="px-1 text-sm font-medium">
                   Cabang yang diizinkan
                 </legend>
                 <p className="text-sm text-muted-foreground">
-                  Bisa memilih lebih dari satu. Kosong berarti tidak mendapat
-                  akses data cabang; hanya grup dengan izin Administrator yang
-                  memiliki akses penuh.
+                  Boleh lebih dari satu. Kosong berarti tanpa akses data cabang.
                 </p>
                 <Input
                   aria-label="Cari cabang penugasan"
@@ -1124,8 +1089,7 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
                 <p className="text-sm text-muted-foreground">
-                  {formData.branchIds.length} cabang dipilih. Pilihan tetap
-                  tersimpan saat berpindah halaman.
+                  {formData.branchIds.length} cabang dipilih.
                 </p>
                 <fieldset className="flex min-w-0 flex-wrap gap-2">
                   <legend className="sr-only">Cabang terpilih</legend>

@@ -215,7 +215,10 @@ Sistem Setting > **Manajemen User** (`/user-management`) Tambah and Edit forms
 follow the provider's Tambah User Management form, in its order: Code Initial,
 Nama Depan, Nama Belakang, Username, Password, Konfirmasi Password, Email,
 Foto, Grup User, Customer, Vendor, Marketing, Level, Kurir, Status (aktif),
-then the allowed branches (Cabang yang diizinkan).
+then the allowed branches (Cabang yang diizinkan). On desktop (`md` and up)
+the fields sit two per row in a wider dialog; on a phone they stay in one
+column. The form keeps help text short: optional fields say "(tidak wajib)" in
+the label instead of a sentence under the input.
 
 - **Required:** Nama Depan, Username, Email, Grup User and, when adding, Password
   with a matching Konfirmasi Password. Everything else is optional.

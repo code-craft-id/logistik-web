@@ -362,6 +362,12 @@ describe("existing identity frontend wired to persistent data", () => {
     ].map((label) => text.indexOf(label));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Two inputs per row on desktop, one column on mobile, no long help text.
+    const grid = host.ownerDocument.querySelector('[role="dialog"] form > div');
+    expect(grid?.className).toContain("md:grid-cols-2");
+    expect(grid?.className).not.toMatch(/(^|\s)grid-cols-2/);
+    expect(text).not.toContain("Hanya penanda");
+    expect(text).not.toContain("Tautkan akun ini");
     const type = async (id: string, value: string) => {
       const input = document.querySelector<HTMLInputElement>(`input#${id}`);
       if (!input) throw new Error(`Missing input ${id}`);
