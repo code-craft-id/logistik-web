@@ -16,11 +16,15 @@ import { currentIdentity } from "@/features/identity/server/context";
 import {
   AssignAwbForm,
   DeliverySheetForm,
+  ManifestStatusActions,
   OutcomeForm,
 } from "@/features/shipments/components/manifest-forms";
 import { getManifest } from "@/features/shipments/server/manifests-queries";
 import { requirePagePermission } from "@/lib/auth/page-access";
-import { businessDateString } from "@/lib/date/business-date";
+import {
+  businessDateString,
+  businessDateTimeString,
+} from "@/lib/date/business-date";
 
 export const metadata: Metadata = { title: "Detail Manifest" };
 
@@ -63,8 +67,9 @@ export default async function Page({
     ["Tot. Berat (kg)", manifest.kilo],
     ["Tot. Volume", manifest.volume],
   ];
-  const canAssign =
-    manifest.assignable && permits(current.actor, "update", "manifest");
+  const canUpdate = permits(current.actor, "update", "manifest");
+  const canAssign = manifest.addable && canUpdate;
+  const canMove = canUpdate && manifest.nextStatuses.length > 0;
   const canCreateDrs =
     !manifest.deliverySheet &&
     manifest.assignable &&
@@ -120,6 +125,52 @@ export default async function Page({
             </div>
           ))}
         </dl>
+      </section>
+      <section
+        aria-label="Status manifest"
+        className="space-y-3 rounded-lg border bg-background p-4 sm:p-6"
+      >
+        <h2 className="font-semibold">Status manifest: {manifest.status}</h2>
+        <p className="text-sm text-muted-foreground">
+          Alur: Draft, Loaded, In Transit, Arrived, lalu Closed.
+          {manifest.status === "Draft" &&
+            " Scan transit dan inbound baru bisa dipakai setelah manifest dimuat."}
+        </p>
+        {canMove ? (
+          <ManifestStatusActions
+            manifestId={manifest.id}
+            status={manifest.status}
+            next={manifest.nextStatuses}
+          />
+        ) : manifest.nextStatuses.length === 0 ? (
+          <p className="text-sm">Manifest sudah ditutup.</p>
+        ) : null}
+        {manifest.statusHistory.length > 0 && (
+          <div className="overflow-x-auto">
+            <Table className="min-w-[32rem]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Waktu</TableHead>
+                  <TableHead>Dari</TableHead>
+                  <TableHead>Ke</TableHead>
+                  <TableHead>Oleh</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {manifest.statusHistory.map((h) => (
+                  <TableRow key={h.id}>
+                    <TableCell className="tabular-nums">
+                      {businessDateTimeString(h.changedAt)}
+                    </TableCell>
+                    <TableCell>{h.priorStatus ?? "—"}</TableCell>
+                    <TableCell>{h.newStatus}</TableCell>
+                    <TableCell>{h.actor ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </section>
       {canAssign && (
         <section

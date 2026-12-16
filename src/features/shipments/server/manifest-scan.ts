@@ -208,7 +208,9 @@ export async function scanKoli(
   const manifest = await loadManifest(manifestId);
   if (!manifest) throw new ModulError("Manifest tidak ditemukan.");
   if (manifest.status === "Draft")
-    throw new ModulError("Manifest masih Draft; belum bisa di-scan.");
+    throw new ModulError(
+      "Manifest masih Draft; ubah status ke Loaded dulu di halaman manifest.",
+    );
   const where = await scanBranch(actor, manifest, kind);
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`manifest-scan:${manifestId}:${kind}`}))`;

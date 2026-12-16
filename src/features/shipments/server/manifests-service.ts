@@ -179,7 +179,9 @@ export async function assignTransactionToManifest(
     if (!permitsBranch(actor, manifest.branchId)) {
       throw new IdentityError("FORBIDDEN_BRANCH", 403);
     }
-    if (manifest.status === "Closed") {
+    // AWBs are added while the manifest is Draft; from Loaded on its
+    // contents are locked (Pindah Manifest at a transit branch aside).
+    if (manifest.status !== "Draft") {
       throw new Error("MANIFEST_NOT_ASSIGNABLE");
     }
 

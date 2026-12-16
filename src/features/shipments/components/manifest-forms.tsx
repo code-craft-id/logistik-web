@@ -2,16 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { useConfirm } from "@/components/patterns/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { ComboSelect } from "@/components/ui/combo-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   assignAwbFormAction,
+  changeManifestStatusFormAction,
   createDeliverySheetFormAction,
   createManifestFormAction,
   recordOutcomeFormAction,
 } from "../manifest-form-actions";
+
+import {
+  MANIFEST_STATUS,
+  MANIFEST_STATUS_ACTION,
+  type ManifestStatus,
+} from "../manifest-status";
 
 type Option = { id: number; name: string };
 const select =
@@ -322,5 +330,79 @@ export function OutcomeForm({
         </span>
       )}
     </form>
+  );
+}
+
+const STATUS_HINT: Partial<Record<ManifestStatus, string>> = {
+  [MANIFEST_STATUS.LOADED]:
+    "Paket sudah dimuat ke kendaraan. Setelah ini AWB tidak bisa ditambah lagi ke manifest.",
+  [MANIFEST_STATUS.IN_TRANSIT]:
+    "Kendaraan berangkat. Semua AWB aktif di manifest ini ikut naik ke In Transit, dan scan transit mulai bisa dipakai.",
+  [MANIFEST_STATUS.ARRIVED]:
+    "Kendaraan sudah tiba di cabang tujuan. Lanjutkan dengan scan inbound untuk mencocokkan koli.",
+  [MANIFEST_STATUS.DELIVERED]:
+    "Paket di manifest ini sudah diantar ke penerima.",
+  [MANIFEST_STATUS.CLOSED]:
+    "Semua AWB sudah diterima atau dipindah. Manifest yang ditutup tidak bisa diubah lagi.",
+};
+
+/** Buttons that move the manifest to its next status, each asking first. */
+export function ManifestStatusActions({
+  manifestId,
+  status,
+  next,
+}: {
+  manifestId: number;
+  status: string;
+  next: ManifestStatus[];
+}) {
+  const router = useRouter();
+  const { confirm, dialog } = useConfirm();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {next.map((target) => (
+          <Button
+            key={target}
+            type="button"
+            disabled={pending}
+            variant={target === MANIFEST_STATUS.CLOSED ? "outline" : "default"}
+            className="min-h-11"
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Ubah status manifest ke ${target}?`,
+                description: STATUS_HINT[target],
+                confirmLabel: `Ya, ubah ke ${target}`,
+                destructive: false,
+              });
+              if (!ok) return;
+              const data = new FormData();
+              data.set("manifestId", String(manifestId));
+              data.set("status", target);
+              data.set("expectedStatus", status);
+              setError(null);
+              setDone(null);
+              start(async () => {
+                const result = await changeManifestStatusFormAction(data);
+                if (result.ok) {
+                  setDone(result.message);
+                  router.refresh();
+                } else setError(result.message);
+              });
+            }}
+          >
+            {pending ? "Menyimpan…" : MANIFEST_STATUS_ACTION[target]}
+          </Button>
+        ))}
+      </div>
+      <Feedback error={error} />
+      {done && (
+        <output className="block text-sm text-muted-foreground">{done}</output>
+      )}
+      {dialog}
+    </div>
   );
 }

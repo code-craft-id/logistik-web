@@ -87,6 +87,30 @@ Primitives live in `src/components/ui/`, shared compositions in
 Follow `DESIGN.md`; read the installed Next.js guides in
 `node_modules/next/dist/docs/` before implementation.
 
+## Manifest status flow
+
+On `/manifest/[id]`, staff with `manifest:update` move a manifest one step at a
+time with the status buttons (rules in
+`src/features/shipments/manifest-status.ts`, service
+`src/features/shipments/server/manifest-status-service.ts`):
+
+1. **Draft:** the manifest is created and AWBs are added.
+2. **Loaded:** goods are on the vehicle; needs at least one AWB and locks the
+   contents (no more AWBs can be added).
+3. **In Transit:** the vehicle departs. Every active AWB on the manifest moves
+   from Open or Returned to In Transit with its own status history
+   (`MANIFEST_DEPARTED <manifest no.>`); Delivered or Cancelled AWBs are left
+   as they are and listed in the result. Transit and inbound scans need the
+   manifest to be past Draft.
+4. **Arrived:** the destination branch marks arrival, then scans inbound.
+5. **Delivered** (optional) and **Closed:** the manifest is finished.
+
+Loaded and In Transit are done by the owner or origin branch; Arrived,
+Delivered and Closed by the owner or destination branch. Each change is one
+database transaction that locks the manifest, refuses skipped or stale steps,
+and writes `manifest_status_history` (actor, time, prior and new status),
+shown on the manifest page.
+
 ## Branch WhatsApp gateway
 
 Office > Perusahaan > WA Notifikasi now includes a branch setup inventory after

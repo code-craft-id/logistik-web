@@ -105,6 +105,8 @@ describe("SCH-01 preservation and adapter contract", () => {
           "ManifestItem",
           "DeliverySheetItem",
           "TransactionStatusHistory",
+          // Immutable manifest status log, like TransactionStatusHistory.
+          "ManifestStatusHistory",
           "DeliverySheet",
           // D-37: one template row per kind is edited in place (switched off,
           // never deleted); the outbox is a delivery log.

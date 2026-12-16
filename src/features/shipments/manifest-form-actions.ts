@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { IdentityError } from "@/features/identity/server/access";
 import { currentIdentity } from "@/features/identity/server/context";
+import { ModulError } from "@/features/modul/server/common";
 import { requirePermission } from "@/lib/auth/session";
 import {
   cloudinaryConfigured,
@@ -18,6 +19,7 @@ import {
   deliveryOutcomeSchema,
 } from "./manifests-schemas";
 import { createDeliverySheet } from "./server/delivery-sheets";
+import { changeManifestStatus } from "./server/manifest-status-service";
 import { findAssignableTransaction } from "./server/manifests-queries";
 import {
   assertDeliveryPhotoAllowed,
@@ -66,7 +68,11 @@ function failure(e: unknown): ManifestFormResult {
           "AWB ini pernah dimanifest lalu dilepas; manifest ulang belum diizinkan (D-08).",
       };
     if (e.message === "MANIFEST_NOT_ASSIGNABLE")
-      return { ok: false, message: "Manifest sudah ditutup." };
+      return {
+        ok: false,
+        message:
+          "Manifest sudah dimuat atau ditutup; AWB hanya bisa ditambah saat Draft.",
+      };
   }
   return {
     ok: false,
@@ -270,4 +276,49 @@ export async function attachDeliveryPhotoFormAction(
 /** Whether photo upload is configured (no secrets exposed). */
 export async function photoUploadEnabledAction() {
   return cloudinaryConfigured();
+}
+
+export type ManifestStatusResult = { ok: boolean; message: string };
+
+/** Move a manifest to its next status (Loaded, In Transit, Arrived, ...). */
+export async function changeManifestStatusFormAction(
+  formData: FormData,
+): Promise<ManifestStatusResult> {
+  const manifestId = Number(formData.get("manifestId"));
+  try {
+    await requirePermission("update", "manifest");
+    const current = await currentIdentity();
+    if (!current) throw new IdentityError("UNAUTHENTICATED", 401);
+    const r = await changeManifestStatus(
+      current.actor,
+      manifestId,
+      String(formData.get("status") ?? ""),
+      String(formData.get("expectedStatus") ?? ""),
+    );
+    revalidatePath(`/manifest/${manifestId}`);
+    revalidatePath("/manifest");
+    const parts = [`Manifest ${r.manifestNo} sekarang ${r.status}.`];
+    if (r.awbInTransit)
+      parts.push(`${r.awbInTransit} AWB dinaikkan ke In Transit.`);
+    if (r.awbSkipped.length)
+      parts.push(
+        `Tidak diubah: ${r.awbSkipped.map((a) => `${a.awbNo} (${a.status})`).join(", ")}.`,
+      );
+    return { ok: true, message: parts.join(" ") };
+  } catch (e) {
+    if (e instanceof ModulError) return { ok: false, message: e.message };
+    if (
+      e instanceof IdentityError &&
+      e.code === "FORBIDDEN_BRANCH" &&
+      e.message !== "FORBIDDEN_BRANCH"
+    )
+      return { ok: false, message: e.message };
+    if (e instanceof IdentityError && e.code === "FORBIDDEN")
+      return {
+        ok: false,
+        message: "Grup Anda belum punya hak Manifest: ubah.",
+      };
+    const result = failure(e);
+    return { ok: false, message: result.ok ? "" : result.message };
+  }
 }

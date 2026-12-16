@@ -336,6 +336,26 @@ model TransactionStatusHistory {
   @@map("transaction_status_history")
 }
 
+/// Immutable manifest status changes (Draft, Loaded, In Transit, Arrived,
+/// Delivered, Closed), written by changeManifestStatus inside the same
+/// database transaction as the status update.
+model ManifestStatusHistory {
+  id          Int      @id @default(autoincrement())
+  manifestId  Int      @map("manifest_id")
+  manifest    Manifest @relation(fields: [manifestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  priorStatus String?  @map("prior_status") @db.VarChar(30)
+  newStatus   String   @map("new_status") @db.VarChar(30)
+  actorId     Int?     @map("actor_id")
+  actor       User?    @relation("ManifestStatusChangedBy", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  changedAt   DateTime @default(now()) @map("changed_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([manifestId])
+  @@index([changedAt])
+  @@map("manifest_status_history")
+}
+
 /// Manifest - OBSERVED structure partially, D-08 rules TBD.
 /// Supports outbound/transit/inbound concepts via type/routes tracked flexibly.
 model Manifest {
@@ -371,6 +391,7 @@ model Manifest {
 
   itemsMovedTo   ManifestItem[] @relation("ManifestItemMovedTo")
   itemsMovedFrom ManifestItem[] @relation("ManifestItemMovedFrom")
+  statusHistory  ManifestStatusHistory[]
 
   @@index([branchId])
   @@index([originBranchId])

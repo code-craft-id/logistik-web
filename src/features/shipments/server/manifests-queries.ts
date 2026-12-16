@@ -8,6 +8,7 @@ import {
 import { businessDateString } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+import { nextManifestStatuses } from "../manifest-status";
 import { firstTransitScans } from "./manifest-scan";
 
 export const MANIFEST_PAGE_SIZE = 25;
@@ -220,6 +221,17 @@ export async function getManifest(actor: AccessActor, id: number) {
       courier: { select: { name: true } },
       vendor: { select: { name: true } },
       createdBy: { select: { name: true } },
+      statusHistory: {
+        orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+        take: 50,
+        select: {
+          id: true,
+          priorStatus: true,
+          newStatus: true,
+          changedAt: true,
+          actor: { select: { name: true } },
+        },
+      },
       deliverySheet: {
         select: {
           id: true,
@@ -299,7 +311,18 @@ export async function getManifest(actor: AccessActor, id: number) {
       row.transit4,
       row.transit5,
     ].filter((v): v is string => !!v),
+    /** DRS can still be made until the manifest is closed. */
     assignable: row.status !== "Closed",
+    /** AWBs are added only while Draft; Loaded locks the contents. */
+    addable: row.status === "Draft",
+    nextStatuses: nextManifestStatuses(row.status),
+    statusHistory: row.statusHistory.map((h) => ({
+      id: h.id,
+      priorStatus: h.priorStatus,
+      newStatus: h.newStatus,
+      changedAt: h.changedAt,
+      actor: h.actor?.name ?? null,
+    })),
     ...totals(row.items),
     items: row.items.map((item) => {
       const outcome = row.deliverySheet?.items.find(
