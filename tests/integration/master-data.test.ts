@@ -36,19 +36,21 @@ function input(kind: MasterKind): Record<string, unknown> {
         field.key,
         field.key === "name"
           ? `FAKE MASTER ${tag} ${kind}`
-          : field.key === "licensePlate"
-            ? `FK${Date.now() % 1e9}${++plate}`.slice(0, 20)
-            : field.type === "boolean"
-              ? false
-              : field.type === "date" || field.type === "choice"
-                ? null
-                : field.type === "integer"
-                  ? 2026
-                  : field.type === "email"
-                    ? `${tag}@example.invalid`
-                    : kind === "postal_code"
-                      ? `F${tag}`
-                      : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
+          : field.defaultValue !== undefined
+            ? field.defaultValue
+            : field.key === "licensePlate"
+              ? `FK${Date.now() % 1e9}${++plate}`.slice(0, 20)
+              : field.type === "boolean"
+                ? false
+                : field.type === "date" || field.type === "choice"
+                  ? null
+                  : field.type === "integer"
+                    ? 2026
+                    : field.type === "email"
+                      ? `${tag}@example.invalid`
+                      : kind === "postal_code"
+                        ? `F${tag}`
+                        : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
       ]),
     ),
     status: "ACTIVE",
@@ -497,6 +499,76 @@ describe("Dev 1 persisted reference data", () => {
         input("service_category"),
       ),
     ).rejects.toMatchObject({ status: 403 });
+  });
+  it("saves the provider vendor Accounting tab on the chart of accounts", async () => {
+    const category = await db.finCategory.create({
+      data: {
+        code: `FV${tag}`.slice(0, 30),
+        name: "FAKE VENDOR CATEGORY",
+        kind: "ACCOUNT",
+      },
+    });
+    const [debit, payable, closed] = await Promise.all(
+      ["D", "H", "X"].map((suffix) =>
+        db.finAccount.create({
+          data: {
+            code: `FV${tag}${suffix}`.slice(0, 30),
+            name: `FAKE VENDOR ACCOUNT ${suffix}`,
+            kind: "ASSET",
+            normalBalance: "DEBIT",
+            categoryId: category.id,
+            active: suffix !== "X",
+          },
+        }),
+      ),
+    );
+    try {
+      const vendor = await service(adminId).save("vendor", null, {
+        ...input("vendor"),
+        debitFinAccountId: debit.id,
+        payableFinAccountId: payable.id,
+        revenueFinAccountId: null,
+        revenueSharePercent: "75,5",
+        commissionPercent: "2",
+      });
+      records.push({ kind: "vendor", id: vendor.id });
+      const stored = await service(adminId).detail("vendor", vendor.id);
+      expect(stored).toMatchObject({
+        debitFinAccountId: debit.id,
+        debitFinAccountIdLabel: `${debit.code} | ${debit.name}`,
+        payableFinAccountIdLabel: `${payable.code} | ${payable.name}`,
+        revenueFinAccountId: null,
+        revenueSharePercent: "75.5",
+        commissionPercent: "2",
+      });
+      const options = await service(adminId).choices("vendor", "fin_account", {
+        search: `FV${tag}`,
+      });
+      expect(options.items.map((row) => row.id).sort()).toEqual(
+        [debit.id, payable.id].sort(),
+      );
+      await expect(
+        service(adminId).save("vendor", null, {
+          ...input("vendor"),
+          debitFinAccountId: closed.id,
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_REFERENCE" });
+      await expect(
+        service(adminId).save("vendor", null, {
+          ...input("vendor"),
+          commissionPercent: "101",
+        }),
+      ).rejects.toThrow();
+      await db.vendor.update({
+        where: { id: vendor.id },
+        data: { debitFinAccountId: null, payableFinAccountId: null },
+      });
+    } finally {
+      await db.finAccount.deleteMany({
+        where: { id: { in: [debit.id, payable.id, closed.id] } },
+      });
+      await db.finCategory.delete({ where: { id: category.id } });
+    }
   });
   it("validates vendor service references and prevents deleting referenced vendors", async () => {
     const vendor = await service(adminId).save("vendor", null, input("vendor"));

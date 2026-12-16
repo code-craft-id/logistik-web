@@ -151,9 +151,12 @@ export const dataEntries: HelpEntry[] = [
       "pemasok",
       "mitra",
       "tarif vendor",
+      "akun vendor",
+      "bagi hasil",
+      "komisi vendor",
     ],
     answer:
-      "Master Data > M. Vendor. Vendor adalah pihak luar yang meneruskan kiriman. Vendor dipilih di Manifest (Manifest Vendor, Cek Inbound Agen), Proses Vendor (AWB yang diteruskan beserta AWB vendor), Share Truck, Kasir Pembayaran Vendor dan Pembayaran Hutang; hutangnya tampil di Laporan AP. Layanan Vendor mencatat layanan yang dimiliki vendor. Tarif Vendor (import di Data Vendor) disusun per vendor, layanan, moda dan rute cabang, tetapi belum dipakai menghitung tagihan vendor.",
+      "Master Data > M. Vendor. Vendor adalah pihak luar yang meneruskan kiriman. Vendor dipilih di Manifest (Manifest Vendor, Cek Inbound Agen), Proses Vendor (AWB yang diteruskan beserta AWB vendor), Share Truck, Kasir Pembayaran Vendor dan Pembayaran Hutang; hutangnya tampil di Laporan AP. Form Data Vendor seperti aplikasi lama: Nama, Alamat 1 dan 2, Kota, Kode Pos, No. Telp, Fax, Nama Kontak, Email, Cabang, Status, lalu bagian Accounting: Debit Account, Credit Account (Hutang), Credit Account (Pendapatan) (dari daftar Perkiraan aktif, tampil kode | nama), Bagi Hasil (%) (awal 100) dan Komisi (%) (awal 0); akun dan persen ini baru dicatat, belum dipakai jurnal otomatis. Daftar vendor: ID, Nama, Nama Kontak, Kontak, Cabang, Status. NPWP vendor ada di tab NPWP. Layanan Vendor mencatat layanan yang dimiliki vendor. Tarif Vendor (import di Data Vendor) disusun per vendor, layanan, moda dan rute cabang, tetapi belum dipakai menghitung tagihan vendor.",
     href: "/vendor",
   },
   {

@@ -75,6 +75,27 @@ function districtName(
   if (!value) return undefined;
   return value.regency ? `${value.name}, ${value.regency.name}` : value.name;
 }
+/** Vendor Accounting tab: account labels "code | name", percents as text. */
+function vendorAccounting<
+  T extends {
+    revenueSharePercent: { toString(): string };
+    commissionPercent: { toString(): string };
+    debitFinAccount: { code: string; name: string } | null;
+    payableFinAccount: { code: string; name: string } | null;
+    revenueFinAccount: { code: string; name: string } | null;
+  },
+>({ debitFinAccount, payableFinAccount, revenueFinAccount, ...row }: T) {
+  const label = (account: { code: string; name: string } | null) =>
+    account ? `${account.code} | ${account.name}` : undefined;
+  return {
+    ...row,
+    revenueSharePercent: row.revenueSharePercent.toString(),
+    commissionPercent: row.commissionPercent.toString(),
+    debitFinAccountIdLabel: label(debitFinAccount),
+    payableFinAccountIdLabel: label(payableFinAccount),
+    revenueFinAccountIdLabel: label(revenueFinAccount),
+  };
+}
 function referenceName(value: unknown) {
   return value &&
     typeof value === "object" &&
@@ -389,25 +410,35 @@ export function createMasterDataService(
           break;
         case "vendor":
           [items, total] = await Promise.all([
-            db.vendor.findMany({
-              where: common,
-              ...paging,
-              select: {
-                id: true,
-                name: true,
-                updatedAt: true,
-                status: true,
-                address1: true,
-                address2: true,
-                city: true,
-                postalCode: true,
-                phone: true,
-                fax: true,
-                email: true,
-                contactName: true,
-                branch: true,
-              },
-            }),
+            db.vendor
+              .findMany({
+                where: common,
+                ...paging,
+                select: {
+                  id: true,
+                  name: true,
+                  updatedAt: true,
+                  status: true,
+                  address1: true,
+                  address2: true,
+                  city: true,
+                  postalCode: true,
+                  phone: true,
+                  fax: true,
+                  email: true,
+                  contactName: true,
+                  branch: true,
+                  debitFinAccountId: true,
+                  payableFinAccountId: true,
+                  revenueFinAccountId: true,
+                  revenueSharePercent: true,
+                  commissionPercent: true,
+                  debitFinAccount: { select: { code: true, name: true } },
+                  payableFinAccount: { select: { code: true, name: true } },
+                  revenueFinAccount: { select: { code: true, name: true } },
+                },
+              })
+              .then((rows) => rows.map(vendorAccounting)),
             db.vendor.count({ where: common }),
           ]);
           break;
@@ -740,8 +771,8 @@ export function createMasterDataService(
             },
           });
           break;
-        case "vendor":
-          record = await db.vendor.findFirst({
+        case "vendor": {
+          const found = await db.vendor.findFirst({
             where: common,
             select: {
               id: true,
@@ -757,9 +788,19 @@ export function createMasterDataService(
               email: true,
               contactName: true,
               branch: true,
+              debitFinAccountId: true,
+              payableFinAccountId: true,
+              revenueFinAccountId: true,
+              revenueSharePercent: true,
+              commissionPercent: true,
+              debitFinAccount: { select: { code: true, name: true } },
+              payableFinAccount: { select: { code: true, name: true } },
+              revenueFinAccount: { select: { code: true, name: true } },
             },
           });
+          record = found && vendorAccounting(found);
           break;
+        }
         case "driver":
           record = await db.driver.findFirst({
             where: scoped,
@@ -1307,6 +1348,26 @@ export function createMasterDataService(
             }
             case "vendor": {
               const data = vendorInput.parse(input);
+              const accountIds = [
+                data.debitFinAccountId,
+                data.payableFinAccountId,
+                data.revenueFinAccountId,
+              ].filter((value): value is number => typeof value === "number");
+              if (
+                accountIds.length &&
+                (await tx.finAccount.count({
+                  where: {
+                    id: { in: [...new Set(accountIds)] },
+                    active: true,
+                    deletedAt: null,
+                  },
+                })) !== new Set(accountIds).size
+              )
+                throw new IdentityError(
+                  "INVALID_REFERENCE",
+                  400,
+                  "Akun perkiraan tidak aktif.",
+                );
               if (
                 id !== null &&
                 !(await tx.vendor.findFirst({
@@ -1992,9 +2053,11 @@ export function createMasterDataService(
           "regency",
           "district",
           "postal_code",
+          "fin_account",
         ])
         .parse(inputType);
       const allowed: Record<string, string[]> = {
+        vendor: ["fin_account"],
         vendor_service: ["vendor"],
         delivery_service: ["service_category", "transport_mode"],
         driver: ["branch"],
@@ -2024,6 +2087,43 @@ export function createMasterDataService(
       let items: { id: number; name: string }[];
       let total: number;
       switch (type) {
+        case "fin_account": {
+          // Chart of accounts, labelled "code | name" as on the provider.
+          const accountWhere = {
+            deletedAt: null,
+            active: true,
+            ...(search
+              ? {
+                  OR: [
+                    {
+                      code: { contains: search, mode: "insensitive" as const },
+                    },
+                    {
+                      name: { contains: search, mode: "insensitive" as const },
+                    },
+                  ],
+                }
+              : {}),
+          };
+          [items, total] = await Promise.all([
+            db.finAccount
+              .findMany({
+                where: accountWhere,
+                skip: paging.skip,
+                take: paging.take,
+                orderBy: [{ code: "asc" }, { id: "asc" }],
+                select: { id: true, code: true, name: true },
+              })
+              .then((rows) =>
+                rows.map((row) => ({
+                  id: row.id,
+                  name: `${row.code} | ${row.name}`,
+                })),
+              ),
+            db.finAccount.count({ where: accountWhere }),
+          ]);
+          break;
+        }
         case "vendor":
           [items, total] = await Promise.all([
             db.vendor.findMany({ where, ...paging }),

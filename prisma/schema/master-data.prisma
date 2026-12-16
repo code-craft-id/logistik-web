@@ -360,6 +360,17 @@ model Vendor {
   contactName     String            @map("contact_name")
   branch          String
   status          RecordStatus      @default(ACTIVE)
+  /// Provider Accounting tab (OBSERVED 2026-12-16), on the live chart of
+  /// accounts: Debit Account, Credit Account (Hutang / Pendapatan),
+  /// Bagi Hasil (%) and Komisi (%).
+  debitFinAccountId   Int?        @map("debit_fin_account_id")
+  debitFinAccount     FinAccount? @relation("VendorDebitFinAccount", fields: [debitFinAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payableFinAccountId Int?        @map("payable_fin_account_id")
+  payableFinAccount   FinAccount? @relation("VendorPayableFinAccount", fields: [payableFinAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revenueFinAccountId Int?        @map("revenue_fin_account_id")
+  revenueFinAccount   FinAccount? @relation("VendorRevenueFinAccount", fields: [revenueFinAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  revenueSharePercent Decimal     @default(100) @map("revenue_share_percent") @db.Decimal(5, 2)
+  commissionPercent   Decimal     @default(0) @map("commission_percent") @db.Decimal(5, 2)
   services        VendorService[]
   taxProfile      VendorTaxProfile?
   accounting      VendorAccounting?
@@ -368,6 +379,9 @@ model Vendor {
 
   @@index([status])
   @@index([name])
+  @@index([debitFinAccountId])
+  @@index([payableFinAccountId])
+  @@index([revenueFinAccountId])
   @@map("vendors")
 }
 

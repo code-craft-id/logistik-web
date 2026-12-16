@@ -2,6 +2,16 @@ import { z } from "zod";
 import { identityId } from "@/features/identity/validation";
 
 const status = z.enum(["ACTIVE", "INACTIVE"]);
+/** 0 to 100 with at most two decimals; a comma is read as the decimal mark. */
+const percent = z
+  .union([z.number(), z.string().trim().min(1)])
+  .transform((value) => String(value).replace(",", "."))
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{1,3}(\.\d{1,2})?$/, "Persen harus angka 0 sampai 100.")
+      .refine((value) => Number(value) <= 100, "Persen maksimal 100."),
+  );
 const dateInput = z
   .union([z.iso.date(), z.null()])
   .transform((value) =>
@@ -78,6 +88,12 @@ export const vendorInput = z.strictObject({
   email: z.union([z.email().max(254), z.literal("")]),
   contactName: z.string().trim().max(4000),
   branch: z.string().trim().max(4000),
+  /** Provider Accounting tab; left out (e.g. by imports) keeps what is stored. */
+  debitFinAccountId: identityId.nullable().optional(),
+  payableFinAccountId: identityId.nullable().optional(),
+  revenueFinAccountId: identityId.nullable().optional(),
+  revenueSharePercent: percent.optional(),
+  commissionPercent: percent.optional(),
   status,
 });
 export const vendorServiceInput = z.strictObject({
@@ -177,8 +193,14 @@ export type MasterField = {
   type: "text" | "email" | "date" | "integer" | "boolean" | "choice";
   required?: boolean;
   private?: boolean;
+  /** false keeps the field out of the list table. */
+  table?: boolean;
   maxLength?: number;
   choice?: string;
+  /** Provider form tab the field sits on, shown as a heading. */
+  section?: string;
+  /** Value a new record starts with. */
+  defaultValue?: string;
 };
 export const masterForms: Record<
   MasterKind,
@@ -323,11 +345,68 @@ export const masterForms: Record<
       { key: "address2", label: "Alamat 2", type: "text", maxLength: 4000 },
       { key: "city", label: "Kota", type: "text", maxLength: 4000 },
       { key: "postalCode", label: "Kode Pos", type: "text", maxLength: 4000 },
-      { key: "phone", label: "Telepon", type: "text", maxLength: 4000 },
+      { key: "phone", label: "No. Telp", type: "text", maxLength: 4000 },
       { key: "fax", label: "Fax", type: "text", maxLength: 4000 },
+      {
+        key: "contactName",
+        label: "Nama Kontak",
+        type: "text",
+        maxLength: 4000,
+      },
       { key: "email", label: "Email", type: "email", maxLength: 254 },
-      { key: "contactName", label: "Kontak", type: "text", maxLength: 4000 },
       { key: "branch", label: "Cabang", type: "text", maxLength: 4000 },
+      {
+        key: "debitFinAccountId",
+        label: "Debit Account",
+        type: "choice",
+        choice: "fin_account",
+        section: "Accounting",
+        table: false,
+      },
+      {
+        key: "payableFinAccountId",
+        label: "Credit Account (Hutang)",
+        type: "choice",
+        choice: "fin_account",
+        section: "Accounting",
+        table: false,
+      },
+      {
+        key: "revenueFinAccountId",
+        label: "Credit Account (Pendapatan)",
+        type: "choice",
+        choice: "fin_account",
+        section: "Accounting",
+        table: false,
+      },
+      {
+        key: "revenueSharePercent",
+        label: "Bagi Hasil (%)",
+        type: "text",
+        required: true,
+        defaultValue: "100",
+        maxLength: 6,
+        section: "Accounting",
+        table: false,
+      },
+      {
+        key: "commissionPercent",
+        label: "Komisi (%)",
+        type: "text",
+        required: true,
+        defaultValue: "0",
+        maxLength: 6,
+        section: "Accounting",
+        table: false,
+      },
+    ],
+    // Provider vendor list: ID, Nama, Nama Kontak, Kontak, Cabang, Status.
+    columns: [
+      { key: "id", label: "ID" },
+      { key: "name", label: "Nama" },
+      { key: "contactName", label: "Nama Kontak" },
+      { key: "phone", label: "Kontak" },
+      { key: "branch", label: "Cabang" },
     ],
   },
   vendor_service: {

@@ -1,6 +1,13 @@
 "use client";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { LoadingState } from "@/components/patterns/content-state";
 import { SearchSelect } from "@/components/patterns/search-select";
 import { Button } from "@/components/ui/button";
@@ -31,6 +38,10 @@ export type ReferenceField = {
   table?: boolean;
   maxLength?: number;
   choice?: string;
+  /** Provider form tab the field sits on; a heading opens each new one. */
+  section?: string;
+  /** Value a new record starts with, e.g. Bagi Hasil (%) 100. */
+  defaultValue?: string;
 };
 export type ReferenceRow = {
   id: number;
@@ -219,6 +230,30 @@ export function ReferenceWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+  const formFields = config.fields.filter(
+    (field) => fixedValues?.[field.key] === undefined,
+  );
+  // Fields without a section come first with Status, as on the provider's
+  // first tab; each later section (e.g. Accounting) opens with a heading.
+  function renderFields(shown: ReferenceField[]): ReactNode {
+    return shown.map((field, index) => (
+      <Fragment key={field.key}>
+        {field.section && field.section !== shown[index - 1]?.section && (
+          <h3 className="border-b pt-2 text-sm font-semibold sm:col-span-2">
+            {field.section}
+          </h3>
+        )}
+        <MasterFormField
+          field={field}
+          api={api}
+          kind={kind}
+          row={editing}
+          onChoiceReady={onChoiceReady}
+          disabled={busy}
+        />
+      </Fragment>
+    ));
   }
   async function save(form: FormData) {
     setNotice("");
@@ -523,19 +558,7 @@ export function ReferenceWorkspace({
             className="space-y-5"
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              {config.fields
-                .filter((field) => fixedValues?.[field.key] === undefined)
-                .map((field) => (
-                  <MasterFormField
-                    key={field.key}
-                    field={field}
-                    api={api}
-                    kind={kind}
-                    row={editing}
-                    onChoiceReady={onChoiceReady}
-                    disabled={busy}
-                  />
-                ))}
+              {renderFields(formFields.filter((field) => !field.section))}
               {config.status !== false && (
                 <div className="space-y-2">
                   <Label htmlFor="record-status">Status</Label>
@@ -551,6 +574,7 @@ export function ReferenceWorkspace({
                   </select>
                 </div>
               )}
+              {renderFields(formFields.filter((field) => field.section))}
             </div>
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -683,7 +707,9 @@ function MasterFormField({
           }
           defaultValue={
             value === null || value === undefined
-              ? ""
+              ? row
+                ? ""
+                : (field.defaultValue ?? "")
               : value instanceof Date
                 ? value.toISOString().slice(0, 10)
                 : String(value)

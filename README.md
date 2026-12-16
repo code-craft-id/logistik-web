@@ -221,6 +221,37 @@ Migration `20261216000800_customer_form_provider_fields` adds `status`
 server after pulling. Rollback is a forward fix (drop the two foreign keys, the
 three indexes and the five columns in a new migration).
 
+## Vendor Accounting tab as in the provider app
+
+Checked against the provider's Tambah Vendor on 2026-12-16 (read only). The
+Data Vendor form (`/vendor`) now ends with the provider's **Accounting** tab,
+shown as a group: Debit Account, Credit Account (Hutang) and Credit Account
+(Pendapatan), picked from active Perkiraan accounts (`fin_accounts`, labelled
+"code | name"), Bagi Hasil (%) (new vendors start at 100) and Komisi (%)
+(starts at 0). Both percents take 0 to 100 with up to two decimals (a comma
+works as the decimal mark). They are recorded only; no journal uses them yet.
+An inactive account is refused. Vendor imports leave these fields untouched.
+The vendor list shows the provider's columns: ID, Nama, Nama Kontak, Kontak
+(No. Telp), Cabang and Status. The NPWP tab already existed.
+
+The generic master-data form (`ReferenceWorkspace`) learned two field options
+for this: `section` (a heading before the first field of each section; fields
+without a section come first, with Status) and `defaultValue` (what a new
+record starts with).
+
+Migration `20261216000900_vendor_accounting_fields` adds
+`debit_fin_account_id`, `payable_fin_account_id`, `revenue_fin_account_id`
+(foreign keys to `fin_accounts`), `revenue_share_percent` (default 100) and
+`commission_percent` (default 0) to `vendors`. Run `npx prisma migrate deploy`
+on the server after pulling. Rollback is a forward fix (drop the three foreign
+keys, the three indexes and the five columns in a new migration).
+
+Also compared on the same day, with no change needed: Kabupaten (Kode,
+Kabupaten, Initial Airport, Provinsi, Cabang, Status), Perusahaan (Data
+Perusahaan, Tanda Tangan Invoice, Data Bank, Dompet Digital, WA Notifikasi)
+and Kantor Cabang (Nama, Inisial, Alamat, Kota, Kode Pos, Telp, Fax, Kepala
+Cabang, Email, Finance, Marketing, Kontak Kepala, NPWP, Status).
+
 ## Invoice reminder and close dates
 
 On an issued invoice (`/finance/invoices/[id]`), the section **Tgl. Pengingat
