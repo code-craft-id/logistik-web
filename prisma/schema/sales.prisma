@@ -1,5 +1,7 @@
 /// Personnel fields only. Sales workflows remain TBD, D-10.
 model MarketingPerson {
+  /// Accounts whose Manajemen User "Marketing" points here (label only).
+  users            User[]        @relation("UserMarketingPerson")
   transactions     Transaction[]
   customers        Customer[]
   deletedAt        DateTime?     @map("deleted_at")
@@ -21,6 +23,8 @@ model MarketingPerson {
 
 /// Approved provider form inventory. Workflows remain D-10; requiredness D-25/D-30.
 model Customer {
+  /// Accounts whose Manajemen User "Customer" points here (label only).
+  users                       User[]                         @relation("UserCustomer")
   customerTariffs             CustomerTariff[]
   charterOrders               CharterOrder[]
   finInvoices                 FinInvoice[]

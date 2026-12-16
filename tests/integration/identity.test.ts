@@ -17,6 +17,9 @@ const users: number[] = [];
 const groups: number[] = [];
 const branches: number[] = [];
 const couriers: number[] = [];
+const customers: number[] = [];
+const vendors: number[] = [];
+const marketing: number[] = [];
 let companyId: number;
 let officeId: number;
 let adminId: number;
@@ -104,12 +107,18 @@ afterEach(async () => {
   await db.identityAuditEvent.deleteMany({ where: { actorId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.courier.deleteMany({ where: { id: { in: couriers } } });
+  await db.customer.deleteMany({ where: { id: { in: customers } } });
+  await db.vendor.deleteMany({ where: { id: { in: vendors } } });
+  await db.marketingPerson.deleteMany({ where: { id: { in: marketing } } });
   await db.userGroup.deleteMany({ where: { id: { in: groups } } });
   await db.branch.deleteMany({ where: { id: { in: branches } } });
   await db.office.delete({ where: { id: officeId } });
   await db.company.delete({ where: { id: companyId } });
   users.length = 0;
   couriers.length = 0;
+  customers.length = 0;
+  vendors.length = 0;
+  marketing.length = 0;
   groups.length = 0;
   branches.length = 0;
 });
@@ -670,5 +679,223 @@ describe("Manajemen User optional courier link (OBSERVED provider Courier field)
         (option) => option.id,
       ),
     ).toContain(other);
+  });
+});
+
+describe("Manajemen User provider fields (OBSERVED Tambah User Management form)", () => {
+  function newUser(extra: Record<string, unknown> = {}) {
+    const suffix = randomUUID().slice(0, 8);
+    return {
+      firstName: "FAKE",
+      lastName: "Orang",
+      username: `fake_${suffix}`,
+      email: `${suffix}@example.invalid`,
+      password: "FAKE-password",
+      confirmPassword: "FAKE-password",
+      groupId: readerGroupId,
+      branchIds: [branches[0]],
+      ...extra,
+    };
+  }
+  async function customer(branchId: number | null) {
+    const record = await db.customer.create({
+      data: { name: `FAKE Customer ${randomUUID().slice(0, 6)}`, branchId },
+    });
+    customers.push(record.id);
+    return record.id;
+  }
+  async function vendor(status: "ACTIVE" | "INACTIVE" = "ACTIVE") {
+    const record = await db.vendor.create({
+      data: {
+        name: `FAKE Vendor ${randomUUID().slice(0, 6)}`,
+        address1: "FAKE",
+        address2: "FAKE",
+        city: "FAKE",
+        postalCode: "00000",
+        phone: "0800000000",
+        fax: "",
+        email: "vendor@example.invalid",
+        contactName: "FAKE",
+        branch: "FAKE",
+        status,
+      },
+    });
+    vendors.push(record.id);
+    return record.id;
+  }
+  async function marketer(branchId: number | null) {
+    const record = await db.marketingPerson.create({
+      data: {
+        name: `FAKE Marketing ${randomUUID().slice(0, 6)}`,
+        address: "FAKE address",
+        nationalIdNumber: "0000000000000000",
+        phone: "0800000000",
+        branchId,
+      },
+    });
+    marketing.push(record.id);
+    return record.id;
+  }
+  async function manager() {
+    const group = await db.userGroup.create({
+      data: {
+        name: `FAKE Manager ${randomUUID().slice(0, 8)}`,
+        permissions: {
+          create: ["view", "create", "update", "delete"].map((action) => ({
+            resource: "user",
+            action,
+          })),
+        },
+      },
+    });
+    groups.push(group.id);
+    return user(group.id, branches[0]);
+  }
+
+  it("stores every provider field, joins first and last name and audits the links", async () => {
+    const customerId = await customer(branches[0]);
+    const vendorId = await vendor();
+    const marketingPersonId = await marketer(null);
+    const created = await service(adminId).createUser(
+      newUser({
+        codeInitial: " FK ",
+        customerId,
+        vendorId,
+        marketingPersonId,
+        level: "BRANCH",
+      }),
+    );
+    users.push(created.id);
+    const dto = await service(adminId).getUserById(created.id);
+    expect(dto).toMatchObject({
+      name: "FAKE Orang",
+      firstName: "FAKE",
+      lastName: "Orang",
+      codeInitial: "FK",
+      level: "BRANCH",
+      customer: { id: customerId },
+      vendor: { id: vendorId },
+      marketingPerson: { id: marketingPersonId },
+      image: null,
+    });
+    const audit = await db.identityAuditEvent.findFirstOrThrow({
+      where: { action: "USER_CREATED", subjectId: created.id },
+    });
+    expect(audit.details).toMatchObject({
+      customerId,
+      vendorId,
+      marketingPersonId,
+      level: "BRANCH",
+    });
+    expect(
+      (await service(adminId).getUsers({ search: "FK" })).items.map(
+        (item) => item.id,
+      ),
+    ).toContain(created.id);
+
+    await service(adminId).updateUser(created.id, {
+      lastName: "",
+      codeInitial: "",
+      customerId: null,
+      level: null,
+    });
+    expect(await service(adminId).getUserById(created.id)).toMatchObject({
+      name: "FAKE",
+      lastName: null,
+      codeInitial: null,
+      customer: null,
+      level: null,
+      vendor: { id: vendorId },
+    });
+  });
+
+  it("keeps the older single name input working", async () => {
+    const created = await service(adminId).createUser({
+      ...newUser({ firstName: undefined, lastName: undefined }),
+      name: "FAKE Nama Lengkap",
+    });
+    users.push(created.id);
+    expect(await service(adminId).getUserById(created.id)).toMatchObject({
+      name: "FAKE Nama Lengkap",
+      firstName: "FAKE Nama Lengkap",
+      lastName: null,
+    });
+    await service(adminId).updateUser(created.id, { name: "FAKE Baru" });
+    expect(await service(adminId).getUserById(created.id)).toMatchObject({
+      name: "FAKE Baru",
+      firstName: "FAKE Baru",
+    });
+  });
+
+  it("rejects a confirm password that differs and a missing first name", async () => {
+    await expect(
+      service(adminId).createUser(newUser({ confirmPassword: "other-pass" })),
+    ).rejects.toThrow(/Konfirmasi password tidak sama/);
+    await expect(
+      service(adminId).createUser(newUser({ firstName: undefined })),
+    ).rejects.toThrow(/Nama depan wajib diisi/);
+    await expect(
+      service(adminId).updateUser(memberId, {
+        password: "new-password",
+        confirmPassword: "different",
+      }),
+    ).rejects.toThrow(/Konfirmasi password tidak sama/);
+  });
+
+  it("checks links against scope and status and keeps Level Administrator for administrators", async () => {
+    const managerId = await manager();
+    const otherBranchCustomer = await customer(branches[1]);
+    await expect(
+      service(managerId).createUser(
+        newUser({ customerId: otherBranchCustomer }),
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_CUSTOMER", status: 400 });
+    await expect(
+      service(managerId).createUser(
+        newUser({ vendorId: await vendor("INACTIVE") }),
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_VENDOR" });
+    await expect(
+      service(managerId).createUser(
+        newUser({ marketingPersonId: await marketer(branches[1]) }),
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_MARKETING" });
+    await expect(
+      service(managerId).createUser(newUser({ level: "ADMINISTRATOR" })),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+
+    const ownCustomer = await customer(branches[0]);
+    const created = await service(managerId).createUser(
+      newUser({ customerId: ownCustomer, level: "BRANCH" }),
+    );
+    users.push(created.id);
+    const options = await service(managerId).getCustomersForAssignment({});
+    expect(options.map((option) => option.id)).toContain(ownCustomer);
+    expect(options.map((option) => option.id)).not.toContain(
+      otherBranchCustomer,
+    );
+    // Level and links are labels: the account's access did not change.
+    const actor = await loadAccessActor(db, created.id);
+    expect(actor?.branchIds).toEqual([branches[0]]);
+  });
+
+  it("sets and clears the Foto and returns the replaced image id", async () => {
+    expect(await service(adminId).assertPhotoTarget(memberId)).toBe(memberId);
+    await expect(
+      service(readerId).assertPhotoTarget(memberId),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(
+      await service(adminId).setUserPhoto(memberId, {
+        url: "https://example.invalid/a.webp",
+        publicId: "lms/users/a",
+      }),
+    ).toEqual({ previousPublicId: null });
+    expect((await service(adminId).getUserById(memberId)).image).toBe(
+      "https://example.invalid/a.webp",
+    );
+    expect(await service(adminId).setUserPhoto(memberId, null)).toEqual({
+      previousPublicId: "lms/users/a",
+    });
+    expect((await service(adminId).getUserById(memberId)).image).toBeNull();
   });
 });

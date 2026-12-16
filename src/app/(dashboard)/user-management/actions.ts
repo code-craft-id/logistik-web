@@ -63,3 +63,15 @@ export async function getCouriersForAssignment(input: unknown = {}) {
   );
   return result;
 }
+
+export async function getCustomersForAssignment(input: unknown = {}) {
+  return identityAction(() => identityService.getCustomersForAssignment(input));
+}
+
+export async function getVendorsForAssignment(input: unknown = {}) {
+  return identityAction(() => identityService.getVendorsForAssignment(input));
+}
+
+export async function getMarketingForAssignment(input: unknown = {}) {
+  return identityAction(() => identityService.getMarketingForAssignment(input));
+}

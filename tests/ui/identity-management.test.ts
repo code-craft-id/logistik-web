@@ -68,20 +68,29 @@ beforeEach(() => {
             ? [{ id: 2, name: group.name }]
             : url.startsWith("/user-management/api/couriers")
               ? [{ id: 7, name: "FAKE Kurir (FAKE)" }]
-              : url.startsWith("/user-management/api/branches")
-                ? [
-                    {
-                      id: 3,
-                      code: "FAKE",
-                      name: "FAKE Branch",
-                      office: { name: "FAKE Office" },
-                    },
-                  ]
-                : url === "/profile/api"
-                  ? { ...member, image: null }
-                  : url.startsWith("/profile/api/sessions")
-                    ? { items: [], pagination: { total: 0, totalPages: 1 } }
-                    : matrix;
+              : url.startsWith("/user-management/api/customers")
+                ? [{ id: 21, name: "FAKE Customer" }]
+                : url.startsWith("/user-management/api/vendors")
+                  ? [{ id: 22, name: "FAKE Vendor" }]
+                  : url.startsWith("/user-management/api/marketing")
+                    ? [{ id: 23, name: "FAKE Marketing" }]
+                    : url.startsWith("/user-management/api/branches")
+                      ? [
+                          {
+                            id: 3,
+                            code: "FAKE",
+                            name: "FAKE Branch",
+                            office: { name: "FAKE Office" },
+                          },
+                        ]
+                      : url === "/profile/api"
+                        ? { ...member, image: null }
+                        : url.startsWith("/profile/api/sessions")
+                          ? {
+                              items: [],
+                              pagination: { total: 0, totalPages: 1 },
+                            }
+                          : matrix;
       return { ok: true, json: async () => data };
     });
   vi.stubGlobal("fetch", fetchMock);
@@ -326,6 +335,85 @@ describe("existing identity frontend wired to persistent data", () => {
       "Kurir (tidak wajib)",
     );
   });
+  it("lays out Tambah User like the provider form and sends its fields", async () => {
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    await act(async () => button("Tambah User").click());
+    const text =
+      host.ownerDocument.querySelector('[role="dialog"] form')?.textContent ??
+      "";
+    const order = [
+      "Code Initial",
+      "Nama Depan",
+      "Nama Belakang",
+      "Username",
+      "Password",
+      "Konfirmasi Password",
+      "Email",
+      "Foto",
+      "Grup User",
+      "Customer (tidak wajib)",
+      "Vendor (tidak wajib)",
+      "Marketing (tidak wajib)",
+      "Level (tidak wajib)",
+      "Kurir (tidak wajib)",
+      "Status (aktif)",
+    ].map((label) => text.indexOf(label));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const type = async (id: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(`input#${id}`);
+      if (!input) throw new Error(`Missing input ${id}`);
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        setter?.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await type("codeInitial", "FK");
+    await type("firstName", "FAKE");
+    await type("lastName", "Orang");
+    await type("username", "fake_new");
+    await type("email", "new@example.invalid");
+    await type("password", "rahasia1");
+    await type("confirmPassword", "rahasia2");
+    const submit = [...document.querySelectorAll("button")].find(
+      (entry) => entry.textContent?.trim() === "Buat",
+    );
+    expect(host.ownerDocument.body.textContent).toContain(
+      "Konfirmasi password tidak sama dengan password",
+    );
+    expect(submit?.disabled).toBe(true);
+    await type("confirmPassword", "rahasia1");
+    await act(async () =>
+      document
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    const post = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        url === "/user-management/api" && options?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      codeInitial: "FK",
+      firstName: "FAKE",
+      lastName: "Orang",
+      username: "fake_new",
+      password: "rahasia1",
+      confirmPassword: "rahasia1",
+      customerId: null,
+      vendorId: null,
+      marketingPersonId: null,
+      level: null,
+      courierId: null,
+    });
+  });
   it("marks the wrong input and shows its message under it", async () => {
     await act(async () =>
       root.render(createElement(UserManagementPageClient, { capabilities })),
@@ -351,9 +439,9 @@ describe("existing identity frontend wired to persistent data", () => {
       "Username minimal 3 karakter",
     );
     expect(
-      document.querySelector("input#name")?.getAttribute("aria-invalid"),
+      document.querySelector("input#firstName")?.getAttribute("aria-invalid"),
     ).toBe("false");
-    expect(document.querySelector("#name-error")).toBeNull();
+    expect(document.querySelector("#firstName-error")).toBeNull();
   });
   it("loads configurable group rights without Refresh and saves a changed action", async () => {
     await act(async () =>

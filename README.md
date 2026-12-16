@@ -209,6 +209,40 @@ Service: `src/features/identity/server/service.ts` (`assertCourier`,
 adds the column. Run `npx prisma migrate deploy` on the server after pulling.
 Rollback is a forward fix (drop the column in a new migration).
 
+## Manajemen User form like the provider app
+
+Sistem Setting > **Manajemen User** (`/user-management`) Tambah and Edit forms
+follow the provider's Tambah User Management form, in its order: Code Initial,
+Nama Depan, Nama Belakang, Username, Password, Konfirmasi Password, Email,
+Foto, Grup User, Customer, Vendor, Marketing, Level, Kurir, Status (aktif),
+then the allowed branches (Cabang yang diizinkan).
+
+- **Required:** Nama Depan, Username, Email, Grup User and, when adding, Password
+  with a matching Konfirmasi Password. Everything else is optional.
+- **Name:** the full name (`auth_users.name`, used everywhere else) is Nama
+  Depan + Nama Belakang. Existing accounts get Nama Depan filled from their
+  name by the migration. API callers that still send only `name` keep working.
+- **Code Initial:** up to 20 characters, not unique (the provider repeats
+  codes across users). The list shows it and the search finds it.
+- **Foto:** converted to WebP in the browser and stored on Cloudinary in
+  `lms/users` (needs the `CLOUDINARY_*` variables). Replacing or removing it
+  deletes the old image. If the upload fails, the user is still saved and the
+  form says the photo was not.
+- **Customer, Vendor, Marketing, Level:** labels on the account only; they do
+  not change permissions or branch access. Non-administrators can pick only
+  customers and marketing people of their own branches (or without a branch),
+  and only active vendors and marketing people. Only administrators can set
+  Level Administrator.
+- **Not copied:** the provider's Flag Session column and "Hapus Session
+  Android" button (logistik-web has no Android session), and the single Edit
+  Branch field (the multi-branch list already covers it).
+
+Service: `src/features/identity/server/service.ts` (`assertProfileLinks`,
+`setUserPhoto`), `src/features/identity/server/user-photo.ts`. Migration
+`20261216000600_user_management_provider_fields` adds the columns. Run
+`npx prisma migrate deploy` on the server after pulling. Rollback is a forward
+fix (drop the columns and the `user_level` type in a new migration).
+
 ## Core menu mark (~)
 
 The daily-flow menus (Booking, AWB, Status Pengantaran, COD, Manifest, Kurir

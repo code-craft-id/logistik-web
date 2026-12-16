@@ -63,6 +63,26 @@ model User {
   /// Link only: it does not change which bookings the account may confirm or scan.
   courierId                Int?                       @unique @map("courier_id")
   courier                  Courier?                   @relation("UserCourier", fields: [courierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Manajemen User fields of the provider form (OBSERVED 2026-12-16, Tambah User).
+  /// "Code Initial": short free code, not unique (the provider list repeats codes).
+  codeInitial              String?                    @map("code_initial") @db.VarChar(20)
+  /// First and Last Name of the provider form. `name` stays the full name
+  /// (first + last) that Better Auth and the rest of the app read.
+  firstName                String?                    @map("first_name") @db.VarChar(100)
+  lastName                 String?                    @map("last_name") @db.VarChar(100)
+  /// Cloudinary id of the "Foto" stored in `image`, so a replaced photo can be removed.
+  imagePublicId            String?                    @map("image_public_id")
+  /// Provider "Level" (Administrator or Branch). Recorded for parity only:
+  /// access still comes from Group User permissions and allowed branches.
+  level                    UserLevel?
+  /// Optional links of the provider form (Customer, Vendor, Marketing). Labels
+  /// only; they do not widen or narrow what the account may see or do.
+  customerId               Int?                       @map("customer_id")
+  customer                 Customer?                  @relation("UserCustomer", fields: [customerId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  vendorId                 Int?                       @map("vendor_id")
+  vendor                   Vendor?                    @relation("UserVendor", fields: [vendorId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  marketingPersonId        Int?                       @map("marketing_person_id")
+  marketingPerson          MarketingPerson?           @relation("UserMarketingPerson", fields: [marketingPersonId], references: [id], onDelete: SetNull, onUpdate: Restrict)
   /// Retained unused column from the first PLT-01 migration; never an authorization source.
   legacyBranchIds          Int[]                      @map("branch_ids") @ignore
   allowedBranches          UserAllowedBranch[]
@@ -82,7 +102,18 @@ model User {
   deliverySheetsCreated    DeliverySheet[]            @relation("DeliverySheetCreatedBy")
   vendorProcessesCreated   VendorProcess[]            @relation("VendorProcessCreatedBy")
 
+  @@index([customerId])
+  @@index([vendorId])
+  @@index([marketingPersonId])
   @@map("auth_users")
+}
+
+/// Provider Manajemen User "Level" choices (OBSERVED 2026-12-16).
+enum UserLevel {
+  ADMINISTRATOR
+  BRANCH
+
+  @@map("user_level")
 }
 
 model Session {

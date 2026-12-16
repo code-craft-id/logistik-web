@@ -338,6 +338,8 @@ model ShipmentStatus {
 }
 
 model Vendor {
+  /// Accounts whose Manajemen User "Vendor" points here (label only).
+  users           User[]            @relation("UserVendor")
   tariffs         VendorTariff[]
   charterOrders   CharterOrder[]
   finJournals     FinJournal[]      @relation("FinJournalVendor")

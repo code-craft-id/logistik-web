@@ -15,6 +15,7 @@ import {
 import {
   courierOptionsQuerySchema,
   identityId,
+  linkOptionsQuerySchema,
   listQuerySchema,
   menuVisibilitySchema,
   permissionCreateSchema,
@@ -34,10 +35,18 @@ import {
 const userSelect = {
   id: true,
   name: true,
+  codeInitial: true,
+  firstName: true,
+  lastName: true,
   username: true,
   email: true,
+  image: true,
+  level: true,
   status: true,
   createdAt: true,
+  customer: { select: { id: true, name: true } },
+  vendor: { select: { id: true, name: true } },
+  marketingPerson: { select: { id: true, name: true } },
   group: {
     select: {
       id: true,
@@ -61,6 +70,10 @@ const userSelect = {
   },
 } satisfies Prisma.UserSelect;
 type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+/** Full name kept in `name` (Better Auth) from the provider First and Last Name. */
+function fullName(firstName: string, lastName: string | null) {
+  return [firstName, lastName].filter(Boolean).join(" ").slice(0, 100);
+}
 function userDto(user: UserRow) {
   return {
     ...user,
@@ -291,6 +304,147 @@ export function createIdentityService(
         { courierId: "Kurir ini sudah ditautkan ke akun lain" },
       );
   }
+  /** Customer and Marketing choices a non-administrator may link. */
+  function branchOwnedScope(current: AccessActor) {
+    return isAdministrator(current)
+      ? {}
+      : { OR: [{ branchId: { in: current.branchIds } }, { branchId: null }] };
+  }
+  /**
+   * Provider Manajemen User Customer, Vendor, Marketing and Level. Only a new
+   * value is checked, so an existing link may stay after its record is
+   * deactivated. Level ADMINISTRATOR may only be given by an administrator,
+   * although it grants nothing by itself.
+   */
+  async function assertProfileLinks(
+    tx: Prisma.TransactionClient,
+    current: AccessActor,
+    next: {
+      customerId?: number | null;
+      vendorId?: number | null;
+      marketingPersonId?: number | null;
+      level?: "ADMINISTRATOR" | "BRANCH" | null;
+    },
+    previous: {
+      customerId: number | null;
+      vendorId: number | null;
+      marketingPersonId: number | null;
+      level: "ADMINISTRATOR" | "BRANCH" | null;
+    } = {
+      customerId: null,
+      vendorId: null,
+      marketingPersonId: null,
+      level: null,
+    },
+  ) {
+    const changed = <K extends keyof typeof previous>(key: K) =>
+      next[key] !== undefined &&
+      next[key] !== null &&
+      next[key] !== previous[key];
+    if (changed("customerId")) {
+      const found = await tx.customer.count({
+        where: {
+          id: next.customerId as number,
+          deletedAt: null,
+          AND: [branchOwnedScope(current)],
+        },
+      });
+      if (!found)
+        throw new IdentityError(
+          "INVALID_CUSTOMER",
+          400,
+          "Customer tidak ditemukan atau di luar cabang Anda.",
+          { customerId: "Customer tidak ditemukan atau di luar cabang Anda" },
+        );
+    }
+    if (changed("vendorId")) {
+      const found = await tx.vendor.count({
+        where: {
+          id: next.vendorId as number,
+          deletedAt: null,
+          status: "ACTIVE",
+        },
+      });
+      if (!found)
+        throw new IdentityError(
+          "INVALID_VENDOR",
+          400,
+          "Vendor tidak ditemukan atau tidak aktif.",
+          { vendorId: "Vendor tidak ditemukan atau tidak aktif" },
+        );
+    }
+    if (changed("marketingPersonId")) {
+      const found = await tx.marketingPerson.count({
+        where: {
+          id: next.marketingPersonId as number,
+          deletedAt: null,
+          status: "ACTIVE",
+          AND: [branchOwnedScope(current)],
+        },
+      });
+      if (!found)
+        throw new IdentityError(
+          "INVALID_MARKETING",
+          400,
+          "Marketing tidak ditemukan, tidak aktif, atau di luar cabang Anda.",
+          {
+            marketingPersonId:
+              "Marketing tidak ditemukan, tidak aktif, atau di luar cabang Anda",
+          },
+        );
+    }
+    if (
+      changed("level") &&
+      next.level === "ADMINISTRATOR" &&
+      !isAdministrator(current)
+    )
+      throw new IdentityError(
+        "FORBIDDEN",
+        403,
+        "Hanya Administrator yang boleh memilih Level Administrator.",
+        { level: "Hanya Administrator yang boleh memilih Level Administrator" },
+      );
+  }
+  /** Search choices for one Manajemen User link field, as {id, name}. */
+  async function linkOptions(
+    kind: "customers" | "vendors" | "marketing",
+    input: unknown,
+  ) {
+    const current = await actor("view", "user");
+    const query = linkOptionsQuerySchema.parse(input);
+    const nameFilter = query.search
+      ? { name: { contains: query.search, mode: "insensitive" as const } }
+      : {};
+    const page = {
+      orderBy: [{ name: "asc" as const }, { id: "asc" as const }],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+      select: { id: true, name: true },
+    };
+    if (kind === "customers")
+      return db.customer.findMany({
+        where: {
+          deletedAt: null,
+          AND: [branchOwnedScope(current)],
+          ...nameFilter,
+        },
+        ...page,
+      });
+    if (kind === "vendors")
+      return db.vendor.findMany({
+        where: { deletedAt: null, status: "ACTIVE", ...nameFilter },
+        ...page,
+      });
+    return db.marketingPerson.findMany({
+      where: {
+        deletedAt: null,
+        status: "ACTIVE",
+        AND: [branchOwnedScope(current)],
+        ...nameFilter,
+      },
+      ...page,
+    });
+  }
   return {
     async getUserGroups(input: unknown = {}) {
       const current = await actor("view", "user_group");
@@ -391,7 +545,7 @@ export function createIdentityService(
         ...(groupId ? { groupId } : {}),
         ...(search
           ? {
-              OR: ["name", "email", "username"].map((key) => ({
+              OR: ["name", "email", "username", "codeInitial"].map((key) => ({
                 [key]: { contains: search, mode: "insensitive" },
               })),
             }
@@ -436,9 +590,18 @@ export function createIdentityService(
         await assertAssignments(tx, current, data.groupId, data.branchIds);
         if (data.courierId !== null)
           await assertCourier(tx, current, data.courierId);
+        await assertProfileLinks(tx, current, data);
+        const firstName = data.firstName ?? (data.name as string);
         const user = await tx.user.create({
           data: {
-            name: data.name,
+            name: fullName(firstName, data.lastName),
+            firstName,
+            lastName: data.lastName,
+            codeInitial: data.codeInitial,
+            customerId: data.customerId,
+            vendorId: data.vendorId,
+            marketingPersonId: data.marketingPersonId,
+            level: data.level,
             username: data.username,
             displayUsername: data.username,
             email: data.email,
@@ -462,6 +625,10 @@ export function createIdentityService(
           groupId: data.groupId,
           branchIds: data.branchIds,
           courierId: data.courierId,
+          customerId: data.customerId,
+          vendorId: data.vendorId,
+          marketingPersonId: data.marketingPersonId,
+          level: data.level,
           status: data.status,
         });
         return { id: user.id, username: user.username };
@@ -484,6 +651,13 @@ export function createIdentityService(
             email: true,
             username: true,
             courierId: true,
+            name: true,
+            firstName: true,
+            lastName: true,
+            customerId: true,
+            vendorId: true,
+            marketingPersonId: true,
+            level: true,
             allowedBranches: { select: { branchId: true } },
           },
         });
@@ -521,13 +695,36 @@ export function createIdentityService(
           data.courierId !== previous.courierId
         )
           await assertCourier(tx, current, data.courierId, id);
+        await assertProfileLinks(tx, current, data, previous);
         if (data.branchIds) {
           await tx.userAllowedBranch.deleteMany({ where: { userId: id } });
           await tx.userAllowedBranch.createMany({
             data: data.branchIds.map((branchId) => ({ userId: id, branchId })),
           });
         }
-        const { password: _password, branchIds: _branches, ...fields } = data;
+        const {
+          password: _password,
+          confirmPassword: _confirm,
+          branchIds: _branches,
+          name: plainName,
+          ...fields
+        } = data;
+        // First/Last Name keep `name` in step; a plain `name` (older callers)
+        // becomes the first name.
+        const nameFields =
+          data.firstName !== undefined || data.lastName !== undefined
+            ? (() => {
+                const first =
+                  data.firstName ?? previous.firstName ?? previous.name;
+                const last =
+                  data.lastName === undefined
+                    ? previous.lastName
+                    : data.lastName;
+                return { name: fullName(first, last) };
+              })()
+            : plainName !== undefined
+              ? { name: plainName, firstName: plainName, lastName: null }
+              : {};
         const emailChanged =
           data.email !== undefined && data.email !== previous.email;
         const usernameChanged =
@@ -536,6 +733,7 @@ export function createIdentityService(
           where: { id },
           data: {
             ...fields,
+            ...nameFields,
             ...(data.username ? { displayUsername: data.username } : {}),
             ...(emailChanged ? { emailVerified: false } : {}),
           },
@@ -578,6 +776,21 @@ export function createIdentityService(
           priorCourierId: previous.courierId,
           courierId:
             data.courierId === undefined ? previous.courierId : data.courierId,
+          priorCustomerId: previous.customerId,
+          customerId:
+            data.customerId === undefined
+              ? previous.customerId
+              : data.customerId,
+          priorVendorId: previous.vendorId,
+          vendorId:
+            data.vendorId === undefined ? previous.vendorId : data.vendorId,
+          priorMarketingPersonId: previous.marketingPersonId,
+          marketingPersonId:
+            data.marketingPersonId === undefined
+              ? previous.marketingPersonId
+              : data.marketingPersonId,
+          priorLevel: previous.level,
+          level: data.level === undefined ? previous.level : data.level,
           passwordChanged: !!encodedPassword,
         });
         return { success: true };
@@ -666,6 +879,62 @@ export function createIdentityService(
         orderBy: [{ code: "asc" }, { id: "asc" }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
+      });
+    },
+    /** Customer choices (actor's branches or unbranched). */
+    getCustomersForAssignment(input: unknown = {}) {
+      return linkOptions("customers", input);
+    },
+    /** Active Master Vendor choices. */
+    getVendorsForAssignment(input: unknown = {}) {
+      return linkOptions("vendors", input);
+    },
+    /** Active Master Marketing choices (actor's branches or unbranched). */
+    getMarketingForAssignment(input: unknown = {}) {
+      return linkOptions("marketing", input);
+    },
+    /** Checks, before an upload, that the actor may change this user's Foto. */
+    async assertPhotoTarget(inputId: unknown) {
+      const current = await actor("update", "user");
+      const id = identityId.parse(inputId);
+      const found = await db.user.count({
+        where: { id, deletedAt: null, AND: [visibleUsers(current)] },
+      });
+      if (!found)
+        throw new IdentityError("USER_NOT_FOUND", 404, "User tidak ditemukan.");
+      return id;
+    },
+    /**
+     * Sets (or with null clears) the provider "Foto" of a user. Returns the
+     * replaced Cloudinary id so the caller can remove the old image.
+     */
+    async setUserPhoto(
+      inputId: unknown,
+      photo: { url: string; publicId: string } | null,
+    ) {
+      const id = identityId.parse(inputId);
+      return mutate("update", "user", async (tx, current) => {
+        const previous = await tx.user.findFirst({
+          where: { id, deletedAt: null, AND: [visibleUsers(current)] },
+          select: { imagePublicId: true },
+        });
+        if (!previous)
+          throw new IdentityError(
+            "USER_NOT_FOUND",
+            404,
+            "User tidak ditemukan.",
+          );
+        await tx.user.update({
+          where: { id },
+          data: {
+            image: photo?.url ?? null,
+            imagePublicId: photo?.publicId ?? null,
+          },
+        });
+        await audit(tx, current, "USER_PHOTO_CHANGED", "user", id, {
+          removed: photo === null,
+        });
+        return { previousPublicId: previous.imagePublicId };
       });
     },
     /** Active Master Kurir records not linked to another account. */
