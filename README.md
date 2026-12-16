@@ -66,6 +66,7 @@ Run `npm run dev`, then visit `http://localhost:3000`.
 | Route | Current purpose |
 | --- | --- |
 | `/` | Public company-information placeholder; no fabricated company records |
+| `/landing` | Public RED Logistik landing page: services, shipping steps, AWB tracking form and contact |
 | `/login` | Username/password login |
 | `/dashboard` | Protected existing dashboard preview; no live KPIs |
 | `/group-user`, `/user-management`, `/hak-akses-menu` | Partial PLT-01 identity management with server permission checks |
