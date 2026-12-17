@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/**
+ * Upper bound for Koli. Labels, koli scans and the print page build one
+ * entry per koli, and a koli label number has at most 3 digits (AWB-999).
+ */
+export const MAX_KOLI = 999;
+
 const decimalString = (maxInt: number, scale: number) => {
   const max = 10 ** maxInt - 10 ** -scale;
   const regex = new RegExp(`^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,${scale}})?$`);
@@ -188,7 +194,12 @@ export const createBookingSchema = withDimensionClaim({
   chargeableWeight: decimalField(8, 2),
   koli: z.preprocess(
     emptyToUndefined,
-    z.coerce.number().int().min(0).optional(),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_KOLI, `Koli maksimal ${MAX_KOLI}.`)
+      .optional(),
   ),
   kilo: decimalField(8, 2),
   volume: decimalField(7, 3),
@@ -239,7 +250,12 @@ export const createTransactionSchema = withDimensionClaim({
   destinationBranchId: optionalPositiveInt,
   koli: z.preprocess(
     emptyToUndefined,
-    z.coerce.number().int().min(0).optional(),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_KOLI, `Koli maksimal ${MAX_KOLI}.`)
+      .optional(),
   ),
   kilo: decimalField(8, 2),
   volume: decimalField(7, 3),

@@ -4,6 +4,7 @@ import {
   lockedMenuKeys,
   menuInventory,
 } from "@/components/shell/accessible-navigation";
+import { isHelpAiOwner } from "@/features/help/owner";
 import type { Prisma, PrismaClient } from "@/lib/db/generated/client";
 import {
   type AccessActor,
@@ -95,16 +96,38 @@ function userDto(user: UserRow) {
     canAccess: true,
   };
 }
-const adminUserWhere = {
-  status: "ACTIVE",
-  group: {
-    is: {
-      status: "ACTIVE",
-      deletedAt: null,
-      permissions: { some: fullAccessPermission },
+/**
+ * Active administrators for the last-admin check. The hidden HELP_AI_ADMIN
+ * account holds no rights (see loadAccessActor) and cannot be managed, so it
+ * never counts as the remaining administrator.
+ */
+function adminUserWhere(): Prisma.UserWhereInput {
+  const hidden = process.env.HELP_AI_ADMIN?.trim().toLowerCase();
+  return {
+    status: "ACTIVE",
+    group: {
+      is: {
+        status: "ACTIVE",
+        deletedAt: null,
+        permissions: { some: fullAccessPermission },
+      },
     },
-  },
-} satisfies Prisma.UserWhereInput;
+    ...(hidden
+      ? { OR: [{ username: null }, { username: { not: hidden } }] }
+      : {}),
+  };
+}
+
+/** The HELP_AI_ADMIN username cannot be taken through user management. */
+function assertUsernameNotReserved(username: string | null | undefined) {
+  if (isHelpAiOwner(username))
+    throw new IdentityError(
+      "USERNAME_RESERVED",
+      409,
+      "Username ini dicadangkan untuk akun pengaturan AI.",
+      { username: "Username ini dicadangkan untuk akun pengaturan AI." },
+    );
+}
 
 /** Bounded PLT-01 slice. No finance/shipment repositories or role-name shortcuts. */
 export function createIdentityService(
@@ -151,7 +174,7 @@ export function createIdentityService(
         const fresh = await loadAccessActor(tx, initial.id);
         assertPermission(fresh, action, resource);
         const result = await work(tx, fresh);
-        if ((await tx.user.count({ where: adminUserWhere })) === 0) {
+        if ((await tx.user.count({ where: adminUserWhere() })) === 0) {
           throw new IdentityError(
             "LAST_ADMIN",
             409,
@@ -585,6 +608,7 @@ export function createIdentityService(
     async createUser(input: unknown) {
       const data = userCreateSchema.parse(input);
       await actor("create", "user");
+      assertUsernameNotReserved(data.username);
       const encodedPassword = await hashPassword(data.password);
       return mutate("create", "user", async (tx, current) => {
         await assertAssignments(tx, current, data.groupId, data.branchIds);
@@ -667,6 +691,11 @@ export function createIdentityService(
             404,
             "User tidak ditemukan.",
           );
+        if (
+          data.username !== undefined &&
+          data.username?.toLowerCase() !== previous.username?.toLowerCase()
+        )
+          assertUsernameNotReserved(data.username);
         const groupId = data.groupId ?? previous.groupId;
         if (groupId) {
           const needsActiveAssignments =

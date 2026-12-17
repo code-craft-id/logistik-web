@@ -307,6 +307,40 @@ describe("PLT-01 persistent groups and permission inheritance", () => {
       delete process.env.HELP_AI_ADMIN;
     }
   });
+  it("gives the HELP_AI_ADMIN account no rights, never counts it as the last administrator and reserves its username", async () => {
+    // The hidden account sits in the full-access group, as it would if an
+    // administrator created it there.
+    const hiddenId = await user(adminGroupId);
+    const hidden = await db.user.findUniqueOrThrow({
+      where: { id: hiddenId },
+      select: { username: true },
+    });
+    process.env.HELP_AI_ADMIN = String(hidden.username).toUpperCase();
+    try {
+      // Every service reloads the actor through loadAccessActor.
+      expect((await loadAccessActor(db, hiddenId))?.group?.permissions).toEqual(
+        [],
+      );
+      await expect(
+        service(hiddenId).createUserGroup({ name: `FAKE ${randomUUID()}` }),
+      ).rejects.toMatchObject({ status: 403 });
+      // Only the hidden account would be left: still the last administrator.
+      await expect(service(adminId).deleteUser(adminId)).rejects.toMatchObject({
+        code: "LAST_ADMIN",
+      });
+      // Nobody can take the reserved username through user management.
+      await expect(
+        service(adminId).updateUser(memberId, {
+          username: String(hidden.username),
+        }),
+      ).rejects.toMatchObject({ code: "USERNAME_RESERVED", status: 409 });
+    } finally {
+      delete process.env.HELP_AI_ADMIN;
+    }
+    expect(
+      (await loadAccessActor(db, hiddenId))?.group?.permissions.length,
+    ).toBeGreaterThan(0);
+  });
   it("revokes an entire group's permission live and does not infer privileges from its name", async () => {
     await service(adminId).updateUserGroup(readerGroupId, {
       name: `Administrator-${randomUUID().slice(0, 8)}`,

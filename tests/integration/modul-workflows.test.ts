@@ -1282,9 +1282,12 @@ describe("Rekap Transaksi", () => {
     ).rejects.toThrow();
     const book = XLSX.read(recap.recapWorkbook(result));
     expect(book.SheetNames).toEqual(["2026-03-02", "2026-03-03"]);
+    // range: 0 reads from row 1 of the sheet. Without it, xlsx versions that
+    // start the sheet range at the first filled row (B2) shift every row up.
     const rows = XLSX.utils.sheet_to_json<string[]>(book.Sheets["2026-03-02"], {
       header: 1,
       defval: "",
+      range: 0,
     });
     expect(rows[1][1]).toBe("Rekap Transaksi");
     expect(rows[2][1]).toBe(`Cabang : ${tag}A`);

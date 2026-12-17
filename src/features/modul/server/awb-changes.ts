@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { MAX_KOLI } from "@/features/bookings/schemas";
 import {
   type AccessActor,
   isAdministrator,
@@ -60,7 +61,12 @@ const editFieldsSchema = z.object({
   doNo: text(255),
   koli: z.preprocess(
     (value) => (value === "" || value == null ? undefined : value),
-    z.coerce.number().int().min(0).max(1_000_000).optional(),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_KOLI, `Koli maksimal ${MAX_KOLI}.`)
+      .optional(),
   ),
   kilo: decimal(2),
   volume: decimal(3),

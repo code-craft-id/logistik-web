@@ -1,4 +1,5 @@
 import "server-only";
+import { isHelpAiOwner } from "@/features/help/owner";
 import type { Prisma } from "@/lib/db/generated/client";
 import {
   type AccessActor,
@@ -31,7 +32,12 @@ export class IdentityError extends Error {
   }
 }
 
-/** Always reload group grants/membership; no long-lived authorization/session cache. */
+/**
+ * Always reload group grants/membership; no long-lived authorization/session cache.
+ * The hidden HELP_AI_ADMIN account gets no group rights here, so every
+ * service that reloads the actor (finance, reports, master data) sees the
+ * same empty rights as the session: it may only manage /pengaturan-ai.
+ */
 export async function loadAccessActor(
   db: Prisma.TransactionClient,
   userId: number,
@@ -40,6 +46,7 @@ export async function loadAccessActor(
   const [row] = await db.$queryRaw<
     {
       id: number;
+      username: string | null;
       status: string;
       group_id: number | null;
       group_name: string | null;
@@ -49,7 +56,7 @@ export async function loadAccessActor(
       branch_ids: number[];
     }[]
   >`
-    SELECT u.id, u.status::text AS status,
+    SELECT u.id, u.username, u.status::text AS status,
            g.id AS group_id, g.name AS group_name,
            g.status::text AS group_status, g.deleted_at AS group_deleted_at,
            COALESCE((SELECT json_agg(json_build_object('resource', p.resource, 'action', p.action) ORDER BY p.id)
@@ -78,7 +85,7 @@ export async function loadAccessActor(
             name: row.group_name ?? "",
             status: row.group_status ?? "",
             deletedAt: row.group_deleted_at,
-            permissions: row.permissions,
+            permissions: isHelpAiOwner(row.username) ? [] : row.permissions,
           },
     branchIds: row.branch_ids,
   };

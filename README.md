@@ -42,6 +42,50 @@ their target database**; they are not setup verification. No `db push`, reset or
 rewriting applied SQL. Existing PLT-01 migrations and business rules still need
 review; see `docs/decisions/PLT-01.md`.
 
+## Production release
+
+Settings for the server's environment (`.env.example` has the full list):
+
+| Variable | Needed | Notes |
+|---|---|---|
+| `DATABASE_URL` | Yes | Production PostgreSQL. `DIRECT_URL` (optional) is used for migrations when the app goes through a pooler. |
+| `BETTER_AUTH_SECRET` | Yes | Random, at least 32 characters (`openssl rand -hex 32`). Also signs upload tokens and encrypts the saved AI key, so do not change it after go-live. |
+| `BETTER_AUTH_URL` | Yes | Public https address of the app, without a trailing slash. Without it sign-in falls back to `http://localhost:3000`. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | For uploads | User photo, POD photos and ticket Upload File/Picture. When empty, uploads are refused. Ticket uploads take images only. |
+| `WHATSAPP_GATEWAY_URL`, `WHATSAPP_GATEWAY_API_KEY` | For WhatsApp | https address of the wa-gateway (no `/api`), and a key of at least 32 characters listed in the gateway's `API_KEYS`. `WHATSAPP_DAILY_LIMIT` is optional. |
+| `HELP_AI_URL`, `HELP_AI_KEY`, `HELP_AI_MODEL` | Optional | Help chat AI. Empty means built-in help texts only. |
+| `HELP_AI_ADMIN` | Optional | See below. |
+| `FEATURE_AWB_SCAN` | Optional | `"true"` turns on Scan AWB. |
+
+`HELP_AI_ADMIN` names the one hidden account that may manage `/pengaturan-ai`.
+Create that user in Manajemen User first, then set the variable and restart:
+once it is set, user management refuses to create a user with that username or
+to rename a user to it (`USERNAME_RESERVED`). The account holds no group rights
+anywhere (it is stripped in `loadAccessActor`, which every service uses), and it
+never counts as the remaining administrator.
+
+Release steps on the server:
+
+```sh
+git pull
+npm ci
+npx prisma migrate deploy
+npm run build
+# restart the app service
+```
+
+Before the first `migrate deploy` on a database that already holds regencies
+from the old app, note that `20261203000100_wilayah_indonesia` only links old
+rows whose name equals the official name ("Gianyar" does not match "Kabupaten
+Gianyar"), so the official row is added next to the old one. Check afterwards:
+
+```sql
+SELECT count(*) FROM regencies WHERE code IS NULL AND deleted_at IS NULL;
+```
+
+A count above zero means old regency rows that need merging into the official
+ones (a new migration; applied migrations are never edited).
+
 ## Tests and fake fixtures
 
 - `npm run check`: lint, typecheck and database-free unit/UI tests.
@@ -376,6 +420,10 @@ AWBs (measured on 500k AWBs, see `docs/LOAD_TEST.md`).
   3 MB (`next.config.ts`) so a 2 MB file with form overhead is accepted. Sheets
   are read with at most 5,001 rows (`src/lib/excel/bounded-read.ts`); a longer
   sheet is refused with "File lebih dari 5.000 baris".
+- **Koli** is at most 999 (`MAX_KOLI` in `src/features/bookings/schemas.ts`)
+  on Booking, Entry AWB, AWB import and AWB edit requests ("Koli maksimal 999").
+  Koli labels and koli scans build one entry per koli and a label number has at
+  most three digits (`AWB-999`); older rows with more koli are treated as 999.
 
 ## User account linked to a courier
 

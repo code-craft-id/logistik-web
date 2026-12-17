@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PrintToolbar } from "@/components/patterns/auto-print";
 import { Barcode } from "@/components/patterns/barcode";
 import { QrCode } from "@/components/patterns/qr-code";
+import { MAX_KOLI } from "@/features/bookings/schemas";
 import { isAdministrator } from "@/features/identity/permissions";
 import { requirePagePermission } from "@/lib/auth/page-access";
 import { businessDateString } from "@/lib/date/business-date";
@@ -75,7 +76,7 @@ export default async function Page({
     .filter((r): r is (typeof rows)[number] => !!r);
   const labels = ordered
     .flatMap((tx) => {
-      const total = Math.max(1, tx.koli ?? 1);
+      const total = Math.min(MAX_KOLI, Math.max(1, tx.koli ?? 1));
       const awbNo = tx.awbNo ?? `ID${tx.id}`;
       return Array.from({ length: total }, (_, i) => ({
         tx,

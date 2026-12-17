@@ -1,5 +1,6 @@
 import "server-only";
 
+import { MAX_KOLI } from "@/features/bookings/schemas";
 import {
   type AccessActor,
   isAdministrator,
@@ -9,6 +10,10 @@ import { assertPermission } from "@/features/identity/server/access";
 import { ModulError } from "@/features/modul/server/common";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
+
+/** Koli of an AWB for scanning: at least 1, at most MAX_KOLI (older rows may hold more). */
+const koliCount = (koli: number | null | undefined) =>
+  Math.min(MAX_KOLI, Math.max(1, koli ?? 1));
 
 /**
  * Koli scan at a transit or destination branch, as on the provider's Cek
@@ -172,7 +177,7 @@ export async function manifestScanView(
       heaviest:
         t.chargeableWeight?.toString() ??
         (kilo || volume ? String(Math.max(kilo, volume)) : null),
-      koli: Math.max(1, t.koli ?? 1),
+      koli: koliCount(t.koli),
       scanned: scanned.get(t.id) ?? 0,
       movedTo: movedToManifest?.manifestNo ?? null,
     };
@@ -233,7 +238,7 @@ export async function scanKoli(
       if (
         parent &&
         requestedPiece >= 1 &&
-        requestedPiece <= Math.max(1, parent.koli ?? 1)
+        requestedPiece <= koliCount(parent.koli)
       )
         throw new ModulError(
           `Kode ${code} cocok sebagai AWB dan sebagai koli. Gunakan barcode AWB atau label koli yang tidak ambigu.`,
@@ -245,7 +250,7 @@ export async function scanKoli(
     }
     if (!target)
       throw new ModulError(`AWB/Koli ${code} tidak ada di manifest ini.`);
-    const koli = Math.max(1, target.koli ?? 1);
+    const koli = koliCount(target.koli);
     const done = await tx.manifestScan.findMany({
       where: { manifestId, transactionId: target.id, kind },
       select: { piece: true },
