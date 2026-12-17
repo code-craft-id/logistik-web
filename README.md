@@ -139,6 +139,26 @@ time and the user who received it. A received or cancelled booking cannot be
 received again. Harian Kurir counts received bookings as picked up. Service:
 `receiveAtWarehouse` in `src/features/bookings/server/pickup.ts`.
 
+## Dimensi popup as in the provider app
+
+The **Use Dimensi** popup on Tambah Booking (and **Dimensi** on Entry AWB) now
+holds only what the provider's popup holds: one row per koli with Panjang,
+Lebar, Tinggi (cm) and Berat (Kg), the computed Volume and Berat diambil, Copy
+and Copy All, and the Grand Total. The number boxes are short (about 7
+digits) instead of stretching across the popup, and the popup is narrower.
+
+Packing, Biaya Packing and Keterangan are no longer in the popup. As on the
+provider page, **Keterangan** is typed under Isi Barang and **Biaya Packing**
+in the price fields on the right of the form. "Berikutnya" fills Volume, Berat
+(Kg) and Terberat (Kg) only.
+
+- Server (`calculateDimensionTotals` in `src/features/bookings/server/service.ts`):
+  dimension rows without any koli marked as packed no longer set Biaya Packing
+  to 0, so the Biaya Packing typed on the form is kept and priced. Older rows,
+  and AWB import rows that still carry `packed` and `packing`, are summed as
+  before.
+- No migration; stored `dimension_rows` keep their shape.
+
 ## Booking form and list as in the provider app
 
 Checked against the provider's pages on 2026-12-16 (screenshots in the project

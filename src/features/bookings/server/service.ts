@@ -45,7 +45,8 @@ type DimensionTotals = {
   kilo: string | null;
   volume: string | null;
   chargeableWeight: string;
-  packingFee: string;
+  /** Null when no koli is marked packed: the typed Biaya Packing stands. */
+  packingFee: string | null;
 };
 
 export function calculateDimensionTotals(
@@ -60,6 +61,7 @@ export function calculateDimensionTotals(
   let totalVolume = new Prisma.Decimal(0);
   let totalChargeable = new Prisma.Decimal(0);
   let totalPacking = new Prisma.Decimal(0);
+  let anyPacked = false;
 
   for (const row of rows) {
     const sides = [row.length, row.width, row.height].map(
@@ -83,6 +85,7 @@ export function calculateDimensionTotals(
     totalKilo = totalKilo.plus(kilo);
     totalVolume = totalVolume.plus(volume);
     totalChargeable = totalChargeable.plus(Prisma.Decimal.max(volume, kilo));
+    if (row.packed) anyPacked = true;
     if (row.packed)
       totalPacking = totalPacking.plus(
         dec(row.packing) ?? new Prisma.Decimal(0),
@@ -100,7 +103,10 @@ export function calculateDimensionTotals(
     kilo: kilo.gt(0) ? kilo.toFixed(2) : null,
     volume: volume.gt(0) ? volume.toFixed(3) : null,
     chargeableWeight: chargeable.toFixed(2),
-    packingFee: packing.toFixed(0),
+    // Older rows can still carry packing per koli; the Dimensi popup no
+    // longer does (provider: Biaya Packing is typed on the form), so the
+    // typed Biaya Packing stands when no koli is marked packed.
+    packingFee: anyPacked ? packing.toFixed(0) : null,
   };
 }
 

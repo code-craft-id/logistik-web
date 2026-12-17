@@ -16,30 +16,19 @@ export type DimensionResult = {
   kilo: string;
   /** Terberat: sum over koli of max(volume, berat) (provider "Berat diambil"). */
   chargeable: string;
-  packingFee: string;
-  notes: string;
-  rows: Pick<
-    Row,
-    "length" | "width" | "height" | "kilo" | "packed" | "packing"
-  >[];
+  rows: Row[];
 };
 type Row = {
   length: string;
   width: string;
   height: string;
   kilo: string;
-  packed: boolean;
-  packing: string;
-  note: string;
 };
 const empty: Row = {
   length: "",
   width: "",
   height: "",
   kilo: "",
-  packed: false,
-  packing: "",
-  note: "",
 };
 const num = (v: string) => {
   const n = Number(v);
@@ -53,11 +42,11 @@ export const modeDivider = (divider: string | null | undefined) =>
   num(divider ?? "");
 
 /**
- * Dimensi as in the provider (OBSERVED 2026-11-19): one row per koli with
- * Panjang, Lebar, Tinggi (cm), Berat, packing and Keterangan. Volume =
- * P x L x T / Moda divider (D-26: DARAT 4000, UDARA 6000, LAUT 1000000).
- * "Berikutnya" fills Volume, Berat and Biaya Packing of the form; the
- * server recalculates the price as usual.
+ * Dimensi as in the provider: one row per koli with Panjang, Lebar, Tinggi
+ * (cm) and Berat only. Volume = P x L x T / Moda divider (D-26: DARAT 4000,
+ * UDARA 6000, LAUT 1000000). Biaya Packing and Keterangan are typed on the
+ * form itself, outside this popup. "Berikutnya" fills Volume, Berat and
+ * Terberat; the server recalculates the price as usual.
  */
 export function DimensionDialog({
   koli,
@@ -82,7 +71,7 @@ export function DimensionDialog({
     );
     setOpen(true);
   };
-  const set = (i: number, key: keyof Row, value: string | boolean) =>
+  const set = (i: number, key: keyof Row, value: string) =>
     setRows((prev) =>
       prev.map((r, j) => (j === i ? { ...r, [key]: value } : r)),
     );
@@ -90,10 +79,6 @@ export function DimensionDialog({
     divider > 0 ? (num(r.length) * num(r.width) * num(r.height)) / divider : 0;
   const totalVolume = rows.reduce((t, r) => t + volumeOf(r), 0);
   const totalKilo = rows.reduce((t, r) => t + num(r.kilo), 0);
-  const totalPacking = rows.reduce(
-    (t, r) => t + (r.packed ? num(r.packing) : 0),
-    0,
-  );
   const takenOf = (r: Row) => Math.max(volumeOf(r), num(r.kilo));
   // Provider: Terberat = sum of each koli's "Berat diambil".
   const heaviest = rows.reduce((t, r) => t + takenOf(r), 0);
@@ -111,8 +96,9 @@ export function DimensionDialog({
           : r,
       ),
     );
+  // Short number boxes: sizes in cm and berat in kg fit in about 7 digits.
   const cell =
-    "min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm";
+    "min-h-11 w-24 rounded-md border border-input bg-background px-2 text-right text-sm tabular-nums";
   return (
     <>
       <Button
@@ -124,7 +110,7 @@ export function DimensionDialog({
         {buttonText}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Dimensi</DialogTitle>
             <DialogDescription>
@@ -134,7 +120,7 @@ export function DimensionDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] text-sm">
+            <table className="w-full min-w-[40rem] text-sm">
               <thead>
                 <tr className="text-left">
                   {[
@@ -145,9 +131,6 @@ export function DimensionDialog({
                     "Volume",
                     "Berat (Kg)",
                     "Berat diambil",
-                    "Packing",
-                    "Biaya Packing",
-                    "Keterangan",
                     "",
                   ].map((h) => (
                     <th key={h} className="p-1 font-medium">
@@ -189,36 +172,6 @@ export function DimensionDialog({
                       />
                     </td>
                     <td className="p-1 tabular-nums">{fixed(takenOf(r), 2)}</td>
-                    <td className="p-1 text-center">
-                      <input
-                        type="checkbox"
-                        aria-label={`Packing koli ${i + 1}`}
-                        checked={r.packed}
-                        onChange={(e) => set(i, "packed", e.target.checked)}
-                        className="size-5"
-                      />
-                    </td>
-                    <td className="p-1">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        aria-label={`Biaya packing koli ${i + 1}`}
-                        value={r.packing}
-                        disabled={!r.packed}
-                        onChange={(e) => set(i, "packing", e.target.value)}
-                        className={cell}
-                      />
-                    </td>
-                    <td className="p-1">
-                      <input
-                        maxLength={100}
-                        aria-label={`Keterangan koli ${i + 1}`}
-                        value={r.note}
-                        onChange={(e) => set(i, "note", e.target.value)}
-                        className={cell}
-                      />
-                    </td>
                     <td className="p-1">
                       {i < rows.length - 1 && (
                         <Button
@@ -243,9 +196,6 @@ export function DimensionDialog({
                   <td className="p-1 tabular-nums">{fixed(totalVolume, 3)}</td>
                   <td className="p-1 tabular-nums">{fixed(totalKilo, 2)}</td>
                   <td className="p-1 tabular-nums">{fixed(heaviest, 2)}</td>
-                  <td />
-                  <td className="p-1 tabular-nums">{fixed(totalPacking, 0)}</td>
-                  <td />
                   <td className="p-1">
                     {rows.length > 1 && (
                       <Button
@@ -279,25 +229,12 @@ export function DimensionDialog({
                   volume: totalVolume ? fixed(totalVolume, 3) : "",
                   kilo: totalKilo ? fixed(totalKilo, 2) : "",
                   chargeable: heaviest ? fixed(heaviest, 2) : "",
-                  packingFee: totalPacking ? fixed(totalPacking, 0) : "",
-                  notes: rows
-                    .map((r, i) =>
-                      r.length || r.width || r.height
-                        ? `K${i + 1} ${num(r.length)}x${num(r.width)}x${num(r.height)}${r.note ? ` ${r.note}` : ""}`
-                        : "",
-                    )
-                    .filter(Boolean)
-                    .join("; "),
-                  rows: rows.map(
-                    ({ length, width, height, kilo, packed, packing }) => ({
-                      length,
-                      width,
-                      height,
-                      kilo,
-                      packed,
-                      packing,
-                    }),
-                  ),
+                  rows: rows.map(({ length, width, height, kilo }) => ({
+                    length,
+                    width,
+                    height,
+                    kilo,
+                  })),
                 });
                 setOpen(false);
               }}

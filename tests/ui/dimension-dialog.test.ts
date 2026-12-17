@@ -68,14 +68,21 @@ it("computes volume per koli as P x L x T / divider and applies totals", async (
   await type("Lebar koli 2", "10");
   await type("Tinggi koli 2", "40");
   await type("Berat koli 2", "2");
-  await act(async () => byLabel("Packing koli 2").click());
-  await type("Biaya packing koli 2", "15000");
+  // Provider: Packing, Biaya Packing and Keterangan sit on the form, not here.
+  expect(
+    document.body.querySelector('[aria-label="Packing koli 1"]'),
+  ).toBeNull();
+  expect(
+    document.body.querySelector('[aria-label="Biaya packing koli 1"]'),
+  ).toBeNull();
+  expect(
+    document.body.querySelector('[aria-label="Keterangan koli 1"]'),
+  ).toBeNull();
   await act(async () => button("Berikutnya").click());
   expect(onApply).toHaveBeenCalledWith(
     expect.objectContaining({
       volume: "51",
       kilo: "7",
-      packingFee: "15000",
       // Provider "Berat diambil": max(50, 5) + max(1, 2).
       chargeable: "52",
     }),

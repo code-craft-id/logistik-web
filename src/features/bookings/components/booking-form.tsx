@@ -622,7 +622,6 @@ export function BookingForm({
                     ...p,
                     volume: r.volume || p.volume,
                     kilo: r.kilo || p.kilo,
-                    packingFee: r.packingFee || p.packingFee,
                   }));
                   setDims(r.chargeable);
                   setDimensionRows(JSON.stringify(r.rows));

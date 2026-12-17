@@ -57,6 +57,26 @@ describe("server-side per-piece pricing", () => {
     });
   });
 
+  it("keeps the typed Biaya Packing when no koli is marked packed", () => {
+    const plain = rows.map(({ length, width, height, kilo }) => ({
+      length,
+      width,
+      height,
+      kilo,
+    }));
+    expect(calculateDimensionTotals(plain, "4000", 2).packingFee).toBeNull();
+    expect(
+      priceAwb({
+        pricingType: "KG",
+        koli: 2,
+        dimensionRows: plain,
+        modeDivider: "4000",
+        packingFee: "25000",
+        pricePerKg: "100",
+      }),
+    ).toMatchObject({ packingFee: "25000", totalCost: "42000.00" });
+  });
+
   it("rejects incomplete piece counts and dimensions", () => {
     expect(() => calculateDimensionTotals(rows, "4000", 3)).toThrow(
       "VALIDATION_DIMENSION_KOLI",
