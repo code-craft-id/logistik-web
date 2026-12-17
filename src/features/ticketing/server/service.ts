@@ -199,8 +199,23 @@ export function createTicketService(
           author: { select: { name: true } },
         },
       });
+      const attachments = await db.ticketAttachment.findMany({
+        where: { ticketId: id, deletedAt: null },
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          kind: true,
+          url: true,
+          fileName: true,
+          detail: true,
+        },
+      });
       return {
         ...dto(row),
+        attachments: attachments.map((a) => ({
+          ...a,
+          kind: a.kind === "FILE" ? ("FILE" as const) : ("PICTURE" as const),
+        })),
         messages: messages.reverse().map((m) => ({
           id: m.id,
           author: m.author.name,

@@ -124,6 +124,14 @@ export const driverInput = z.strictObject({
 export const courierInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   address: z.string().trim().max(4000),
+  // Provider Tambah Kurir: Address1 and Address2; an empty Address2 is none.
+  address2: z
+    .string()
+    .trim()
+    .max(4000)
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
   nationalIdNumber: z.string().trim().max(20),
   phone: z.string().trim().max(20),
   branchId: identityId.nullable(),
@@ -494,6 +502,13 @@ export const masterForms: Record<
         maxLength: 100,
       },
       { key: "address", label: "Alamat", type: "text", maxLength: 4000 },
+      {
+        key: "address2",
+        label: "Alamat 2",
+        type: "text",
+        maxLength: 4000,
+        table: false,
+      },
       {
         key: "nationalIdNumber",
         label: "KTP",

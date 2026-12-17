@@ -163,8 +163,15 @@ Booking and Entry AWB.
   the Biaya Packing typed on the form stays.
 - Server (`calculateDimensionTotals` in `src/features/bookings/server/service.ts`)
   recalculates the same totals; the row schema accepts `note` (Keterangan,
-  up to 200 characters). The rows are used for the price only and are not
-  stored yet, so Keterangan per koli is not saved. No migration.
+  up to 200 characters).
+- **Stored per koli:** the rows (Panjang, Lebar, Tinggi, Berat, ticked Biaya
+  Packing and Keterangan) are saved with the booking and the AWB in
+  `dimension_rows` (JSONB array, helpers in
+  `src/features/bookings/dimension-rows.ts`). They show as **Detail Dimensi**
+  on the AWB detail page (`/transactions/[id]`) and on the printed booking
+  slip. Migration `20261217000300_dimension_rows` adds the column to
+  `bookings` and `transactions` (nullable, must be an array); older rows stay
+  empty. Rollback: drop the two columns.
 
 ## Booking form and list as in the provider app
 
@@ -299,9 +306,24 @@ dropdowns of the master forms (`masterForms` in
   Rangka, No. Mesin, Service Trucking, Cabang).
 - A master field can now be a fixed dropdown (`options`), rendered by
   `ReferenceWorkspace`; an empty choice is saved as no value.
+- **Kurir** has a second address line, **Alamat 2** (provider Address2),
+  shown on the form only. Migration `20261217000200_courier_address2` adds the
+  nullable `couriers.address2`; rollback: drop the column.
 - **Ticketing** (Add Ticket) shows the provider's **Date** (today, read only),
-  Priority, Subject, Nama Menu, URL and Remarks (tidak wajib). The provider's
-  Upload File and Picture fields are not built yet.
+  Priority, Subject, Nama Menu, URL, **Upload File**, **Picture** and Remarks
+  (tidak wajib).
+  - **Upload File** takes one image; **Picture** takes a count (ex: 1, at most
+    5) and **Detail** opens one image box with a Detail note per picture.
+  - Images (JPG, PNG or WebP) are compressed in the browser and stored on
+    Cloudinary as WebP (`lms/ticket`), so CLOUDINARY_* must be set in `.env`.
+    PDF and other files are not accepted.
+  - Only the ticket's creator adds them, right after the ticket is saved
+    (`addTicketAttachmentAction`, `src/features/ticketing/server/attachments.ts`).
+    If an image fails, the ticket stays saved and the form says which image
+    did not upload.
+  - The ticket detail page shows them under **Upload File dan Picture**.
+  - Migration `20261217000400_ticket_attachments` adds `ticket_attachments`
+    (kind FILE or PICTURE, soft delete); rollback: drop the table.
 
 Migration `20261217000100_master_provider_fields` adds `villages.area_type`
 (Kabupaten or Kota) and `delivery_services.service_progi` (Regular, Economy or

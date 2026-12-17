@@ -10,6 +10,7 @@ import { enqueueWhatsApp } from "@/features/whatsapp/server/notifications";
 import { prisma } from "@/lib/db";
 import type { Transaction } from "@/lib/db/generated/client";
 import { Prisma } from "@/lib/db/generated/client";
+import { toStoredDimensionRows } from "../dimension-rows";
 import {
   type CreateBookingInput,
   type CreateTransactionInput,
@@ -479,6 +480,7 @@ export async function createBooking(
         costTypeId: data.costTypeId ?? null,
         description: data.description ?? null,
         remarks: data.remarks ?? null,
+        dimensionRows: toStoredDimensionRows(data.dimensionRows),
         koli: data.koli ?? null,
         kilo: priced.kilo,
         volume: priced.volume,
@@ -986,6 +988,7 @@ export async function createTransaction(
           agentId: rest.agentId ?? null,
           description: rest.description ?? null,
           remarks: rest.remarks ?? null,
+          dimensionRows: toStoredDimensionRows(rest.dimensionRows),
           status: "Open",
           createdById: actor.id,
         },

@@ -6,7 +6,8 @@ import {
 } from "@/features/identity/server/access";
 import { identityAction } from "@/features/identity/server/action";
 import { currentIdentity } from "@/features/identity/server/context";
-import { ticketService } from "./server/context";
+import { UploadError } from "@/lib/cloudinary";
+import { ticketAttachments, ticketService } from "./server/context";
 
 async function ticketAction(work: () => Promise<{ id: number }>) {
   try {
@@ -58,6 +59,39 @@ export async function createTicket(input: unknown) {
         error instanceof IdentityError
           ? error.message
           : "Tiket belum tersimpan. Coba kembali.",
+    };
+  }
+}
+
+/** Upload File / Picture of a ticket just saved (one image per call). */
+export async function addTicketAttachmentAction(formData: FormData) {
+  try {
+    const file = formData.get("file");
+    if (!(file instanceof File) || !file.size)
+      throw new IdentityError("VALIDATION", 400, "Pilih file gambar.");
+    const current = await currentIdentity();
+    if (!current) throw new IdentityError("UNAUTHENTICATED", 401);
+    await identityAction(() =>
+      ticketAttachments.add(
+        current.actor,
+        {
+          ticketId: formData.get("ticketId"),
+          kind: formData.get("kind"),
+          detail: formData.get("detail"),
+        },
+        file,
+      ),
+    );
+    const id = String(formData.get("ticketId"));
+    revalidatePath(`/ticketting/${id}`);
+    return { ok: true as const, message: "Gambar tersimpan." };
+  } catch (error) {
+    return {
+      ok: false as const,
+      message:
+        error instanceof UploadError || error instanceof IdentityError
+          ? error.message
+          : "Gambar belum tersimpan. Coba lagi.",
     };
   }
 }

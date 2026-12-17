@@ -52,7 +52,9 @@ it("labels all create fields, has no invented lifecycle controls and requires pr
   expect(
     host.querySelector<HTMLSelectElement>('[name="priority"]')?.value,
   ).toBe("");
-  expect(host.textContent).not.toMatch(/Approval|Approve By|Picture/);
+  expect(host.textContent).not.toMatch(/Approval|Approve By/);
+  // Provider Add Ticket: Upload File and Picture (ex: 1) with Detail.
+  expect(host.textContent).toMatch(/Upload File.*Picture.*Detail/);
 });
 it("disables repeat submission while pending, then shows a sanitized error and permits retry", async () => {
   let finish!: (value: unknown) => void;

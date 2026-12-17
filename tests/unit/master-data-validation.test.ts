@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { identityId } from "../../src/features/identity/validation";
 import {
+  courierInput,
   deliveryServiceInput,
   postalCodeInput,
   transportModeInput,
@@ -31,6 +32,23 @@ const vehicle = {
   status: "ACTIVE",
 };
 describe("Dev 1 validation boundaries", () => {
+  it("takes the provider Kurir's second address line", () => {
+    const courier = {
+      name: "FAKE KURIR",
+      address: "Jl. Satu",
+      nationalIdNumber: "1",
+      phone: "1",
+      branchId: null,
+      status: "ACTIVE",
+    };
+    expect(
+      courierInput.parse({ ...courier, address2: " Blok B " }).address2,
+    ).toBe("Blok B");
+    expect(courierInput.parse({ ...courier, address2: "" }).address2).toBe(
+      null,
+    );
+    expect(courierInput.parse(courier).address2).toBe(null);
+  });
   it("takes the provider's fixed dropdowns and a vehicle without Nama", () => {
     const village = {
       name: "FAKE KEL",

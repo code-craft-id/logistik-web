@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadAccessActor } from "../../src/features/identity/server/access";
+import { createTicketAttachments } from "../../src/features/ticketing/server/attachments";
 import { createTicketService } from "../../src/features/ticketing/server/service";
 import { type Prisma, PrismaClient } from "../../src/lib/db/generated/client";
 import { testDatabaseUrl } from "../support/test-database-url";
@@ -127,6 +128,9 @@ beforeAll(async () => {
   }
 });
 afterAll(async () => {
+  await db.ticketAttachment.deleteMany({
+    where: { createdById: { in: users } },
+  });
   await db.ticketMessage.deleteMany({ where: { authorId: { in: users } } });
   await db.ticket.deleteMany({ where: { createdById: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
@@ -161,6 +165,61 @@ describe("SUP-01 guarded PostgreSQL acceptance", () => {
     expect(await service(users[1]).detail(first.id)).not.toHaveProperty(
       "idempotencyKey",
     );
+  });
+  it("keeps the provider's Upload File (one) and Picture with Detail (up to 5) for the creator", async () => {
+    const ticket = await service(users[1]).create(payload());
+    const removed: string[] = [];
+    let n = 0;
+    const attachments = createTicketAttachments(
+      db,
+      async () => ({
+        url: `https://example.invalid/fake-${++n}.webp`,
+        publicId: `fake/${n}`,
+      }),
+      async (publicId) => removed.push(publicId),
+    );
+    const image = (name: string) =>
+      new File([new Uint8Array([1, 2, 3])], name, { type: "image/webp" });
+    const creator = await loadAccessActor(db, users[1]);
+    await attachments.add(
+      creator,
+      { ticketId: ticket.id, kind: "FILE", detail: "ignored" },
+      image("layar.webp"),
+    );
+    await expect(
+      attachments.add(
+        creator,
+        { ticketId: ticket.id, kind: "FILE" },
+        image("lagi.webp"),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    for (let i = 1; i <= 5; i++)
+      await attachments.add(
+        creator,
+        { ticketId: ticket.id, kind: "PICTURE", detail: `FAKE detail ${i}` },
+        image(`p${i}.webp`),
+      );
+    await expect(
+      attachments.add(
+        creator,
+        { ticketId: ticket.id, kind: "PICTURE" },
+        image("p6.webp"),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    // Someone else, even support staff, cannot add images to the ticket.
+    await expect(
+      attachments.add(
+        await loadAccessActor(db, users[2]),
+        { ticketId: ticket.id, kind: "PICTURE" },
+        image("x.webp"),
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+    const detail = await service(users[1]).detail(ticket.id);
+    expect(detail?.attachments?.map((a) => [a.kind, a.detail])).toEqual([
+      ["FILE", null],
+      ...[1, 2, 3, 4, 5].map((i) => ["PICTURE", `FAKE detail ${i}`]),
+    ]);
+    expect(removed).toEqual([]);
   });
   it("lets only people who can see the ticket chat on it", async () => {
     const ticket = await service(users[1]).create(payload());

@@ -8,7 +8,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { businessDateString } from "@/lib/date/business-date";
-import { createTicket } from "../actions";
+import { imageToWebp } from "@/lib/image-to-webp";
+import { addTicketAttachmentAction, createTicket } from "../actions";
+import { TICKET_MAX_PICTURES } from "../contracts";
+
+const IMAGE_TYPES = "image/webp,image/jpeg,image/png";
+
+/** Sends one image of a saved ticket; returns an error text or null. */
+async function sendImage(
+  ticketId: number,
+  kind: "FILE" | "PICTURE",
+  file: File,
+  detail: string,
+) {
+  try {
+    const webp = await imageToWebp(file);
+    const form = new FormData();
+    form.set("ticketId", String(ticketId));
+    form.set("kind", kind);
+    form.set("detail", detail);
+    form.set("file", webp, file.name);
+    const result = await addTicketAttachmentAction(form);
+    return result.ok ? null : `${file.name}: ${result.message}`;
+  } catch {
+    return `${file.name}: gambar tidak dapat diproses.`;
+  }
+}
 
 export function TicketForm({
   branches,
@@ -24,6 +49,9 @@ export function TicketForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [savedId, setSavedId] = useState<number | null>(null);
+  // Provider: "Picture (ex: 1)" then Detail opens one picture box per count.
+  const [pictureCount, setPictureCount] = useState("");
+  const [pictureRows, setPictureRows] = useState(0);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || savedId !== null) return;
@@ -46,6 +74,31 @@ export function TicketForm({
         return;
       }
       setSavedId(result.id);
+      const uploads: [kind: "FILE" | "PICTURE", file: File, detail: string][] =
+        [];
+      const upload = data.get("uploadFile");
+      if (upload instanceof File && upload.size)
+        uploads.push(["FILE", upload, ""]);
+      for (let i = 0; i < pictureRows; i++) {
+        const picture = data.get(`picture-${i}`);
+        if (picture instanceof File && picture.size)
+          uploads.push([
+            "PICTURE",
+            picture,
+            String(data.get(`pictureDetail-${i}`) ?? ""),
+          ]);
+      }
+      const failed: string[] = [];
+      for (const [kind, file, detail] of uploads) {
+        const problem = await sendImage(result.id, kind, file, detail);
+        if (problem) failed.push(problem);
+      }
+      if (failed.length) {
+        setError(
+          `Tiket tersimpan, tetapi ${failed.length} gambar belum terunggah. ${failed.join(" ")}`,
+        );
+        return;
+      }
       if (canView) {
         router.push(`/ticketting/${result.id}`);
         router.refresh();
@@ -145,6 +198,82 @@ export function TicketForm({
             teks.
           </p>
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="ticket-upload">Upload File</Label>
+          <Input
+            id="ticket-upload"
+            name="uploadFile"
+            type="file"
+            accept={IMAGE_TYPES}
+            aria-describedby="ticket-upload-help"
+            className="min-h-11"
+          />
+          <p id="ticket-upload-help" className="text-xs text-muted-foreground">
+            Gambar JPG, PNG atau WebP; dikompres otomatis.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ticket-picture">Picture</Label>
+          <div className="flex gap-2">
+            <Input
+              id="ticket-picture"
+              type="number"
+              min="0"
+              max={TICKET_MAX_PICTURES}
+              step="1"
+              placeholder="ex: 1"
+              value={pictureCount}
+              onChange={(event) => setPictureCount(event.target.value)}
+              className="min-h-11 w-28"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() =>
+                setPictureRows(
+                  Math.min(
+                    TICKET_MAX_PICTURES,
+                    Math.max(0, Math.trunc(Number(pictureCount)) || 0),
+                  ),
+                )
+              }
+            >
+              Detail
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Isi jumlah gambar (maksimal {TICKET_MAX_PICTURES}), lalu tekan
+            Detail.
+          </p>
+        </div>
+        {pictureRows > 0 && (
+          <fieldset className="space-y-3 rounded-md border p-3 sm:col-span-2">
+            <legend className="px-1 text-sm font-medium">Detail Picture</legend>
+            {Array.from({ length: pictureRows }, (_, i) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: one box per picture count
+                key={i}
+                className="grid gap-2 sm:grid-cols-2 [&>*]:min-w-0"
+              >
+                <Input
+                  name={`picture-${i}`}
+                  type="file"
+                  accept={IMAGE_TYPES}
+                  aria-label={`Picture ${i + 1}`}
+                  className="min-h-11"
+                />
+                <Input
+                  name={`pictureDetail-${i}`}
+                  maxLength={500}
+                  placeholder={`Detail picture ${i + 1}`}
+                  aria-label={`Detail picture ${i + 1}`}
+                  className="min-h-11"
+                />
+              </div>
+            ))}
+          </fieldset>
+        )}
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="ticket-remarks">Remarks (tidak wajib)</Label>
           <Textarea

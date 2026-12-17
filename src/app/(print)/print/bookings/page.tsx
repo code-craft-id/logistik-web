@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PrintToolbar } from "@/components/patterns/auto-print";
 import { Barcode } from "@/components/patterns/barcode";
 import { QrCode } from "@/components/patterns/qr-code";
+import { DimensionRowsTable } from "@/features/bookings/components/dimension-rows-table";
 import { isAdministrator } from "@/features/identity/permissions";
 import { requirePagePermission } from "@/lib/auth/page-access";
 import { businessDateString } from "@/lib/date/business-date";
@@ -159,6 +160,7 @@ export default async function Page({
                   </div>
                 ))}
               </dl>
+              <DimensionRowsTable value={b.dimensionRows} className="pb-3" />
               <footer className="grid grid-cols-2 gap-6 pt-6 text-center text-xs">
                 <p className="border-t border-black pt-1">Kurir pickup</p>
                 <p className="border-t border-black pt-1">Pengirim</p>

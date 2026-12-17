@@ -346,6 +346,50 @@ describe("Entry AWB capture fields", () => {
     });
   });
 
+  it("keeps the booking's Dimensi rows with Biaya Packing and Keterangan", async () => {
+    const booking = await service.createBooking(
+      {
+        branchId: ids.branch,
+        bookingNo: `${tag}-DIM`,
+        koli: 1,
+        transportModeId: ids.mode,
+        chargeableWeight: "50",
+        dimensionRows: [
+          {
+            length: "100",
+            width: "50",
+            height: "40",
+            kilo: "5",
+            packed: true,
+            packing: "15000",
+            note: "FAKE peti",
+          },
+        ],
+      },
+      actor([ids.branch]),
+    );
+    try {
+      const stored = await db.booking.findUniqueOrThrow({
+        where: { id: booking.id },
+        select: { dimensionRows: true, packingFee: true },
+      });
+      expect(stored.packingFee?.toString()).toBe("15000");
+      expect(stored.dimensionRows).toEqual([
+        {
+          length: "100",
+          width: "50",
+          height: "40",
+          kilo: "5",
+          packed: true,
+          packing: "15000",
+          note: "FAKE peti",
+        },
+      ]);
+    } finally {
+      await db.booking.delete({ where: { id: booking.id } });
+    }
+  });
+
   it("saves the booking form like the provider: route, masters, price and courier", async () => {
     const courier = await db.courier.create({
       data: {
@@ -520,7 +564,9 @@ describe("Entry AWB capture fields", () => {
           width: "20",
           height: "10",
           kilo: "2",
-          packed: false,
+          packed: true,
+          packing: "0",
+          note: "FAKE kayu",
         },
       ],
     };
@@ -532,6 +578,23 @@ describe("Entry AWB capture fields", () => {
     ids.tx.push(dims.transaction.id);
     expect(dims.transaction.chargeableWeight?.toString()).toBe("52");
     expect(dims.transaction.biaya?.toString()).toBe("52000");
+    // The Dimensi popup rows, Keterangan included, are kept on the AWB.
+    expect(
+      (
+        await db.transaction.findUniqueOrThrow({
+          where: { id: dims.transaction.id },
+          select: { dimensionRows: true },
+        })
+      ).dimensionRows,
+    ).toEqual([
+      expect.objectContaining({ length: "100", packed: false, note: null }),
+      expect.objectContaining({
+        length: "20",
+        packed: true,
+        packing: "0",
+        note: "FAKE kayu",
+      }),
+    ]);
     // Client summaries are ignored; the server recalculates from each koli.
     for (const claimed of ["50", "59"]) {
       const recalculated = await service.createTransaction(

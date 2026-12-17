@@ -23,7 +23,8 @@ model Ticket {
   branch         Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdBy      User      @relation("TicketCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  messages TicketMessage[]
+  messages    TicketMessage[]
+  attachments TicketAttachment[]
 
   @@unique([createdById, idempotencyKey])
   @@index([createdById, createdAt(sort: Desc), id(sort: Desc)])
@@ -44,4 +45,27 @@ model TicketMessage {
 
   @@index([ticketId, id])
   @@map("ticket_messages")
+}
+
+/// Add Ticket "Upload File" (one image) and "Picture" with Detail (up to 5
+/// images, each with a short note), OBSERVED on the provider 2026-12-17.
+/// Images live on Cloudinary as WebP; removal is a soft delete.
+model TicketAttachment {
+  id          Int       @id @default(autoincrement())
+  ticketId    Int       @map("ticket_id")
+  ticket      Ticket    @relation(fields: [ticketId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// SQL CHECK ticket_attachments_kind_check: FILE or PICTURE.
+  kind        String    @db.VarChar(10)
+  url         String    @db.VarChar(1024)
+  publicId    String    @map("public_id") @db.VarChar(255)
+  fileName    String    @map("file_name") @db.VarChar(200)
+  detail      String?   @db.VarChar(500)
+  createdById Int       @map("created_by_id")
+  createdBy   User      @relation("TicketAttachmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  @@index([ticketId, id])
+  @@map("ticket_attachments")
 }

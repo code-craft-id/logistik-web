@@ -141,6 +141,8 @@ model Courier {
   id                 Int             @id @default(autoincrement())
   name               String          @db.VarChar(100)
   address            String
+  /// Provider Tambah Kurir has Address1 and Address2.
+  address2           String?         @map("address2")
   nationalIdNumber   String          @map("national_id_number") @db.VarChar(20)
   phone              String          @db.VarChar(20)
   branchId           Int?            @map("branch_id")

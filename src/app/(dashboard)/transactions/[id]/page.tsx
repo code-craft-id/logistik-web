@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Barcode } from "@/components/patterns/barcode";
+import { DimensionRowsTable } from "@/features/bookings/components/dimension-rows-table";
 import { StatusUpdateForm } from "@/features/bookings/components/status-update-form";
 import { getTransactionById } from "@/features/bookings/server/queries";
 import { permits } from "@/features/identity/permissions";
@@ -142,6 +143,10 @@ export default async function Page({
           </div>
         ))}
       </dl>
+      <DimensionRowsTable
+        value={tx.dimensionRows}
+        className="rounded border p-4"
+      />
       {current && <DeliveryProof actor={current.actor} transactionId={tx.id} />}
       {current && <AwbChangePanel actor={current.actor} transaction={tx} />}
       <div className="border rounded p-4 space-y-3">

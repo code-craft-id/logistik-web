@@ -97,6 +97,7 @@ model User {
   manifestItemsAssigned    ManifestItem[]             @relation("ManifestItemAssignedBy")
   deliverySheetsDelivered  DeliverySheet[]            @relation("DeliverySheetDeliveredBy")
   ticketsCreated           Ticket[]                   @relation("TicketCreatedBy")
+  ticketAttachments        TicketAttachment[]         @relation("TicketAttachmentCreatedBy")
   ticketsApproved          Ticket[]                   @relation("TicketApprovedBy")
   ticketMessages           TicketMessage[]            @relation("TicketMessageAuthor")
   deliverySheetsCreated    DeliverySheet[]            @relation("DeliverySheetCreatedBy")

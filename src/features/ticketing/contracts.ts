@@ -81,6 +81,26 @@ export const ticketDecisionInput = z.strictObject({
     .optional()
     .transform((value) => value || null),
 });
+/** Add Ticket "Upload File" takes one image; "Picture" up to five. */
+export const TICKET_MAX_PICTURES = 5;
+export const ticketAttachmentInput = z.strictObject({
+  ticketId,
+  kind: z.enum(["FILE", "PICTURE"]),
+  detail: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .transform((value) => value || null),
+});
+export type TicketAttachmentDTO = {
+  id: number;
+  kind: "FILE" | "PICTURE";
+  url: string;
+  fileName: string;
+  detail: string | null;
+};
 export type TicketCreateInput = z.infer<typeof ticketCreateInput>;
 export type TicketDTO = {
   id: number;
@@ -100,4 +120,6 @@ export type TicketDTO = {
   createdBy: string | null;
   /** Chat, oldest first; only on the detail page. */
   messages?: TicketMessageDTO[];
+  /** Upload File and Picture images; only on the detail page. */
+  attachments?: TicketAttachmentDTO[];
 };

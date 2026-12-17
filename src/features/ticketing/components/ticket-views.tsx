@@ -304,6 +304,44 @@ export function TicketDetail({
           </div>
         ))}
       </dl>
+      {!!ticket.attachments?.length && (
+        <section
+          aria-label="Upload File dan Picture"
+          className="space-y-3 rounded-lg border bg-background p-4 sm:p-6"
+        >
+          <h2 className="font-semibold">Upload File dan Picture</h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {ticket.attachments.map((a) => (
+              <li key={a.id} className="min-w-0 space-y-1 text-sm">
+                <a
+                  href={a.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block"
+                >
+                  {/* biome-ignore lint/performance/noImgElement: Cloudinary image, no Next loader configured */}
+                  <img
+                    src={a.url}
+                    alt={a.detail ?? a.fileName}
+                    loading="lazy"
+                    className="aspect-video w-full rounded border object-contain"
+                  />
+                </a>
+                <p className="font-medium">
+                  {a.kind === "FILE"
+                    ? "Upload File"
+                    : `Picture ${
+                        (ticket.attachments ?? [])
+                          .filter((x) => x.kind === "PICTURE")
+                          .indexOf(a) + 1
+                      }`}
+                </p>
+                {a.detail && <p className="whitespace-pre-wrap">{a.detail}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {canManage && !approved && (
         <section
           aria-label="Ubah status tiket"

@@ -846,6 +846,7 @@ export function createMasterDataService(
               updatedAt: true,
               status: true,
               address: true,
+              address2: true,
               nationalIdNumber: true,
               phone: true,
               branchId: true,
