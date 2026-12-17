@@ -7,6 +7,7 @@ import { ComboSelect } from "@/components/ui/combo-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { businessDateString } from "@/lib/date/business-date";
 import { createTicket } from "../actions";
 
 export function TicketForm({
@@ -81,7 +82,19 @@ export function TicketForm({
           </ComboSelect>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="ticket-priority">Prioritas</Label>
+          <Label htmlFor="ticket-date">Date</Label>
+          {/* As on the provider: today's date, filled in and not editable. */}
+          <Input
+            id="ticket-date"
+            type="date"
+            readOnly
+            defaultValue={businessDateString()}
+            suppressHydrationWarning
+            className="min-h-11"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ticket-priority">Priority</Label>
           <ComboSelect
             id="ticket-priority"
             name="priority"
@@ -90,7 +103,7 @@ export function TicketForm({
             className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
           >
             <option value="" disabled>
-              Pilih prioritas
+              Pilih Priority....
             </option>
             {["Low", "Normal", "High"].map((priority) => (
               <option key={priority}>{priority}</option>
@@ -98,7 +111,7 @@ export function TicketForm({
           </ComboSelect>
         </div>
         <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="ticket-subject">Judul</Label>
+          <Label htmlFor="ticket-subject">Subject</Label>
           <Input
             id="ticket-subject"
             name="subject"
@@ -108,7 +121,7 @@ export function TicketForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="ticket-menu">Menu</Label>
+          <Label htmlFor="ticket-menu">Nama Menu</Label>
           <Input
             id="ticket-menu"
             name="menuName"
@@ -118,7 +131,7 @@ export function TicketForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="ticket-url">Link URL terkait</Label>
+          <Label htmlFor="ticket-url">URL</Label>
           <Input
             id="ticket-url"
             name="relatedPageUrl"
@@ -133,7 +146,7 @@ export function TicketForm({
           </p>
         </div>
         <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="ticket-remarks">Keterangan (opsional)</Label>
+          <Label htmlFor="ticket-remarks">Remarks (tidak wajib)</Label>
           <Textarea
             id="ticket-remarks"
             name="remarks"

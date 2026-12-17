@@ -61,6 +61,8 @@ const dimensionRowSchema = z
     kilo: decimalField(8, 2),
     packed: z.boolean().optional(),
     packing: decimalField(13, 2),
+    // Keterangan per koli in the provider's Dimensi popup.
+    note: z.string().trim().max(200).optional(),
   })
   .strict();
 const dimensionRowsField = z.preprocess((value) => {

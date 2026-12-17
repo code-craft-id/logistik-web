@@ -387,6 +387,7 @@ export function createMasterDataService(
                 serviceCategory: { select: { name: true } },
                 transportModeId: true,
                 transportMode: { select: { name: true } },
+                serviceProgi: true,
               },
             }),
             db.deliveryService.count({ where: common }),
@@ -499,10 +500,26 @@ export function createMasterDataService(
             db.marketingPerson.count({ where: scoped }),
           ]);
           break;
-        case "vehicle":
+        case "vehicle": {
+          // The list shows Nopol, so the search also finds a No. Polisi.
+          const where = search
+            ? {
+                ...scoped,
+                name: undefined,
+                OR: [
+                  { name: { contains: search, mode: "insensitive" as const } },
+                  {
+                    licensePlate: {
+                      contains: search,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                ],
+              }
+            : scoped;
           [items, total] = await Promise.all([
             db.vehicle.findMany({
-              where: scoped,
+              where,
               ...paging,
               select: {
                 id: true,
@@ -528,9 +545,10 @@ export function createMasterDataService(
                 branch: { select: { name: true } },
               },
             }),
-            db.vehicle.count({ where: scoped }),
+            db.vehicle.count({ where }),
           ]);
           break;
+        }
         case "province":
           [items, total] = await Promise.all([
             db.province.findMany({
@@ -600,6 +618,7 @@ export function createMasterDataService(
                 updatedAt: true,
                 status: true,
                 districtId: true,
+                areaType: true,
                 postalCodeId: true,
                 postalCode: { select: { code: true } },
                 district: {
@@ -756,6 +775,7 @@ export function createMasterDataService(
               status: true,
               serviceCategoryId: true,
               transportModeId: true,
+              serviceProgi: true,
             },
           });
           break;
@@ -941,6 +961,7 @@ export function createMasterDataService(
               },
               postalCodeId: true,
               postalCode: { select: { code: true } },
+              areaType: true,
             },
           });
           record = value
@@ -1553,7 +1574,15 @@ export function createMasterDataService(
               break;
             }
             case "vehicle": {
-              const data = vehicleInput.parse(input);
+              const parsed = vehicleInput.parse(input);
+              // The provider form has no Nama: pickers show the No. Polisi.
+              const data = {
+                ...parsed,
+                name:
+                  parsed.name ||
+                  parsed.licensePlate.toUpperCase() ||
+                  "Kendaraan",
+              };
               const previous =
                 id === null
                   ? null

@@ -42,6 +42,8 @@ export type ReferenceField = {
   section?: string;
   /** Value a new record starts with, e.g. Bagi Hasil (%) 100. */
   defaultValue?: string;
+  /** Fixed provider dropdown values for a text field (e.g. Kabupaten/Kota). */
+  options?: readonly string[];
 };
 export type ReferenceRow = {
   id: number;
@@ -682,6 +684,24 @@ function MasterFormField({
           onChoiceReady={onChoiceReady}
           api={api}
         />
+      ) : field.options ? (
+        <select
+          className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+          id={id}
+          name={field.key}
+          defaultValue={
+            typeof value === "string" ? value : (field.defaultValue ?? "")
+          }
+          required={field.required}
+          disabled={disabled}
+        >
+          <option value="">Pilih {field.label} ...</option>
+          {field.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
       ) : field.type === "boolean" ? (
         <input
           className="size-5"

@@ -66,10 +66,21 @@ export const truckingTypeInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   status,
 });
+/** Provider dropdowns with fixed values; empty means not chosen (NULL). */
+export const villageAreaTypes = ["Kabupaten", "Kota"] as const;
+export const serviceProgiValues = ["Regular", "Economy", "Next Day"] as const;
+function fixedChoice<T extends readonly [string, ...string[]]>(values: T) {
+  return z
+    .union([z.literal(""), z.null(), z.enum(values)])
+    .optional()
+    .transform((value) => value || null);
+}
 export const deliveryServiceInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   serviceCategoryId: identityId.nullable(),
   transportModeId: identityId.nullable(),
+  /** Web asli "Service Progi". */
+  serviceProgi: fixedChoice(serviceProgiValues),
   status,
 });
 export const shipmentStatusInput = z.strictObject({
@@ -127,7 +138,8 @@ export const marketingPersonInput = z.strictObject({
   status,
 });
 export const vehicleInput = z.strictObject({
-  name: z.string().trim().min(1).max(100),
+  /** The provider form has no Nama; the server falls back to No. Polisi. */
+  name: z.string().trim().max(100).optional(),
   truckingTypeId: identityId.nullable(),
   year: z
     .union([z.number(), z.string().trim().min(1)])
@@ -176,6 +188,8 @@ export const villageInput = z.strictObject({
   name: z.string().trim().min(1).max(100),
   districtId: identityId.nullable(),
   postalCodeId: identityId.nullable(),
+  /** Web asli "Jenis": Kabupaten or Kota. */
+  areaType: fixedChoice(villageAreaTypes),
   status,
 });
 export const postalCodeInput = z.strictObject({
@@ -201,6 +215,8 @@ export type MasterField = {
   section?: string;
   /** Value a new record starts with. */
   defaultValue?: string;
+  /** Fixed provider dropdown values for a text field. */
+  options?: readonly string[];
 };
 export const masterForms: Record<
   MasterKind,
@@ -218,7 +234,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Kategori Layanan",
         type: "text",
         required: true,
         maxLength: 100,
@@ -231,7 +247,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Jenis Barang",
         type: "text",
         required: true,
         maxLength: 100,
@@ -271,7 +287,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Tipe Kendaraan",
         type: "text",
         required: true,
         maxLength: 100,
@@ -284,7 +300,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Jenis",
         type: "text",
         required: true,
         maxLength: 100,
@@ -297,7 +313,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Nama Layanan",
         type: "text",
         required: true,
         maxLength: 100,
@@ -314,6 +330,13 @@ export const masterForms: Record<
         type: "choice",
         choice: "transport_mode",
       },
+      {
+        key: "serviceProgi",
+        label: "Service Progi",
+        type: "text",
+        options: serviceProgiValues,
+        table: false,
+      },
     ],
   },
   shipment_status: {
@@ -323,7 +346,7 @@ export const masterForms: Record<
       { key: "code", label: "Kode", type: "text", maxLength: 20 },
       {
         key: "name",
-        label: "Status Pengiriman",
+        label: "Status",
         type: "text",
         required: true,
         maxLength: 100,
@@ -473,12 +496,12 @@ export const masterForms: Record<
       { key: "address", label: "Alamat", type: "text", maxLength: 4000 },
       {
         key: "nationalIdNumber",
-        label: "Nomor KTP",
+        label: "KTP",
         type: "text",
         private: true,
         maxLength: 20,
       },
-      { key: "phone", label: "Telepon", type: "text", maxLength: 20 },
+      { key: "phone", label: "No. Telp", type: "text", maxLength: 20 },
       { key: "branchId", label: "Cabang", type: "choice", choice: "branch" },
     ],
   },
@@ -508,17 +531,12 @@ export const masterForms: Record<
   vehicle: {
     label: "Kendaraan",
     scoped: true,
+    // Tambah Kendaraan as on the provider (OBSERVED 2026-12-17): no Nama;
+    // the server names the vehicle after its No. Polisi.
     fields: [
       {
-        key: "name",
-        label: "Nama",
-        type: "text",
-        required: true,
-        maxLength: 100,
-      },
-      {
         key: "truckingTypeId",
-        label: "Jenis Trucking",
+        label: "Jenis",
         type: "choice",
         choice: "trucking_type",
       },
@@ -526,7 +544,7 @@ export const masterForms: Record<
       { key: "licensePlate", label: "No. Polisi", type: "text", maxLength: 20 },
       {
         key: "registrationHolderName",
-        label: "Nama Pemilik STNK",
+        label: "Nama STNK",
         type: "text",
         maxLength: 100,
       },
@@ -536,16 +554,25 @@ export const masterForms: Record<
         type: "text",
         maxLength: 50,
       },
-      { key: "registrationDate", label: "Tanggal STNK", type: "date" },
+      { key: "registrationDate", label: "STNK Date", type: "date" },
       {
         key: "cylinderCapacity",
-        label: "Kapasitas Silinder",
+        label: "Isi Silinder",
         type: "text",
         maxLength: 50,
       },
       { key: "color", label: "Warna", type: "text", maxLength: 50 },
-      { key: "insuranceName", label: "Asuransi", type: "text", maxLength: 100 },
-      { key: "insuranceExpiry", label: "Berlaku Asuransi", type: "date" },
+      {
+        key: "insuranceName",
+        label: "Nama Asuransi",
+        type: "text",
+        maxLength: 100,
+      },
+      {
+        key: "insuranceExpiry",
+        label: "Tanggal Habis Asuransi",
+        type: "date",
+      },
       {
         key: "description",
         label: "Keterangan",
@@ -559,8 +586,13 @@ export const masterForms: Record<
         maxLength: 100,
       },
       { key: "engineNumber", label: "No. Mesin", type: "text", maxLength: 100 },
-      { key: "serviceTrucking", label: "Layanan Trucking", type: "boolean" },
+      { key: "serviceTrucking", label: "Service Trucking", type: "boolean" },
       { key: "branchId", label: "Cabang", type: "choice", choice: "branch" },
+    ],
+    columns: [
+      { key: "truckingTypeId", label: "Jenis" },
+      { key: "licensePlate", label: "Nopol" },
+      { key: "branchId", label: "Cabang" },
     ],
   },
   province: {
@@ -569,7 +601,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Provinsi",
         type: "text",
         required: true,
         maxLength: 100,
@@ -582,7 +614,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Kabupaten",
         type: "text",
         required: true,
         maxLength: 100,
@@ -608,7 +640,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Kecamatan",
         type: "text",
         required: true,
         maxLength: 100,
@@ -632,7 +664,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Kelurahan",
         type: "text",
         required: true,
         maxLength: 100,
@@ -649,12 +681,19 @@ export const masterForms: Record<
         type: "choice",
         choice: "postal_code",
       },
+      {
+        key: "areaType",
+        label: "Jenis",
+        type: "text",
+        options: villageAreaTypes,
+      },
     ],
     columns: [
+      { key: "name", label: "Kelurahan" },
       { key: "province", label: "Provinsi" },
       { key: "regency", label: "Kabupaten" },
       { key: "districtId", label: "Kecamatan" },
-      { key: "name", label: "Kelurahan" },
+      { key: "areaType", label: "Jenis" },
       { key: "postalCodeId", label: "Kode Pos" },
     ],
   },
@@ -669,7 +708,7 @@ export const masterForms: Record<
     fields: [
       {
         key: "name",
-        label: "Nama",
+        label: "Moda",
         type: "text",
         required: true,
         maxLength: 100,

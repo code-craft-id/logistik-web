@@ -105,7 +105,7 @@ export const dataEntries: HelpEntry[] = [
       "laut",
     ],
     answer:
-      "Master Data > Layanan Logistik. Moda (DARAT, UDARA, LAUT, dll.) menyimpan pembagi volume: Volume = P x L x T dibagi pembagi Moda saat mengisi Dimensi di Entry AWB dan Booking, lalu berat yang dipakai adalah yang terbesar antara volume dan berat aktual. Layanan Pengantaran (misalnya EXPRESS, REGULER) masuk ke satu Kategori Layanan dan bisa terkait satu Moda. Layanan dipilih di Booking dan AWB, menjadi kunci tarif Cek Ongkir, Tarif Customer dan Tarif Vendor, dan tampil di resi, Tracking, Status Pengantaran dan Report Pengiriman. Moda juga menjadi kunci Tarif Customer dan Tarif Vendor.",
+      "Master Data > Layanan Logistik. Moda (DARAT, UDARA, LAUT, dll.) menyimpan pembagi volume: Volume = P x L x T dibagi pembagi Moda saat mengisi Dimensi di Entry AWB dan Booking, lalu berat yang dipakai adalah yang terbesar antara volume dan berat aktual. Di popup Dimensi tiap koli juga bisa diberi Biaya Packing (centang, lalu Change untuk mengubah nominal) dan Keterangan; total Biaya Packing ikut terisi di form. Layanan Pengantaran (misalnya EXPRESS, REGULER) masuk ke satu Kategori Layanan dan bisa terkait satu Moda. Layanan dipilih di Booking dan AWB, menjadi kunci tarif Cek Ongkir, Tarif Customer dan Tarif Vendor, dan tampil di resi, Tracking, Status Pengantaran dan Report Pengiriman. Moda juga menjadi kunci Tarif Customer dan Tarif Vendor.",
     href: "/logistics/services",
   },
   {

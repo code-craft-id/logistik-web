@@ -45,7 +45,7 @@ type DimensionTotals = {
   kilo: string | null;
   volume: string | null;
   chargeableWeight: string;
-  /** Null when no koli is marked packed: the typed Biaya Packing stands. */
+  /** Null when no koli is ticked for packing: the typed Biaya Packing stands. */
   packingFee: string | null;
 };
 
@@ -103,9 +103,8 @@ export function calculateDimensionTotals(
     kilo: kilo.gt(0) ? kilo.toFixed(2) : null,
     volume: volume.gt(0) ? volume.toFixed(3) : null,
     chargeableWeight: chargeable.toFixed(2),
-    // Older rows can still carry packing per koli; the Dimensi popup no
-    // longer does (provider: Biaya Packing is typed on the form), so the
-    // typed Biaya Packing stands when no koli is marked packed.
+    // Provider Dimensi popup: Biaya Packing is the sum over ticked koli;
+    // when no koli is ticked the Biaya Packing typed on the form stands.
     packingFee: anyPacked ? packing.toFixed(0) : null,
   };
 }

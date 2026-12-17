@@ -141,23 +141,30 @@ received again. Harian Kurir counts received bookings as picked up. Service:
 
 ## Dimensi popup as in the provider app
 
-The **Use Dimensi** popup on Tambah Booking (and **Dimensi** on Entry AWB) now
-holds only what the provider's popup holds: one row per koli with Panjang,
-Lebar, Tinggi (cm) and Berat (Kg), the computed Volume and Berat diambil, Copy
-and Copy All, and the Grand Total. The number boxes are short (about 7
-digits) instead of stretching across the popup, and the popup is narrower.
+Checked again against the provider's Tambah Booking popup on 2026-12-17.
+There is one popup component, `DimensionDialog` in
+`src/features/bookings/components/dimension-dialog.tsx`, used by Tambah
+Booking and Entry AWB.
 
-Packing, Biaya Packing and Keterangan are no longer in the popup. As on the
-provider page, **Keterangan** is typed under Isi Barang and **Biaya Packing**
-in the price fields on the right of the form. "Berikutnya" fills Volume, Berat
-(Kg) and Terberat (Kg) only.
-
-- Server (`calculateDimensionTotals` in `src/features/bookings/server/service.ts`):
-  dimension rows without any koli marked as packed no longer set Biaya Packing
-  to 0, so the Biaya Packing typed on the form is kept and priced. Older rows,
-  and AWB import rows that still carry `packed` and `packing`, are summed as
-  before.
-- No migration; stored `dimension_rows` keep their shape.
+- **Trigger:** on Tambah Booking the button reads **Use Dimensi**; pressing it
+  shows **Manual** and **Dimensi**, as on the provider. **Dimensi** opens the
+  popup; **Manual** goes back to typing Volume and Berat by hand and drops the
+  per-koli rows. Entry AWB shows **Dimensi** straight away.
+- **Columns per koli:** Koli, Panjang, Lebar, Tinggi (cm), Volume (read only),
+  Berat (Kg), Berat diambil (read only), Biaya Packing and Keterangan, with a
+  **Copy** button on each row (copies the koli to the next one) and **Copy
+  All** in the header (copies koli 1 to every koli).
+- **Biaya Packing:** a tick box, an amount (0, read only) and a **Change**
+  button. Change works only once the koli is ticked, and unlocks the amount.
+- **Total row:** Volume, Berat, Berat diambil and the Biaya Packing total, then
+  **Terberat (Kg)** and **Berikutnya**.
+- **Berikutnya** fills Volume, Berat (Kg), Terberat (Kg) and, when at least one
+  koli is ticked, Biaya Packing (sum of the ticked koli). With no koli ticked
+  the Biaya Packing typed on the form stays.
+- Server (`calculateDimensionTotals` in `src/features/bookings/server/service.ts`)
+  recalculates the same totals; the row schema accepts `note` (Keterangan,
+  up to 200 characters). The rows are used for the price only and are not
+  stored yet, so Keterangan per koli is not saved. No migration.
 
 ## Booking form and list as in the provider app
 
@@ -271,6 +278,36 @@ Kabupaten, Initial Airport, Provinsi, Cabang, Status), Perusahaan (Data
 Perusahaan, Tanda Tangan Invoice, Data Bank, Dompet Digital, WA Notifikasi)
 and Kantor Cabang (Nama, Inisial, Alamat, Kota, Kode Pos, Telp, Fax, Kepala
 Cabang, Email, Finance, Marketing, Kontak Kepala, NPWP, Status).
+
+## Master data and Ticketing forms as in the provider app
+
+Checked against the provider's pages on 2026-12-17. Labels, columns and
+dropdowns of the master forms (`masterForms` in
+`src/features/master-data/contracts.ts`) now follow the provider:
+
+- **Labels:** Kategori Layanan, Jenis Barang, Tipe Kendaraan, Jenis (Jenis
+  Trucking), Nama Layanan, Provinsi, Kabupaten, Kecamatan, Kelurahan, Moda and
+  Status (M.Shipment Status). Kurir shows **KTP** and **No. Telp**.
+- **Kelurahan** has **Jenis** (dropdown Kabupaten / Kota); the list shows
+  Kelurahan, Provinsi, Kabupaten, Kecamatan, Jenis and Kode Pos.
+- **Layanan Vendor** has **Service Progi** (dropdown Regular / Economy / Next
+  Day), shown on the form only.
+- **Kendaraan** has no Nama field, as on the provider: it is named by its No.
+  Polisi, and the list (Jenis, Nopol, Cabang) is searched by name or No.
+  Polisi. The other labels follow the provider (Tahun, Nama STNK, No. STNK,
+  STNK Date, Isi Silinder, Warna, Nama Asuransi, Tanggal Habis Asuransi, No.
+  Rangka, No. Mesin, Service Trucking, Cabang).
+- A master field can now be a fixed dropdown (`options`), rendered by
+  `ReferenceWorkspace`; an empty choice is saved as no value.
+- **Ticketing** (Add Ticket) shows the provider's **Date** (today, read only),
+  Priority, Subject, Nama Menu, URL and Remarks (tidak wajib). The provider's
+  Upload File and Picture fields are not built yet.
+
+Migration `20261217000100_master_provider_fields` adds `villages.area_type`
+(Kabupaten or Kota) and `delivery_services.service_progi` (Regular, Economy or
+Next Day), both optional with a check on the allowed values. Rollback: drop the
+two columns (`ALTER TABLE villages DROP COLUMN area_type; ALTER TABLE
+delivery_services DROP COLUMN service_progi;`).
 
 ## Invoice reminder and close dates
 

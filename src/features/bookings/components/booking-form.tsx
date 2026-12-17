@@ -613,7 +613,7 @@ export function BookingForm({
             <div className="min-w-0 space-y-1">
               <span className={`${label} block`}>Detail</span>
               <DimensionDialog
-                buttonText="Use Dimensi"
+                toggle
                 koli={num(price.koli)}
                 divider={modeDivider(mode?.divider)}
                 modeName={mode?.name ?? null}
@@ -622,9 +622,14 @@ export function BookingForm({
                     ...p,
                     volume: r.volume || p.volume,
                     kilo: r.kilo || p.kilo,
+                    packingFee: r.packingFee || p.packingFee,
                   }));
                   setDims(r.chargeable);
                   setDimensionRows(JSON.stringify(r.rows));
+                }}
+                onManual={() => {
+                  setDims("");
+                  setDimensionRows("");
                 }}
               />
               {dimensionRows && (

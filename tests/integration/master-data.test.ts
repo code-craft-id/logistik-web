@@ -38,19 +38,21 @@ function input(kind: MasterKind): Record<string, unknown> {
           ? `FAKE MASTER ${tag} ${kind}`
           : field.defaultValue !== undefined
             ? field.defaultValue
-            : field.key === "licensePlate"
-              ? `FK${Date.now() % 1e9}${++plate}`.slice(0, 20)
-              : field.type === "boolean"
-                ? false
-                : field.type === "date" || field.type === "choice"
-                  ? null
-                  : field.type === "integer"
-                    ? 2026
-                    : field.type === "email"
-                      ? `${tag}@example.invalid`
-                      : kind === "postal_code"
-                        ? `F${tag}`
-                        : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
+            : field.options
+              ? field.options[0]
+              : field.key === "licensePlate"
+                ? `FK${Date.now() % 1e9}${++plate}`.slice(0, 20)
+                : field.type === "boolean"
+                  ? false
+                  : field.type === "date" || field.type === "choice"
+                    ? null
+                    : field.type === "integer"
+                      ? 2026
+                      : field.type === "email"
+                        ? `${tag}@example.invalid`
+                        : kind === "postal_code"
+                          ? `F${tag}`
+                          : "INVALID-FAKE".slice(0, field.maxLength ?? 100),
       ]),
     ),
     status: "ACTIVE",
@@ -296,6 +298,7 @@ describe("Dev 1 persisted reference data", () => {
       name: `FAKE KEL ${tag}`,
       districtId: district.id,
       postalCodeId: postal.id,
+      areaType: "Kota",
       status: "ACTIVE",
     });
     records.push({ kind: "village", id: village.id });
@@ -307,6 +310,7 @@ describe("Dev 1 persisted reference data", () => {
       regencyLabel: regency.name,
       districtIdLabel: `FAKE KEC ${tag}`,
       postalCodeIdLabel: "99998",
+      areaType: "Kota",
     });
     expect(
       (await admin.detail("village", village.id)) as Record<string, unknown>,
@@ -410,8 +414,10 @@ describe("Dev 1 persisted reference data", () => {
     }
     const created = await service(adminId).save(kind, null, data);
     records.push({ kind, id: created.id });
+    // Kendaraan has no Nama on the provider form: it is named by No. Polisi.
+    const name = String(data.name ?? data.licensePlate ?? data.code);
     const found = await service(adminId).list(kind, {
-      search: String(data.name ?? data.code),
+      search: name,
       pageSize: 1,
     });
     expect(found.items.map((row) => row.id)).toEqual([created.id]);
@@ -420,7 +426,7 @@ describe("Dev 1 persisted reference data", () => {
       /nationalIdNumber|driverLicenseNumber/,
     );
     const detail = await service(adminId).detail(kind, created.id);
-    expect(detail.name).toBe(data.name ?? data.code);
+    expect(detail.name).toBe(name);
     await service(adminId).save(kind, created.id, {
       ...data,
       status: "INACTIVE",
@@ -431,7 +437,7 @@ describe("Dev 1 persisted reference data", () => {
     expect(
       (
         await service(adminId).list(kind, {
-          search: String(data.name ?? data.code),
+          search: name,
           status: "ACTIVE",
         })
       ).items,
@@ -440,7 +446,7 @@ describe("Dev 1 persisted reference data", () => {
     expect(
       (
         await service(adminId).list(kind, {
-          search: String(data.name ?? data.code),
+          search: name,
         })
       ).items,
     ).toHaveLength(0);

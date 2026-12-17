@@ -92,9 +92,11 @@ describe("bookings decimal validation", () => {
           height: "40",
           kilo: "2",
           packed: false,
+          note: "kardus",
         },
       ]),
     });
+    // Keterangan per koli comes from the provider's Dimensi popup.
     expect(parsed.success).toBe(true);
   });
 });

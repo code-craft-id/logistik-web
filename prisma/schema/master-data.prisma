@@ -84,6 +84,8 @@ model Village {
   district     District?    @relation(fields: [districtId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   postalCodeId Int?         @map("postal_code_id")
   postalCode   PostalCode?  @relation(fields: [postalCodeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Provider "Jenis": Kabupaten or Kota (SQL CHECK villages_area_type_check).
+  areaType     String?      @map("area_type") @db.VarChar(20)
 
   @@index([status])
   @@index([name])
@@ -201,6 +203,8 @@ model DeliveryService {
   serviceCategory   ServiceCategory? @relation(fields: [serviceCategoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   transportModeId   Int?             @map("transport_mode_id")
   transportMode     TransportMode?   @relation(fields: [transportModeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Provider "Service Progi": Regular, Economy or Next Day (SQL CHECK).
+  serviceProgi      String?          @map("service_progi") @db.VarChar(20)
   status            RecordStatus     @default(ACTIVE)
   transactions      Transaction[]
 

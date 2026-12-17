@@ -68,25 +68,59 @@ it("computes volume per koli as P x L x T / divider and applies totals", async (
   await type("Lebar koli 2", "10");
   await type("Tinggi koli 2", "40");
   await type("Berat koli 2", "2");
-  // Provider: Packing, Biaya Packing and Keterangan sit on the form, not here.
-  expect(
-    document.body.querySelector('[aria-label="Packing koli 1"]'),
-  ).toBeNull();
-  expect(
-    document.body.querySelector('[aria-label="Biaya packing koli 1"]'),
-  ).toBeNull();
-  expect(
-    document.body.querySelector('[aria-label="Keterangan koli 1"]'),
-  ).toBeNull();
+  // Provider: Biaya Packing is read-only until the koli is ticked and
+  // "Change" is pressed.
+  const change2 = byLabel("Ubah biaya packing koli 2");
+  expect(change2.disabled).toBe(true);
+  expect(byLabel("Biaya packing koli 2").readOnly).toBe(true);
+  await act(async () => byLabel("Packing koli 2").click());
+  expect(byLabel("Ubah biaya packing koli 2").disabled).toBe(false);
+  await act(async () => byLabel("Ubah biaya packing koli 2").click());
+  expect(byLabel("Biaya packing koli 2").readOnly).toBe(false);
+  await type("Biaya packing koli 2", "15000");
+  await type("Keterangan koli 2", "kayu");
+  expect(byLabel("Total biaya packing").value).toBe("15000");
   await act(async () => button("Berikutnya").click());
   expect(onApply).toHaveBeenCalledWith(
     expect.objectContaining({
       volume: "51",
       kilo: "7",
+      packingFee: "15000",
       // Provider "Berat diambil": max(50, 5) + max(1, 2).
       chargeable: "52",
+      rows: [
+        expect.objectContaining({ packed: false, packing: "0", note: "" }),
+        expect.objectContaining({
+          packed: true,
+          packing: "15000",
+          note: "kayu",
+        }),
+      ],
     }),
   );
+});
+
+it("starts on Use Dimensi and switches to Manual / Dimensi like the provider", async () => {
+  const onManual = vi.fn();
+  await act(async () =>
+    root.render(
+      createElement(DimensionDialog, {
+        koli: 1,
+        divider: 4000,
+        modeName: "DARAT",
+        onApply: vi.fn(),
+        onManual,
+        toggle: true,
+      }),
+    ),
+  );
+  expect(button("Dimensi")).toBeUndefined();
+  await act(async () => button("Use Dimensi").click());
+  expect(button("Manual")).toBeDefined();
+  expect(button("Dimensi")).toBeDefined();
+  await act(async () => button("Manual").click());
+  expect(onManual).toHaveBeenCalled();
+  expect(button("Use Dimensi")).toBeDefined();
 });
 
 it("copies the first koli to all koli (Copy All)", async () => {
