@@ -1,10 +1,17 @@
 "use server";
 
+import { permits } from "@/features/identity/permissions";
 import { IdentityError } from "@/features/identity/server/access";
+import { currentIdentity } from "@/features/identity/server/context";
 import { requirePermission } from "@/lib/auth/session";
+import { businessDateString } from "@/lib/date/business-date";
 import type { Transaction } from "@/lib/db/generated/client";
 import { transactionLookupSchema } from "./schemas";
-import { lookupTransactionByAwb } from "./server/queries";
+import {
+  lookupTransactionByAwb,
+  searchCustomerOptions,
+  searchDistrictOptions,
+} from "./server/queries";
 
 type LookupTransactionResult = Transaction & {
   originBranch: { id: number; name: string; code: string } | null;
@@ -27,10 +34,7 @@ export async function lookupTransactionAction(formData: FormData) {
       id: r.id,
       awbNo: r.awbNo,
       status: r.status,
-      transactionDate:
-        r.transactionDate instanceof Date
-          ? r.transactionDate.toISOString().slice(0, 10)
-          : String(r.transactionDate).slice(0, 10),
+      transactionDate: businessDateString(new Date(r.transactionDate)),
       originBranchId: r.originBranchId,
       destinationBranchId: r.destinationBranchId,
       originBranch: r.originBranch
@@ -78,4 +82,37 @@ export async function lookupTransactionAction(formData: FormData) {
     }
     throw e;
   }
+}
+
+/** Customer picker on Entry AWB / Tambah Booking: one page of matches. */
+export async function searchCustomerOptionsAction(search: string, page = 1) {
+  const current = await currentIdentity();
+  if (!current)
+    return { ok: false as const, message: "Silakan masuk kembali." };
+  const allowed = ["transaction", "booking"].some(
+    (resource) =>
+      permits(current.actor, "create", resource) ||
+      permits(current.actor, "update", resource),
+  );
+  if (!allowed)
+    return { ok: false as const, message: "Anda tidak memiliki akses." };
+  const data = await searchCustomerOptions(current.actor, {
+    search: String(search ?? ""),
+    page: Number(page) || 1,
+  });
+  return { ok: true as const, data };
+}
+
+/** Asal Pickup picker on Tambah Booking: one page of kecamatan. */
+export async function searchDistrictOptionsAction(search: string, page = 1) {
+  const current = await currentIdentity();
+  if (!current)
+    return { ok: false as const, message: "Silakan masuk kembali." };
+  if (!permits(current.actor, "create", "booking"))
+    return { ok: false as const, message: "Anda tidak memiliki akses." };
+  const data = await searchDistrictOptions({
+    search: String(search ?? ""),
+    page: Number(page) || 1,
+  });
+  return { ok: true as const, data };
 }

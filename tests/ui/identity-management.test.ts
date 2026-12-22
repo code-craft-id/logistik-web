@@ -66,20 +66,31 @@ beforeEach(() => {
           ? { items: [member], pagination: { total: 1, totalPages: 1 } }
           : url.startsWith("/user-management/api/groups")
             ? [{ id: 2, name: group.name }]
-            : url.startsWith("/user-management/api/branches")
-              ? [
-                  {
-                    id: 3,
-                    code: "FAKE",
-                    name: "FAKE Branch",
-                    office: { name: "FAKE Office" },
-                  },
-                ]
-              : url === "/profile/api"
-                ? { ...member, image: null }
-                : url.startsWith("/profile/api/sessions")
-                  ? { items: [], pagination: { total: 0, totalPages: 1 } }
-                  : matrix;
+            : url.startsWith("/user-management/api/couriers")
+              ? [{ id: 7, name: "FAKE Kurir (FAKE)" }]
+              : url.startsWith("/user-management/api/customers")
+                ? [{ id: 21, name: "FAKE Customer" }]
+                : url.startsWith("/user-management/api/vendors")
+                  ? [{ id: 22, name: "FAKE Vendor" }]
+                  : url.startsWith("/user-management/api/marketing")
+                    ? [{ id: 23, name: "FAKE Marketing" }]
+                    : url.startsWith("/user-management/api/branches")
+                      ? [
+                          {
+                            id: 3,
+                            code: "FAKE",
+                            name: "FAKE Branch",
+                            office: { name: "FAKE Office" },
+                          },
+                        ]
+                      : url === "/profile/api"
+                        ? { ...member, image: null }
+                        : url.startsWith("/profile/api/sessions")
+                          ? {
+                              items: [],
+                              pagination: { total: 0, totalPages: 1 },
+                            }
+                          : matrix;
       return { ok: true, json: async () => data };
     });
   vi.stubGlobal("fetch", fetchMock);
@@ -253,6 +264,191 @@ describe("existing identity frontend wired to persistent data", () => {
     expect(payload).not.toHaveProperty("password");
     expect(payload).not.toHaveProperty("role");
   });
+  it("shows the linked courier, keeps it on edit and clears it with null", async () => {
+    const original = fetchMock.getMockImplementation() as
+      | ((url: string, options?: RequestInit) => Promise<unknown>)
+      | undefined;
+    fetchMock.mockImplementation(async (url: string, options?: RequestInit) =>
+      url.startsWith("/user-management/api?")
+        ? {
+            ok: true,
+            json: async () => ({
+              items: [
+                {
+                  ...member,
+                  courier: {
+                    id: 7,
+                    name: "FAKE Kurir",
+                    branchCode: "FAKE",
+                    active: true,
+                  },
+                },
+              ],
+              pagination: { total: 1, totalPages: 1 },
+            }),
+          }
+        : original?.(url, options),
+    );
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    expect(host.textContent).toContain("Kurir");
+    expect(host.textContent).toContain("FAKE Kurir (FAKE)");
+    await act(async () => button("Edit user").click());
+    expect(
+      fetchMock.mock.calls.some(
+        ([url]) =>
+          String(url).startsWith("/user-management/api/couriers?") &&
+          new URL(String(url), "http://localhost").searchParams.get(
+            "exceptUserId",
+          ) === "10",
+      ),
+    ).toBe(true);
+    const submit = async () =>
+      act(async () =>
+        document
+          .querySelector("form")
+          ?.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+          ),
+      );
+    await submit();
+    let patches = fetchMock.mock.calls.filter(
+      ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patches[0]?.[1]?.body)).courierId).toBe(7);
+
+    await act(async () => button("Edit user").click());
+    await act(async () => button("Kosongkan Kurir").click());
+    await submit();
+    patches = fetchMock.mock.calls.filter(
+      ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(patches[1]?.[1]?.body)).courierId).toBeNull();
+  });
+  it("offers the Kurir field as optional when adding a user", async () => {
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    await act(async () => button("Tambah User").click());
+    expect(host.ownerDocument.body.textContent).toContain(
+      "Kurir (tidak wajib)",
+    );
+  });
+  it("lays out Tambah User like the provider form and sends its fields", async () => {
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    await act(async () => button("Tambah User").click());
+    const text =
+      host.ownerDocument.querySelector('[role="dialog"] form')?.textContent ??
+      "";
+    const order = [
+      "Code Initial",
+      "Nama Depan",
+      "Nama Belakang",
+      "Username",
+      "Password",
+      "Konfirmasi Password",
+      "Email",
+      "Foto",
+      "Grup User",
+      "Customer (tidak wajib)",
+      "Vendor (tidak wajib)",
+      "Marketing (tidak wajib)",
+      "Level (tidak wajib)",
+      "Kurir (tidak wajib)",
+      "Status (aktif)",
+    ].map((label) => text.indexOf(label));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Two inputs per row on desktop, one column on mobile, no long help text.
+    const grid = host.ownerDocument.querySelector('[role="dialog"] form > div');
+    expect(grid?.className).toContain("md:grid-cols-2");
+    expect(grid?.className).not.toMatch(/(^|\s)grid-cols-2/);
+    expect(text).not.toContain("Hanya penanda");
+    expect(text).not.toContain("Tautkan akun ini");
+    const type = async (id: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(`input#${id}`);
+      if (!input) throw new Error(`Missing input ${id}`);
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        setter?.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await type("codeInitial", "FK");
+    await type("firstName", "FAKE");
+    await type("lastName", "Orang");
+    await type("username", "fake_new");
+    await type("email", "new@example.invalid");
+    await type("password", "rahasia1");
+    await type("confirmPassword", "rahasia2");
+    const submit = [...document.querySelectorAll("button")].find(
+      (entry) => entry.textContent?.trim() === "Buat",
+    );
+    expect(host.ownerDocument.body.textContent).toContain(
+      "Konfirmasi password tidak sama dengan password",
+    );
+    expect(submit?.disabled).toBe(true);
+    await type("confirmPassword", "rahasia1");
+    await act(async () =>
+      document
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    const post = fetchMock.mock.calls.find(
+      ([url, options]) =>
+        url === "/user-management/api" && options?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      codeInitial: "FK",
+      firstName: "FAKE",
+      lastName: "Orang",
+      username: "fake_new",
+      password: "rahasia1",
+      confirmPassword: "rahasia1",
+      customerId: null,
+      vendorId: null,
+      marketingPersonId: null,
+      level: null,
+      courierId: null,
+    });
+  });
+  it("marks the wrong input and shows its message under it", async () => {
+    await act(async () =>
+      root.render(createElement(UserManagementPageClient, { capabilities })),
+    );
+    await act(async () => button("Edit user").click());
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({
+        message: "FAKE pesan.",
+        fields: { username: "Username minimal 3 karakter" },
+      }),
+    });
+    await act(async () =>
+      document
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    const input = document.querySelector("input#username");
+    expect(input?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.querySelector("#username-error")?.textContent).toBe(
+      "Username minimal 3 karakter",
+    );
+    expect(
+      document.querySelector("input#firstName")?.getAttribute("aria-invalid"),
+    ).toBe("false");
+    expect(document.querySelector("#firstName-error")).toBeNull();
+  });
   it("loads configurable group rights without Refresh and saves a changed action", async () => {
     await act(async () =>
       root.render(createElement(PermissionMatrixPageClient, { capabilities })),
@@ -274,6 +470,20 @@ describe("existing identity frontend wired to persistent data", () => {
         { resource: "user", action: "create", granted: true },
       ],
     });
+  });
+  it("ticks and clears every action of one menu with the Semua checkbox", async () => {
+    await act(async () =>
+      root.render(createElement(PermissionMatrixPageClient, { capabilities })),
+    );
+    const box = (label: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[aria-label="${label} Manajemen User — FAKE Viewer"]`,
+      );
+    for (const state of ["true", "false"]) {
+      await act(async () => box("Semua")?.click());
+      expect(box("Lihat")?.getAttribute("aria-checked")).toBe(state);
+      expect(box("Tambah")?.getAttribute("aria-checked")).toBe(state);
+    }
   });
   it("does not show mutation controls to a read-only group", async () => {
     await act(async () => root.render(createElement(UserGroupPageClient)));

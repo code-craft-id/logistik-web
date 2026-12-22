@@ -12,6 +12,12 @@ const actions = vi.hoisted(() => ({
   saveMasterData: vi.fn(),
 }));
 vi.mock("../../src/features/master-data/actions", () => actions);
+vi.mock("../../src/features/imports/actions", () => ({
+  importConsigneesAction: vi.fn(),
+  importRegenciesAction: vi.fn(),
+  importVehiclesAction: vi.fn(),
+  importVendorTariffsAction: vi.fn(),
+}));
 vi.mock("../../src/features/master-data/personnel-import-actions", () => ({
   previewPersonnelImport: vi.fn(),
   commitPersonnelImport: vi.fn(),

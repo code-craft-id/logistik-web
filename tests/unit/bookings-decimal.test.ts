@@ -74,4 +74,29 @@ describe("bookings decimal validation", () => {
     expect(booking.volume).toBeUndefined();
     expect(booking.biaya).toBeUndefined();
   });
+
+  it("requires per-piece dimensions when a chargeable weight is supplied", () => {
+    expect(
+      createTransactionSchema.safeParse({
+        originBranchId: 1,
+        chargeableWeight: "50.00",
+      }).success,
+    ).toBe(false);
+    const parsed = createTransactionSchema.safeParse({
+      originBranchId: 1,
+      chargeableWeight: "50.00",
+      dimensionRows: JSON.stringify([
+        {
+          length: "100",
+          width: "50",
+          height: "40",
+          kilo: "2",
+          packed: false,
+          note: "kardus",
+        },
+      ]),
+    });
+    // Keterangan per koli comes from the provider's Dimensi popup.
+    expect(parsed.success).toBe(true);
+  });
 });

@@ -338,6 +338,7 @@ export function ProfilePageClient() {
                             year: "numeric",
                             month: "long",
                             day: "numeric",
+                            timeZone: "Asia/Jakarta",
                           },
                         )}
                       </p>
@@ -443,7 +444,7 @@ export function ProfilePageClient() {
                   <p>
                     Jika mengalami masalah login, hubungi administrator sistem.
                   </p>
-                  <p>Password harus minimal 8 karakter.</p>
+                  <p>Password harus minimal 6 karakter.</p>
                   <p>
                     Lihat waktu kedaluwarsa setiap sesi pada daftar di bawah.
                   </p>
@@ -503,10 +504,14 @@ export function ProfilePageClient() {
                           {session.ipAddress || "Unknown"}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {new Date(session.createdAt).toLocaleString("id-ID")}
+                          {new Date(session.createdAt).toLocaleString("id-ID", {
+                            timeZone: "Asia/Jakarta",
+                          })}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {new Date(session.expiresAt).toLocaleString("id-ID")}
+                          {new Date(session.expiresAt).toLocaleString("id-ID", {
+                            timeZone: "Asia/Jakarta",
+                          })}
                         </TableCell>
                         <TableCell>
                           <Button
@@ -647,7 +652,7 @@ export function ProfilePageClient() {
                           newPassword: e.target.value,
                         })
                       }
-                      placeholder="Minimal 8 karakter"
+                      placeholder="Minimal 6 karakter"
                       required
                       disabled={submitting}
                     />

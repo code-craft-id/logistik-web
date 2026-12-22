@@ -2,9 +2,24 @@ import { describe, expect, it } from "vitest";
 import {
   createBookingSchema,
   createTransactionSchema,
+  MAX_KOLI,
 } from "../../src/features/bookings/schemas";
 
 describe("bookings schemas", () => {
+  it("caps Koli so labels and koli scans stay bounded", () => {
+    const awb = { originBranchId: "10", awbNo: "AWB-K" };
+    expect(
+      createTransactionSchema.parse({ ...awb, koli: String(MAX_KOLI) }).koli,
+    ).toBe(MAX_KOLI);
+    expect(
+      createTransactionSchema.safeParse({ ...awb, koli: "1000000" }).success,
+    ).toBe(false);
+    expect(
+      createBookingSchema.safeParse({ bookingNo: "BK-K", koli: "1000" })
+        .success,
+    ).toBe(false);
+  });
+
   it("createBookingSchema strips status and treats empty optional numbers as undefined", () => {
     expect(() =>
       createBookingSchema.parse({

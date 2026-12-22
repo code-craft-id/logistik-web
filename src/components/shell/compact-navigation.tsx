@@ -11,6 +11,7 @@ import {
   PanelsTopLeft,
   Settings,
   Ticket,
+  Truck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,6 +22,7 @@ import { NavigationMenuLink } from "@/components/ui/navigation-menu";
 import { SheetClose } from "@/components/ui/sheet";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { CoreFlowMark, isCoreFlowHref } from "./core-flow";
 import {
   isNavigationSection,
   type NavigationGroup,
@@ -44,6 +46,7 @@ const groupIcons = {
   Accounting: ChartNoAxesCombined,
   Reports: ChartNoAxesCombined,
   Ticketing: Ticket,
+  "Share Truck": Truck,
   "System Tutorial": BookOpen,
 };
 
@@ -100,6 +103,7 @@ export function Navigation({
       >
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{item.label}</span>
+        {isCoreFlowHref(item.href) && <CoreFlowMark />}
       </Link>
     );
     if (mobile) return <SheetClose asChild>{link}</SheetClose>;

@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/patterns/confirm-dialog";
 import { EmptyState, LoadingState } from "@/components/patterns/content-state";
 import { FormField } from "@/components/patterns/form-field";
 import { PageHeading } from "@/components/patterns/page-heading";
@@ -40,11 +41,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { IdentityCapabilities } from "@/features/identity/permissions";
+import { imageToWebp } from "@/lib/image-to-webp";
 import { cn } from "@/lib/utils";
+
+type Level = "ADMINISTRATOR" | "BRANCH";
+type LinkRef = { id: number; name: string } | null;
 
 interface User {
   id: number;
   name: string;
+  codeInitial: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  image: string | null;
+  level: Level | null;
+  customer: LinkRef;
+  vendor: LinkRef;
+  marketingPerson: LinkRef;
   username: string | null;
   fullAccess: boolean;
   email: string;
@@ -52,6 +65,12 @@ interface User {
   allowedBranches: Array<{
     branch: { id: number; name: string; code: string };
   }>;
+  courier: {
+    id: number;
+    name: string;
+    branchCode: string | null;
+    active: boolean;
+  } | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   canAccess: boolean;
@@ -62,6 +81,36 @@ interface Group {
   name: string;
 }
 
+interface CourierOption {
+  id: number;
+  name: string;
+}
+
+const levelLabels: Record<Level, string> = {
+  ADMINISTRATOR: "Administrator",
+  BRANCH: "Branch",
+};
+
+const emptyForm = {
+  codeInitial: "",
+  firstName: "",
+  lastName: "",
+  username: "",
+  email: "",
+  password: "",
+  confirmPassword: "",
+  groupId: "",
+  branchIds: [] as number[],
+  customerId: "",
+  vendorId: "",
+  marketingPersonId: "",
+  level: "" as Level | "",
+  courierId: "",
+  status: "ACTIVE" as Status,
+};
+type FormState = typeof emptyForm;
+type LinkKey = "customerId" | "vendorId" | "marketingPersonId" | "courierId";
+
 interface Branch {
   id: number;
   name: string;
@@ -71,7 +120,22 @@ interface Branch {
 
 type Status = "ACTIVE" | "INACTIVE";
 
-function useAssignmentOptions<T>(kind: "groups" | "branches") {
+function courierLabel(courier: NonNullable<User["courier"]>) {
+  return courier.branchCode
+    ? `${courier.name} (${courier.branchCode})`
+    : `${courier.name} (semua cabang)`;
+}
+
+function useAssignmentOptions<T>(
+  kind:
+    | "groups"
+    | "branches"
+    | "couriers"
+    | "customers"
+    | "vendors"
+    | "marketing",
+  exceptUserId?: number,
+) {
   const [items, setItems] = useState<T[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -86,6 +150,7 @@ function useAssignmentOptions<T>(kind: "groups" | "branches") {
           search,
           page: String(page),
           pageSize: "50",
+          ...(exceptUserId ? { exceptUserId: String(exceptUserId) } : {}),
         });
         const response = await fetch(`/user-management/api/${kind}?${params}`, {
           signal: controller.signal,
@@ -114,7 +179,7 @@ function useAssignmentOptions<T>(kind: "groups" | "branches") {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, search, page]);
+  }, [kind, search, page, exceptUserId]);
   return {
     items,
     search,
@@ -136,9 +201,27 @@ export function UserManagementPageClient({
   capabilities?: IdentityCapabilities;
 }) {
   const [users, setUsers] = useState<User[]>([]);
+  const { confirm: confirmDialog, dialog: confirmDialogNode } = useConfirm();
   const groupOptions = useAssignmentOptions<Group>("groups");
   const filterGroups = useAssignmentOptions<Group>("groups");
   const branchOptions = useAssignmentOptions<Branch>("branches");
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const courierOptions = useAssignmentOptions<CourierOption>(
+    "couriers",
+    editingUser?.id,
+  );
+  const customerOptions = useAssignmentOptions<CourierOption>("customers");
+  const vendorOptions = useAssignmentOptions<CourierOption>("vendors");
+  const marketingOptions = useAssignmentOptions<CourierOption>("marketing");
+  const [linkLabels, setLinkLabels] = useState<Record<LinkKey, string>>({
+    customerId: "",
+    vendorId: "",
+    marketingPersonId: "",
+    courierId: "",
+  });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [notice, setNotice] = useState("");
   const [selectedGroupLabel, setSelectedGroupLabel] = useState("");
   const [filterGroupLabel, setFilterGroupLabel] = useState("");
   const [branchLabels, setBranchLabels] = useState<Record<number, string>>({});
@@ -161,17 +244,9 @@ export function UserManagementPageClient({
     )?.focus();
   };
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    username: "",
-    email: "",
-    password: "",
-    groupId: "",
-    branchIds: [] as number[],
-    status: "ACTIVE" as Status,
-  });
+  const [formData, setFormData] = useState<FormState>(emptyForm);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -215,6 +290,7 @@ export function UserManagementPageClient({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError("");
+    setFieldErrors({});
     setSubmitting(true);
 
     try {
@@ -222,12 +298,19 @@ export function UserManagementPageClient({
         ? `/user-management/api/${editingUser.id}`
         : "/user-management/api";
       const method = editingUser ? "PATCH" : "POST";
+      const keepPassword = !!editingUser && !formData.password;
+      const linkId = (value: string) => (value ? Number(value) : null);
       const body = {
         ...formData,
         groupId: formData.groupId ? Number(formData.groupId) : undefined,
-        password:
-          editingUser && !formData.password ? undefined : formData.password,
+        password: keepPassword ? undefined : formData.password,
+        confirmPassword: keepPassword ? undefined : formData.confirmPassword,
         branchIds: formData.branchIds,
+        customerId: linkId(formData.customerId),
+        vendorId: linkId(formData.vendorId),
+        marketingPersonId: linkId(formData.marketingPersonId),
+        level: formData.level || null,
+        courierId: linkId(formData.courierId),
       };
       const res = await fetch(url, {
         method,
@@ -237,20 +320,20 @@ export function UserManagementPageClient({
 
       if (!res.ok) {
         const data = await res.json();
+        setFieldErrors(data.fields ?? {});
         throw new Error(data.message || "Gagal menyimpan");
       }
+      const saved = await res.json().catch(() => ({}));
+      const userId = editingUser?.id ?? saved?.id;
+      // The Foto is saved after the account, like the provider form's upload.
+      const photoMessage = await savePhoto(userId);
 
       setDialogOpen(false);
       setEditingUser(null);
-      setFormData({
-        name: "",
-        username: "",
-        email: "",
-        password: "",
-        groupId: "",
-        branchIds: [],
-        status: "ACTIVE",
-      });
+      setFormData(emptyForm);
+      setPhotoFile(null);
+      setRemovePhoto(false);
+      setNotice(photoMessage);
       fetchUsers();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Terjadi kesalahan");
@@ -259,11 +342,43 @@ export function UserManagementPageClient({
     }
   };
 
+  /** Uploads or removes the Foto; returns a notice when that part failed. */
+  const savePhoto = async (userId: number | undefined) => {
+    if (!userId || (!photoFile && !removePhoto)) return "";
+    try {
+      let res: Response;
+      if (photoFile) {
+        const upload = new FormData();
+        upload.set("file", await imageToWebp(photoFile));
+        res = await fetch(`/user-management/api/${userId}/photo`, {
+          method: "POST",
+          body: upload,
+        });
+      } else {
+        res = await fetch(`/user-management/api/${userId}/photo`, {
+          method: "DELETE",
+        });
+      }
+      if (!res.ok)
+        throw new Error(
+          (await res.json().catch(() => ({}))).message || "Foto gagal disimpan",
+        );
+      return "";
+    } catch (err) {
+      return `User tersimpan, tetapi fotonya belum: ${
+        err instanceof Error ? err.message : "foto gagal disimpan"
+      }. Coba pilih foto lagi lewat Edit.`;
+    }
+  };
+
   const handleDelete = async (id: number) => {
     if (
-      !confirm(
-        "Nonaktifkan user ini? Login akan ditolak dan sesi aktif dicabut. Identitas tetap disimpan.",
-      )
+      !(await confirmDialog({
+        title: "Hapus user ini?",
+        description:
+          "User hilang dari daftar dan tidak bisa diaktifkan lagi; username dan emailnya tidak bisa dipakai ulang. Untuk sementara saja, pakai Edit lalu ubah Status menjadi Nonaktif.",
+        confirmLabel: "Ya, hapus",
+      }))
     )
       return;
 
@@ -272,7 +387,7 @@ export function UserManagementPageClient({
         method: "DELETE",
       });
       if (!res.ok)
-        throw new Error((await res.json()).message || "Gagal menonaktifkan");
+        throw new Error((await res.json()).message || "Gagal menghapus");
       fetchUsers();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Terjadi kesalahan");
@@ -282,18 +397,19 @@ export function UserManagementPageClient({
   const openCreateDialog = (event: React.MouseEvent<HTMLButtonElement>) => {
     dialogTrigger.current = event.currentTarget;
     setSelectedGroupLabel("");
+    setLinkLabels({
+      customerId: "",
+      vendorId: "",
+      marketingPersonId: "",
+      courierId: "",
+    });
     setBranchLabels({});
     setEditingUser(null);
-    setFormData({
-      name: "",
-      username: "",
-      email: "",
-      password: "",
-      groupId: "",
-      branchIds: [],
-      status: "ACTIVE",
-    });
+    setFormData(emptyForm);
+    setPhotoFile(null);
+    setRemovePhoto(false);
     setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -309,16 +425,33 @@ export function UserManagementPageClient({
     );
     setEditingUser(user);
     setFormData({
-      name: user.name,
+      codeInitial: user.codeInitial ?? "",
+      firstName: user.firstName ?? user.name,
+      lastName: user.lastName ?? "",
       username: user.username || "",
       email: user.email,
       password: "",
+      confirmPassword: "",
       groupId: user.group?.id.toString() || "",
       branchIds: user.allowedBranches.map((ab) => ab.branch.id),
+      customerId: user.customer?.id.toString() ?? "",
+      vendorId: user.vendor?.id.toString() ?? "",
+      marketingPersonId: user.marketingPerson?.id.toString() ?? "",
+      level: user.level ?? "",
+      courierId: user.courier?.id.toString() ?? "",
       status: user.status,
     });
     setSelectedGroupLabel(user.group?.name ?? "");
+    setLinkLabels({
+      customerId: user.customer?.name ?? "",
+      vendorId: user.vendor?.name ?? "",
+      marketingPersonId: user.marketingPerson?.name ?? "",
+      courierId: user.courier ? courierLabel(user.courier) : "",
+    });
+    setPhotoFile(null);
+    setRemovePhoto(false);
     setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -329,11 +462,13 @@ export function UserManagementPageClient({
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">No</TableHead>
+              <TableHead className="w-28">Code Initial</TableHead>
               <TableHead>Username</TableHead>
               <TableHead>Nama</TableHead>
               <TableHead>Email</TableHead>
               <TableHead className="w-36">Grup</TableHead>
               <TableHead className="w-48">Cabang</TableHead>
+              <TableHead className="w-40">Kurir</TableHead>
               <TableHead className="w-32">Status</TableHead>
               <TableHead className="w-40">Dibuat</TableHead>
               <TableHead className="w-56">Aksi</TableHead>
@@ -343,6 +478,11 @@ export function UserManagementPageClient({
             {users.map((user, index) => (
               <TableRow key={user.id}>
                 <TableCell>{(page - 1) * 20 + index + 1}</TableCell>
+                <TableCell>
+                  {user.codeInitial || (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">
                   {user.username || "—"}
                 </TableCell>
@@ -387,6 +527,21 @@ export function UserManagementPageClient({
                     </span>
                   )}
                 </TableCell>
+                <TableCell className="text-sm">
+                  {user.courier ? (
+                    <span>
+                      {courierLabel(user.courier)}
+                      {!user.courier.active && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · nonaktif
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <span
                     className={cn(
@@ -400,7 +555,9 @@ export function UserManagementPageClient({
                   </span>
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {new Date(user.createdAt).toLocaleDateString("id-ID")}
+                  {new Date(user.createdAt).toLocaleDateString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                  })}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -421,7 +578,7 @@ export function UserManagementPageClient({
                       size="icon"
                       disabled={!capabilities.delete}
                       onClick={() => handleDelete(user.id)}
-                      aria-label="Nonaktifkan user"
+                      aria-label="Hapus user"
                       className="min-h-11 min-w-11"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -466,6 +623,7 @@ export function UserManagementPageClient({
 
   return (
     <div className="space-y-6">
+      {confirmDialogNode}
       <PageHeading
         title="Manajemen User"
         description="Kelola pengguna sistem, grup, dan akses cabang"
@@ -482,7 +640,7 @@ export function UserManagementPageClient({
       <div className="flex flex-wrap gap-4">
         <div className="min-w-0 flex-1 basis-64">
           <Input
-            placeholder="Cari username, nama, atau email..."
+            placeholder="Cari username, nama, email, atau code initial..."
             ref={searchInput}
             aria-label="Cari user"
             value={search}
@@ -535,6 +693,12 @@ export function UserManagementPageClient({
         </div>
       </div>
 
+      {notice && (
+        <p role="alert" className="text-sm text-destructive">
+          {notice}
+        </p>
+      )}
+
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -553,7 +717,7 @@ export function UserManagementPageClient({
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent onCloseAutoFocus={restoreFocus} className="max-w-2xl">
+        <DialogContent onCloseAutoFocus={restoreFocus} className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {editingUser ? "Edit User" : "Tambah User"}
@@ -564,28 +728,79 @@ export function UserManagementPageClient({
                 : "Buat user dengan username, password, dan grup yang menentukan perannya."}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit}>
-            <div className="space-y-4 py-4">
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="grid gap-4 py-4 md:grid-cols-2">
               {formError && (
-                <div className="text-sm text-destructive" role="alert">
+                <div
+                  className="text-sm text-destructive md:col-span-2"
+                  role="alert"
+                >
                   {formError}
                 </div>
               )}
-              <FormField id="name" label="Nama Lengkap" error={formError}>
+              <FormField
+                id="codeInitial"
+                label="Code Initial (tidak wajib)"
+                error={fieldErrors.codeInitial}
+              >
                 <Input
-                  id="name"
-                  value={formData.name}
+                  id="codeInitial"
+                  aria-invalid={!!fieldErrors.codeInitial}
+                  value={formData.codeInitial}
                   onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
+                    setFormData({ ...formData, codeInitial: e.target.value })
                   }
-                  placeholder="Nama lengkap user"
+                  placeholder="Code Initial"
+                  maxLength={20}
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField
+                id="firstName"
+                label="Nama Depan"
+                error={fieldErrors.firstName}
+              >
+                <Input
+                  id="firstName"
+                  aria-invalid={!!fieldErrors.firstName}
+                  value={formData.firstName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, firstName: e.target.value })
+                  }
+                  placeholder="First Name"
+                  maxLength={100}
                   required
                   disabled={submitting}
                 />
               </FormField>
-              <FormField id="username" label="Username">
+              <FormField
+                id="lastName"
+                label="Nama Belakang (tidak wajib)"
+                error={fieldErrors.lastName}
+              >
+                <Input
+                  id="lastName"
+                  aria-invalid={!!fieldErrors.lastName}
+                  value={formData.lastName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, lastName: e.target.value })
+                  }
+                  placeholder="Last Name"
+                  maxLength={100}
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField
+                id="username"
+                label="Username"
+                error={fieldErrors.username}
+              >
                 <Input
                   id="username"
+                  aria-invalid={!!fieldErrors.username}
+                  aria-describedby={
+                    fieldErrors.username ? "username-error" : undefined
+                  }
                   value={formData.username}
                   onChange={(e) =>
                     setFormData({ ...formData, username: e.target.value })
@@ -598,31 +813,19 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
               </FormField>
-              <FormField id="email" label="Email">
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  placeholder="nama@perusahaan.com"
-                  required
-                  disabled={submitting || !!editingUser}
-                />
-              </FormField>
               <FormField
                 id="password"
-                label={
-                  editingUser
-                    ? "Password Baru (kosongkan jika tidak diubah)"
-                    : "Password"
-                }
+                error={fieldErrors.password}
+                label={editingUser ? "Password Baru" : "Password"}
               >
                 <div className="relative">
                   <Input
                     id="password"
-                    minLength={8}
+                    aria-invalid={!!fieldErrors.password}
+                    aria-describedby={
+                      fieldErrors.password ? "password-error" : undefined
+                    }
+                    minLength={6}
                     maxLength={128}
                     autoComplete="new-password"
                     type={showPassword ? "text" : "password"}
@@ -631,7 +834,7 @@ export function UserManagementPageClient({
                       setFormData({ ...formData, password: e.target.value })
                     }
                     placeholder={
-                      editingUser ? "••••••••" : "Minimal 8 karakter"
+                      editingUser ? "••••••••" : "Minimal 6 karakter"
                     }
                     required={!editingUser}
                     disabled={submitting}
@@ -653,10 +856,93 @@ export function UserManagementPageClient({
                 </div>
               </FormField>
               <FormField
-                id="groupId"
-                label="Grup User"
-                hint="Hak akses user mengikuti izin grup ini. Grup dapat diganti kapan saja oleh pengelola yang berwenang."
+                id="confirmPassword"
+                label="Konfirmasi Password"
+                error={
+                  fieldErrors.confirmPassword ||
+                  (formData.confirmPassword &&
+                  formData.confirmPassword !== formData.password
+                    ? "Konfirmasi password tidak sama dengan password"
+                    : undefined)
+                }
               >
+                <Input
+                  id="confirmPassword"
+                  aria-invalid={
+                    !!fieldErrors.confirmPassword ||
+                    (!!formData.confirmPassword &&
+                      formData.confirmPassword !== formData.password)
+                  }
+                  maxLength={128}
+                  autoComplete="new-password"
+                  type={showPassword ? "text" : "password"}
+                  value={formData.confirmPassword}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      confirmPassword: e.target.value,
+                    })
+                  }
+                  placeholder="Ulangi password"
+                  required={!editingUser || !!formData.password}
+                  disabled={submitting || (!!editingUser && !formData.password)}
+                />
+              </FormField>
+              <FormField id="email" label="Email" error={fieldErrors.email}>
+                <Input
+                  id="email"
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={
+                    fieldErrors.email ? "email-error" : undefined
+                  }
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) =>
+                    setFormData({ ...formData, email: e.target.value })
+                  }
+                  placeholder="nama@perusahaan.com"
+                  required
+                  disabled={submitting || !!editingUser}
+                />
+              </FormField>
+              <FormField
+                id="photo"
+                label="Foto (tidak wajib)"
+                error={fieldErrors.photo}
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  {editingUser?.image && !removePhoto && !photoFile && (
+                    // biome-ignore lint/performance/noImgElement: Cloudinary URL, no next/image domain config.
+                    <img
+                      src={editingUser.image}
+                      alt={`Foto ${editingUser.name}`}
+                      className="size-12 rounded-full object-cover"
+                    />
+                  )}
+                  <Input
+                    id="photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="max-w-xs"
+                    onChange={(e) => {
+                      setPhotoFile(e.target.files?.[0] ?? null);
+                      setRemovePhoto(false);
+                    }}
+                    disabled={submitting}
+                  />
+                  {editingUser?.image && !photoFile && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setRemovePhoto(!removePhoto)}
+                      disabled={submitting}
+                    >
+                      {removePhoto ? "Batal hapus foto" : "Hapus foto"}
+                    </Button>
+                  )}
+                </div>
+              </FormField>
+              <FormField id="groupId" label="Grup User">
                 <SearchSelect
                   id="groupId"
                   label="Grup User"
@@ -669,7 +955,7 @@ export function UserManagementPageClient({
                   pages={groupOptions.pages}
                   onPageChange={groupOptions.setPage}
                   loading={groupOptions.loading}
-                  error={groupOptions.error}
+                  error={fieldErrors.groupId || groupOptions.error}
                   onValueChange={(value, label) => {
                     setSelectedGroupLabel(label);
                     setFormData((previous) => ({
@@ -681,14 +967,117 @@ export function UserManagementPageClient({
                   required
                 />
               </FormField>
-              <fieldset className="min-w-0 space-y-3 rounded-md border p-3">
+              {(
+                [
+                  ["customerId", "Customer", customerOptions],
+                  ["vendorId", "Vendor", vendorOptions],
+                  ["marketingPersonId", "Marketing", marketingOptions],
+                ] as const
+              ).map(([key, label, options]) => (
+                <FormField key={key} id={key} label={`${label} (tidak wajib)`}>
+                  <SearchSelect
+                    id={key}
+                    label={label}
+                    value={formData[key]}
+                    selectedLabel={linkLabels[key]}
+                    options={options.items}
+                    search={options.search}
+                    onSearchChange={options.setSearch}
+                    page={options.page}
+                    pages={options.pages}
+                    onPageChange={options.setPage}
+                    loading={options.loading}
+                    error={fieldErrors[key] || options.error}
+                    onValueChange={(value, optionLabel) => {
+                      setLinkLabels((previous) => ({
+                        ...previous,
+                        [key]: optionLabel,
+                      }));
+                      setFormData((previous) => ({
+                        ...previous,
+                        [key]: value,
+                      }));
+                    }}
+                    disabled={submitting}
+                  />
+                </FormField>
+              ))}
+              <FormField
+                id="level"
+                label="Level (tidak wajib)"
+                error={fieldErrors.level}
+              >
+                <Select
+                  value={formData.level || "none"}
+                  onValueChange={(v) =>
+                    setFormData({
+                      ...formData,
+                      level: v === "none" ? "" : (v as Level),
+                    })
+                  }
+                  disabled={submitting}
+                >
+                  <SelectTrigger id="level">
+                    <SelectValue placeholder="Pilih Level ..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Tidak dipilih</SelectItem>
+                    <SelectItem value="ADMINISTRATOR">
+                      {levelLabels.ADMINISTRATOR}
+                    </SelectItem>
+                    <SelectItem value="BRANCH">{levelLabels.BRANCH}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField id="courierId" label="Kurir (tidak wajib)">
+                <SearchSelect
+                  id="courierId"
+                  label="Kurir"
+                  value={formData.courierId}
+                  selectedLabel={linkLabels.courierId}
+                  options={courierOptions.items}
+                  search={courierOptions.search}
+                  onSearchChange={courierOptions.setSearch}
+                  page={courierOptions.page}
+                  pages={courierOptions.pages}
+                  onPageChange={courierOptions.setPage}
+                  loading={courierOptions.loading}
+                  error={fieldErrors.courierId || courierOptions.error}
+                  onValueChange={(value, label) => {
+                    setLinkLabels((previous) => ({
+                      ...previous,
+                      courierId: label,
+                    }));
+                    setFormData((previous) => ({
+                      ...previous,
+                      courierId: value,
+                    }));
+                  }}
+                  disabled={submitting}
+                />
+              </FormField>
+              <FormField id="status" label="Status (aktif)">
+                <Select
+                  value={formData.status}
+                  onValueChange={(v) =>
+                    setFormData({ ...formData, status: v as Status })
+                  }
+                >
+                  <SelectTrigger id="status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ACTIVE">Aktif</SelectItem>
+                    <SelectItem value="INACTIVE">Nonaktif</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <fieldset className="min-w-0 space-y-3 rounded-md border p-3 md:col-span-2">
                 <legend className="px-1 text-sm font-medium">
                   Cabang yang diizinkan
                 </legend>
                 <p className="text-sm text-muted-foreground">
-                  Bisa memilih lebih dari satu. Kosong berarti tidak mendapat
-                  akses data cabang; hanya grup dengan izin Administrator yang
-                  memiliki akses penuh.
+                  Boleh lebih dari satu. Kosong berarti tanpa akses data cabang.
                 </p>
                 <Input
                   aria-label="Cari cabang penugasan"
@@ -700,8 +1089,7 @@ export function UserManagementPageClient({
                   disabled={submitting}
                 />
                 <p className="text-sm text-muted-foreground">
-                  {formData.branchIds.length} cabang dipilih. Pilihan tetap
-                  tersimpan saat berpindah halaman.
+                  {formData.branchIds.length} cabang dipilih.
                 </p>
                 <fieldset className="flex min-w-0 flex-wrap gap-2">
                   <legend className="sr-only">Cabang terpilih</legend>
@@ -810,22 +1198,6 @@ export function UserManagementPageClient({
                   </Button>
                 </div>
               </fieldset>
-              <FormField id="status" label="Status">
-                <Select
-                  value={formData.status}
-                  onValueChange={(v) =>
-                    setFormData({ ...formData, status: v as Status })
-                  }
-                >
-                  <SelectTrigger id="status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Aktif</SelectItem>
-                    <SelectItem value="INACTIVE">Nonaktif</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
             </div>
             <DialogFooter>
               <Button
@@ -840,11 +1212,12 @@ export function UserManagementPageClient({
                 type="submit"
                 disabled={
                   submitting ||
-                  !formData.name.trim() ||
+                  !formData.firstName.trim() ||
                   !formData.email.trim() ||
                   !formData.username.trim() ||
                   !formData.groupId ||
-                  (!editingUser && !formData.password)
+                  (!editingUser && !formData.password) ||
+                  formData.confirmPassword !== formData.password
                 }
               >
                 {submitting

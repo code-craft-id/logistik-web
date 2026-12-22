@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { identityId } from "../../src/features/identity/validation";
 import {
+  courierInput,
+  deliveryServiceInput,
   postalCodeInput,
   transportModeInput,
   vehicleInput,
   vendorInput,
+  villageInput,
 } from "../../src/features/master-data/contracts";
 import { agentInput } from "../../src/features/organization/contracts";
 import { customerWhatsAppNotificationInput } from "../../src/features/organization/settings-contracts";
@@ -29,6 +32,57 @@ const vehicle = {
   status: "ACTIVE",
 };
 describe("Dev 1 validation boundaries", () => {
+  it("takes the provider Kurir's second address line", () => {
+    const courier = {
+      name: "FAKE KURIR",
+      address: "Jl. Satu",
+      nationalIdNumber: "1",
+      phone: "1",
+      branchId: null,
+      status: "ACTIVE",
+    };
+    expect(
+      courierInput.parse({ ...courier, address2: " Blok B " }).address2,
+    ).toBe("Blok B");
+    expect(courierInput.parse({ ...courier, address2: "" }).address2).toBe(
+      null,
+    );
+    expect(courierInput.parse(courier).address2).toBe(null);
+  });
+  it("takes the provider's fixed dropdowns and a vehicle without Nama", () => {
+    const village = {
+      name: "FAKE KEL",
+      districtId: null,
+      postalCodeId: null,
+      status: "ACTIVE",
+    };
+    expect(villageInput.parse({ ...village, areaType: "Kota" }).areaType).toBe(
+      "Kota",
+    );
+    expect(villageInput.parse({ ...village, areaType: "" }).areaType).toBe(
+      null,
+    );
+    expect(villageInput.parse(village).areaType).toBe(null);
+    expect(
+      villageInput.safeParse({ ...village, areaType: "Desa" }).success,
+    ).toBe(false);
+    const service = {
+      name: "FAKE",
+      serviceCategoryId: null,
+      transportModeId: null,
+      status: "ACTIVE",
+    };
+    expect(
+      deliveryServiceInput.parse({ ...service, serviceProgi: "Next Day" })
+        .serviceProgi,
+    ).toBe("Next Day");
+    expect(
+      deliveryServiceInput.safeParse({ ...service, serviceProgi: "Kilat" })
+        .success,
+    ).toBe(false);
+    const { name: _name, ...unnamed } = vehicle;
+    expect(vehicleInput.parse(unnamed).name).toBeUndefined();
+  });
   it("rejects booleans, nulls and arrays masquerading as record identifiers", () => {
     for (const value of [true, null, [1], {}, "", 0, -1, 1.5])
       expect(identityId.safeParse(value).success).toBe(false);
