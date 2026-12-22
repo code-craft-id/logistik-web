@@ -213,6 +213,7 @@ model FinJournal {
   vendor         Vendor?                @relation("FinJournalVendor", fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lines          FinLine[]
   attachments    FinJournalAttachment[]
+  agentDeposit   AgentDepositRequest?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
 

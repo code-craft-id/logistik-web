@@ -87,7 +87,7 @@ export default async function Page({
         <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Rekap Transaksi
         </h1>
-        <InfoTip text="Unduh Excel rekap AWB per hari untuk satu cabang asal, dikelompokkan per cabang tujuan: Total AWB, Koli, Berat, Volume, serta Grand Total per jenis pembayaran (CASH, KREDIT, COD) dan Total Penagihan. Multiple Sheet = satu sheet per tanggal; One Sheet = semua tanggal dalam satu sheet." />
+        <InfoTip text="Unduh Excel rekap AWB per hari untuk satu cabang asal, dikelompokkan per cabang tujuan: Total AWB, Koli, Berat, Volume, serta Grand Total per jenis pembayaran (CASH, TRF, KREDIT, COD) dan Total Penagihan. Multiple Sheet = satu sheet per tanggal; One Sheet = semua tanggal dalam satu sheet." />
       </header>
       <form
         action="/branch-reports/rekap-transaksi/export"

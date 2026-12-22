@@ -91,6 +91,8 @@ model User {
   transactionsCreated      Transaction[]              @relation("TransactionCreatedBy")
   transactionsCodReceived  Transaction[]              @relation("TransactionCodReceivedBy")
   agentDepositMovements    AgentDepositMovement[]     @relation("AgentDepositMovementCreatedBy")
+  agentDepositsRequested   AgentDepositRequest[]      @relation("AgentDepositRequestedBy")
+  agentDepositsDecided     AgentDepositRequest[]      @relation("AgentDepositDecidedBy")
   transactionStatusChanges TransactionStatusHistory[] @relation("TransactionStatusChangedBy")
   manifestsCreated         Manifest[]                 @relation("ManifestCreatedBy")
   manifestStatusChanges    ManifestStatusHistory[]    @relation("ManifestStatusChangedBy")

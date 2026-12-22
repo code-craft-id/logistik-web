@@ -141,6 +141,7 @@ export async function akuntingWrite(
             {
               accountId: cash.id,
               [receipt ? "debit" : "credit"]: net.toFixed(2),
+              cashflowCategoryId: d.cashflowCategoryId ?? null,
               memo: d.reason,
             },
             ...d.lines.map((l) => ({

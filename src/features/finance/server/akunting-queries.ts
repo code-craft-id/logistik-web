@@ -241,51 +241,63 @@ export function createAkuntingQueries(
     /** Accounts, branches, cost centres, customers and vendors for forms. */
     async choices() {
       const current = await actor("journal");
-      const [accounts, costCentres, branchRows, vendors, customers] =
-        await Promise.all([
-          db.finAccount.findMany({
-            where: { active: true, deletedAt: null },
-            select: {
-              id: true,
-              code: true,
-              name: true,
-              kind: true,
-              isCash: true,
-            },
-            orderBy: { code: "asc" },
-            take: 1000,
-          }),
-          db.finCostCentre.findMany({
-            where: {
-              active: true,
-              deletedAt: null,
-              ...(isAdministrator(current)
-                ? {}
-                : { branchId: { in: current.branchIds } }),
-            },
-            select: { id: true, code: true, name: true, branchId: true },
-            orderBy: { code: "asc" },
-          }),
-          branchChoices(current),
-          db.vendor.findMany({
-            where: { deletedAt: null },
-            select: { id: true, name: true },
-            orderBy: { name: "asc" },
-            take: 1000,
-          }),
-          db.customer.findMany({
-            where: {
-              deletedAt: null,
-              ...(isAdministrator(current)
-                ? {}
-                : { branchId: { in: current.branchIds } }),
-            },
-            select: { id: true, name: true },
-            orderBy: { name: "asc" },
-            take: 1000,
-          }),
-        ]);
+      const [
+        accounts,
+        costCentres,
+        branchRows,
+        vendors,
+        customers,
+        cashflowCategories,
+      ] = await Promise.all([
+        db.finAccount.findMany({
+          where: { active: true, deletedAt: null },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            kind: true,
+            isCash: true,
+          },
+          orderBy: { code: "asc" },
+          take: 1000,
+        }),
+        db.finCostCentre.findMany({
+          where: {
+            active: true,
+            deletedAt: null,
+            ...(isAdministrator(current)
+              ? {}
+              : { branchId: { in: current.branchIds } }),
+          },
+          select: { id: true, code: true, name: true, branchId: true },
+          orderBy: { code: "asc" },
+        }),
+        branchChoices(current),
+        db.vendor.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+          take: 1000,
+        }),
+        db.customer.findMany({
+          where: {
+            deletedAt: null,
+            ...(isAdministrator(current)
+              ? {}
+              : { branchId: { in: current.branchIds } }),
+          },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+          take: 1000,
+        }),
+        db.finCategory.findMany({
+          where: { kind: "CASHFLOW", active: true, deletedAt: null },
+          select: { id: true, code: true, name: true },
+          orderBy: { code: "asc" },
+        }),
+      ]);
       return {
+        cashflowCategories,
         accounts,
         cashAccounts: accounts.filter((a) => a.isCash),
         costCentres,

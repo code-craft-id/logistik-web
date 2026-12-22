@@ -266,6 +266,7 @@ export function createAccountingQueries(
                   sourceId: true,
                   reference: true,
                   reversalOfId: true,
+                  original: { select: { sourceType: true } },
                 },
               },
             },
@@ -323,7 +324,11 @@ export function createAccountingQueries(
             string,
             { revenue: Prisma.Decimal; cost: Prisma.Decimal }
           >();
-          const cashflow = new Map<string, Prisma.Decimal>();
+          // Cash movement per journal, so moves between Kas/Bank accounts net out.
+          const cashMoves = new Map<
+            number,
+            { flowClass: string | null; amount: Prisma.Decimal }
+          >();
           const ledger = new Map<
             number,
             {
@@ -353,11 +358,19 @@ export function createAccountingQueries(
             entry.debit = entry.debit.plus(l.debit);
             entry.credit = entry.credit.plus(l.credit);
             ledger.set(l.accountId, entry);
-            if (s.isCash && s.flowClass)
-              cashflow.set(
-                s.flowClass,
-                (cashflow.get(s.flowClass) ?? zero()).minus(net),
-              );
+            // An opening balance is not a cash movement of the period.
+            const opening =
+              l.journal.sourceType === "OPENING" ||
+              l.journal.original?.sourceType === "OPENING";
+            if (s.isCash && !opening) {
+              const move = cashMoves.get(l.journal.id) ?? {
+                flowClass: null,
+                amount: zero(),
+              };
+              move.flowClass ??= s.flowClass;
+              move.amount = move.amount.minus(net);
+              cashMoves.set(l.journal.id, move);
+            }
             if (l.transactionId !== null) {
               const source = gp.get(l.transactionId) ?? {
                 revenue: zero(),
@@ -381,6 +394,13 @@ export function createAccountingQueries(
               gp.set(l.transactionId, source);
               recap.set(month, period);
             }
+          }
+          // Cashier mutations without an arus kas category count as Operasional.
+          const cashflow = new Map<string, Prisma.Decimal>();
+          for (const { flowClass, amount } of cashMoves.values()) {
+            if (amount.isZero()) continue;
+            const key = flowClass ?? "OPERATING";
+            cashflow.set(key, (cashflow.get(key) ?? zero()).plus(amount));
           }
           const netProfit = revenue.minus(expenses),
             gross = directRevenue.minus(directCost);

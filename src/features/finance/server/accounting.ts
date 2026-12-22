@@ -632,7 +632,9 @@ export async function accountingWrite(
               kind: a.kind,
               isCash: a.isCash,
               categoryId: a.categoryId,
-              flowClass: null,
+              // Keep the class taken from the category when the draft was made.
+              flowClass:
+                (l.snapshot as { flowClass?: string | null }).flowClass ?? null,
             },
           },
         });

@@ -74,17 +74,21 @@ npm run build
 # restart the app service
 ```
 
-Before the first `migrate deploy` on a database that already holds regencies
-from the old app, note that `20261203000100_wilayah_indonesia` only links old
-rows whose name equals the official name ("Gianyar" does not match "Kabupaten
-Gianyar"), so the official row is added next to the old one. Check afterwards:
+**Back up the database before this `migrate deploy`** if it already holds data.
+`20261203000100_wilayah_indonesia` only links old regency rows whose name equals
+the official name ("Gianyar" does not match "Kabupaten Gianyar"), so the official
+row is added next to the old one. `20261222000200_merge_duplicate_regencies`
+then merges the old row into the official one and moves its customers,
+consignees and kecamatan. A name that fits both a Kabupaten and a Kota
+("Bogor"), or no official name, is left alone. List what remains, and merge or
+rename those by hand:
 
 ```sql
-SELECT count(*) FROM regencies WHERE code IS NULL AND deleted_at IS NULL;
+SELECT id, name FROM regencies WHERE code IS NULL AND deleted_at IS NULL ORDER BY name;
 ```
 
-A count above zero means old regency rows that need merging into the official
-ones (a new migration; applied migrations are never edited).
+The Excel Kabupaten import still matches names exactly, so write the full
+official name ("Kabupaten Gianyar") there to avoid a new duplicate.
 
 ## Tests and fake fixtures
 
@@ -132,6 +136,24 @@ Primitives live in `src/components/ui/`, shared compositions in
 `src/components/patterns/`, and shared tokens only in `src/app/globals.css`.
 Follow `DESIGN.md`; read the installed Next.js guides in
 `node_modules/next/dist/docs/` before implementation.
+
+## Money rules added by the 2026-12-22 audit
+
+These are defaults chosen for the release; finance should confirm them.
+
+- **Debit Saldo (agent deposit)** on `/agent-deposit` takes two users. A user
+  with `agent:update` asks with the amount, a transfer reference and a photo of
+  the proof (needs the Cloudinary settings above). A different user with
+  `journal:post` approves or rejects it. Approval picks a Kas/Bank account and a
+  liability account for agent deposits (create both in Data Akun first), posts
+  the journal and adds the balance. A reference can be used once unless its
+  request was rejected. AWB charges against the deposit do not post journals yet.
+- **Arus Kas** includes every posted Kas/Bank movement. Kasir vouchers may pick
+  an arus kas category; without one they count as Operasional, including
+  vouchers posted before this change. Moves between Kas/Bank accounts and
+  opening balances are not counted.
+- **Payment type TRF** (also `TRANSFER`) has its own column in Rekap Transaksi
+  and counts in Total Penagihan, Rekap Harian and Report Customer.
 
 ## AWB to another branch
 

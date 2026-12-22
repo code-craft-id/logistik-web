@@ -926,13 +926,20 @@ describe("Agent deposit (D-41)", () => {
       },
     });
     const adminA = actor(ids.approver, [ids.a]);
-    await expect(
-      deposit.topUpAgent(actor(ids.approver, [ids.b]), {
+    // The top up request and its approval are covered in akunting.test.ts.
+    await db.agent.update({
+      where: { id: agent.id },
+      data: { balance: "100000" },
+    });
+    await db.agentDepositMovement.create({
+      data: {
         agentId: agent.id,
+        kind: "TOPUP",
+        balanceBefore: "0",
         amount: "100000",
-      }),
-    ).rejects.toThrow("bukan cabang Anda");
-    await deposit.topUpAgent(adminA, { agentId: agent.id, amount: "100000" });
+        balanceAfter: "100000",
+      },
+    });
     const t = await awb("AG1");
     await db.transaction.update({
       where: { id: t.id },
@@ -1225,6 +1232,8 @@ describe("Rekap Transaksi", () => {
     };
     const cash = await costType("CASH");
     const cod = await costType("COD");
+    const trf = await costType("TRF");
+    const transfer = await costType("TRANSFER");
     const make = async (suffix: string, day: string, data: object) => {
       const t = await awb(suffix);
       await db.transaction.update({
@@ -1239,6 +1248,8 @@ describe("Rekap Transaksi", () => {
       koli: 2,
     });
     await make("RK2", "2026-03-02", { costTypeId: cod, biaya: "5000" });
+    await make("RK5", "2026-03-02", { costTypeId: trf, biaya: "7000" });
+    await make("RK6", "2026-03-02", { costTypeId: transfer, biaya: "2000" });
     // Voided AWB: its day still gets a sheet, with zero totals.
     await make("RK3", "2026-03-03", { deletedAt: new Date() });
     await make("RK4", "2026-04-01", {});
@@ -1249,10 +1260,11 @@ describe("Rekap Transaksi", () => {
     });
     expect(result.days.map((d) => d.day)).toEqual(["2026-03-02", "2026-03-03"]);
     expect(result.days[0].total).toMatchObject({
-      awb: 2,
-      koli: 3,
-      kilo: 4,
+      awb: 4,
+      koli: 5,
+      kilo: 8,
       cash: 10000,
+      trf: 9000,
       cod: 5000,
       kredit: 0,
     });
@@ -1272,7 +1284,7 @@ describe("Rekap Transaksi", () => {
         year: "2026",
         branchId: String(ids.a),
       }),
-    ).toEqual({ awb: 2, voided: 1, days: 2, destinations: 1 });
+    ).toEqual({ awb: 4, voided: 1, days: 2, destinations: 1 });
     await expect(
       recap.recapCount(actor(ids.approver, [ids.b]), {
         month: "3",
@@ -1299,20 +1311,22 @@ describe("Rekap Transaksi", () => {
       "Total Berat",
       "Total Volume",
       "CASH",
+      "TRF",
       "KREDIT",
       "COD",
       "Total Penagihan",
     ]);
     expect(rows.at(-1)?.slice(2)).toEqual([
       "TOTAL",
-      2,
-      3,
       4,
+      5,
+      8,
       0,
       10000,
+      9000,
       0,
       5000,
-      15000,
+      24000,
     ]);
     const one = XLSX.read(
       recap.recapWorkbook({

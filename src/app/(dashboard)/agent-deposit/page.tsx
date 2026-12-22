@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/patterns/content-state";
 import { FormDialog } from "@/components/patterns/form-dialog";
 import { Button } from "@/components/ui/button";
-import { MoneyInput } from "@/components/ui/money-input";
 import {
   Table,
   TableBody,
@@ -15,20 +14,31 @@ import {
 } from "@/components/ui/table";
 import { permits } from "@/features/identity/permissions";
 import { currentIdentity } from "@/features/identity/server/context";
-import { topUpAgentAction } from "@/features/modul/actions";
+import { decideTopUpAction } from "@/features/modul/actions";
 import {
   ModulHeader,
   one,
   rupiah,
   selectClass,
 } from "@/features/modul/components/page-bits";
-import { depositHistory } from "@/features/organization/server/agent-deposit";
+import { TopUpRequestDialog } from "@/features/organization/components/top-up-request";
+import {
+  depositHistory,
+  topUpAccountChoices,
+  topUpRequests,
+} from "@/features/organization/server/agent-deposit";
 import { businessDateTimeString } from "@/lib/date/business-date";
 
 export const metadata: Metadata = { title: "History Deposit Agent" };
 
 // Session- and query-dependent page; blocking render.
 export const instant = false;
+
+const STATUS: Record<string, string> = {
+  PENDING: "Menunggu persetujuan",
+  APPROVED: "Disetujui",
+  REJECTED: "Ditolak",
+};
 
 const KIND: Record<string, string> = {
   TOPUP: "Debit Saldo",
@@ -57,11 +67,34 @@ export default async function Page({
     Number.isInteger(requested) ? requested : null,
   );
   const canTopUp = permits(current.actor, "update", "agent");
+  const canDecide = permits(current.actor, "post", "journal");
+  const [requests, accounts] = await Promise.all([
+    topUpRequests(current.actor, agent?.id ?? null),
+    topUpAccountChoices(current.actor),
+  ]);
+  const pick = (
+    name: string,
+    label: string,
+    options: { id: number; code: string; name: string }[],
+    empty: string,
+  ) => (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      <select name={name} defaultValue="" className={selectClass}>
+        <option value="">{empty}</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.code} | {o.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <div className="min-w-0 space-y-5">
       <ModulHeader
         title={`History Pemakaian Deposit Agent${agent ? ` - ${agent.name}` : ""}`}
-        info="Semua perubahan saldo deposit agen: Debit Saldo (isi deposit oleh admin), Pemakaian AWB (Grand Total dikurangi komisi agen) dan Pengembalian Void. Saldo Akhir = Saldo Sebelumnya + Jumlah + Komisi Agent."
+        info="Semua perubahan saldo deposit agen: Debit Saldo (diajukan dengan bukti transfer, disetujui user keuangan lain), Pemakaian AWB (Grand Total dikurangi komisi agen) dan Pengembalian Void. Saldo Akhir = Saldo Sebelumnya + Jumlah + Komisi Agent."
       />
       <Form
         action="/agent-deposit"
@@ -96,36 +129,128 @@ export default async function Page({
           </p>
           {canTopUp && (
             <div>
-              <FormDialog
-                trigger="Debit Saldo"
-                title={`Debit Saldo ${agent.name}`}
-                description="Menambah saldo deposit agen; tercatat di riwayat."
-                action={topUpAgentAction}
-                submitLabel="Tambah Saldo"
-              >
-                <input type="hidden" name="agentId" value={agent.id} />
-                <div className="grid gap-1 text-sm font-medium">
-                  <label htmlFor={`deposit-amount-${agent.id}`}>
-                    Jumlah (Rp)
-                  </label>
-                  <MoneyInput
-                    id={`deposit-amount-${agent.id}`}
-                    name="amount"
-                    required
-                    className="min-h-11 rounded-md border bg-background px-3"
-                  />
-                </div>
-                <label className="grid gap-1 text-sm font-medium">
-                  Keterangan
-                  <input
-                    name="note"
-                    maxLength={255}
-                    className="min-h-11 rounded-md border bg-background px-3"
-                  />
-                </label>
-              </FormDialog>
+              <TopUpRequestDialog agentId={agent.id} agentName={agent.name} />
             </div>
           )}
+        </section>
+      )}
+      {requests.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Permintaan Debit Saldo</h2>
+          <div className="overflow-x-auto rounded-lg border bg-background">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Agen</TableHead>
+                  <TableHead className="text-right">Jumlah</TableHead>
+                  <TableHead>Bukti Transfer</TableHead>
+                  <TableHead>Keterangan</TableHead>
+                  <TableHead>Diajukan</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Tindakan</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {requests.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{r.agent.name}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {rupiah(r.amount.toString())}
+                    </TableCell>
+                    <TableCell>
+                      <a
+                        href={r.proofUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                      >
+                        {r.reference}
+                      </a>
+                    </TableCell>
+                    <TableCell>{r.note ?? "-"}</TableCell>
+                    <TableCell>
+                      {r.requestedBy.name}
+                      <span className="block text-muted-foreground">
+                        {businessDateTimeString(r.createdAt)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {STATUS[r.status] ?? r.status}
+                      {r.decidedBy && (
+                        <span className="block text-muted-foreground">
+                          {r.decidedBy.name}
+                          {r.decisionNote ? `: ${r.decisionNote}` : ""}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {r.status !== "PENDING" || !canDecide ? (
+                        "-"
+                      ) : r.requestedById === current.actor.id ? (
+                        "Menunggu user lain"
+                      ) : (
+                        <FormDialog
+                          trigger="Putuskan"
+                          title={`Debit Saldo ${r.agent.name}`}
+                          description={`Rp ${rupiah(r.amount.toString())}, bukti ${r.reference}. Setujui setelah uangnya terlihat di rekening.`}
+                          action={decideTopUpAction}
+                          buttons={
+                            <>
+                              <Button
+                                type="submit"
+                                name="decision"
+                                value="REJECT"
+                                variant="destructive"
+                                className="min-h-11"
+                              >
+                                Tolak
+                              </Button>
+                              <Button
+                                type="submit"
+                                name="decision"
+                                value="APPROVE"
+                                className="min-h-11"
+                              >
+                                Setujui
+                              </Button>
+                            </>
+                          }
+                        >
+                          <input type="hidden" name="id" value={r.id} />
+                          {pick(
+                            "cashAccountId",
+                            "Akun Kas/Bank penerima",
+                            accounts.cash,
+                            "Pilih akun…",
+                          )}
+                          {pick(
+                            "depositAccountId",
+                            "Akun hutang deposit agen",
+                            accounts.deposit,
+                            "Pilih akun…",
+                          )}
+                          {pick(
+                            "cashflowCategoryId",
+                            "Kategori arus kas",
+                            accounts.cashflow,
+                            "Operasional",
+                          )}
+                          <label className="grid gap-1 text-sm font-medium">
+                            Alasan (wajib bila ditolak)
+                            <input
+                              name="decisionNote"
+                              maxLength={255}
+                              className="min-h-11 rounded-md border bg-background px-3"
+                            />
+                          </label>
+                        </FormDialog>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </section>
       )}
       {!agent ? (

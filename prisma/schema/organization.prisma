@@ -138,6 +138,7 @@ model Agent {
   deliverySheets   DeliverySheet[]
   transactions     Transaction[]
   depositMovements AgentDepositMovement[]
+  depositRequests  AgentDepositRequest[]
   id               Int                    @id @default(autoincrement())
   branchId         Int                    @map("branch_id")
   departmentId     Int?                   @map("department_id")
@@ -183,9 +184,42 @@ model AgentDepositMovement {
   createdById   Int?         @map("created_by_id")
   createdBy     User?        @relation("AgentDepositMovementCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdAt     DateTime     @default(now()) @map("created_at")
+  request       AgentDepositRequest?
 
   @@unique([transactionId, kind])
   @@index([agentId, createdAt])
   @@index([createdById])
   @@map("agent_deposit_movements")
+}
+
+/// Debit Saldo request: a transfer proof, approved by a second user. Approval
+/// posts the journal and adds the balance (one TOPUP movement).
+model AgentDepositRequest {
+  id            Int                   @id @default(autoincrement())
+  agentId       Int                   @map("agent_id")
+  agent         Agent                 @relation(fields: [agentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  amount        Decimal               @db.Decimal(19, 2)
+  reference     String                @db.VarChar(100)
+  proofUrl      String                @map("proof_url")
+  proofPublicId String                @map("proof_public_id")
+  note          String?               @db.VarChar(255)
+  status        String                @default("PENDING") @db.VarChar(10)
+  requestedById Int                   @map("requested_by_id")
+  requestedBy   User                  @relation("AgentDepositRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  decidedById   Int?                  @map("decided_by_id")
+  decidedBy     User?                 @relation("AgentDepositDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  decidedAt     DateTime?             @map("decided_at")
+  decisionNote  String?               @map("decision_note") @db.VarChar(255)
+  journalId     Int?                  @unique @map("journal_id")
+  journal       FinJournal?           @relation(fields: [journalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movementId    Int?                  @unique @map("movement_id")
+  movement      AgentDepositMovement? @relation(fields: [movementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+
+  @@index([agentId])
+  @@index([status, createdAt])
+  @@index([requestedById])
+  @@index([decidedById])
+  @@map("agent_deposit_requests")
 }

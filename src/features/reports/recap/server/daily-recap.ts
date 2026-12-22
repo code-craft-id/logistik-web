@@ -11,6 +11,8 @@ import {
 } from "@/features/identity/server/access";
 import { businessDateStartUtc } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { Prisma } from "@/lib/db/generated/client";
+import { TRANSFER_PAYMENT_NAMES } from "../../payment-types";
 import { type DailyRecapLine, groupDailyRecap } from "../daily-recap-groups";
 
 /**
@@ -21,7 +23,7 @@ import { type DailyRecapLine, groupDailyRecap } from "../daily-recap-groups";
  *
  * Money columns follow the provider payment types by name (Master Tipe
  * Pembayaran: CASH, KREDIT, COD, TRF, FOC): Tunai-Onhand = CASH,
- * Tunai-Transfer = TRF, Kredit = KREDIT, Tagih Tujuan = COD; amount is the
+ * Tunai-Transfer = TRF or TRANSFER, Kredit = KREDIT, Tagih Tujuan = COD; amount is the
  * AWB Grand Total (`biaya`). The observed sample had zero amounts, so this
  * mapping is OBSERVED by name and pending finance confirmation. Voided AWBs
  * are excluded.
@@ -65,7 +67,7 @@ export async function dailyTransactionRecap(actor: AccessActor, raw: unknown) {
     SELECT s.name AS category, m.name AS mode, u.name AS cs,
            count(*)::int AS awb,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'CASH'), 0)::text AS onhand,
-           COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'TRF'), 0)::text AS transfer,
+           COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) IN (${Prisma.join(TRANSFER_PAYMENT_NAMES)})), 0)::text AS transfer,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'KREDIT'), 0)::text AS kredit,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'COD'), 0)::text AS tagih
     FROM transactions t

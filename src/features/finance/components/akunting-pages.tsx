@@ -57,6 +57,7 @@ const SOURCE_LABEL: Record<string, string> = {
   INVOICE: "Invoice",
   INVOICE_VOID: "Void Invoice",
   RECEIPT: "Penerimaan Invoice",
+  AGENT_DEPOSIT: "Deposit Agen",
   RECEIPT_REVERSAL: "Batal Penerimaan",
   COST: "Biaya",
   COST_REVERSAL: "Batal Biaya",
@@ -267,6 +268,7 @@ export async function VoucherPage({
             voucher={voucher}
             branches={branchOptions(c.branches)}
             cashAccounts={accountOptions(c.cashAccounts)}
+            cashflowCategories={accountOptions(c.cashflowCategories)}
             accounts={accountOptions(c.accounts)}
             costCentres={c.costCentres.map((x) => ({
               id: x.id,

@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAkuntingQueries } from "../../src/features/finance/server/akunting-queries";
+import { createAccountingQueries } from "../../src/features/finance/server/queries";
 import { createFinanceService } from "../../src/features/finance/server/service";
+import type { AccessActor } from "../../src/features/identity/permissions";
 import { loadAccessActor } from "../../src/features/identity/server/access";
 import { PrismaClient } from "../../src/lib/db/generated/client";
 import { testDatabaseUrl } from "../support/test-database-url";
@@ -212,7 +214,9 @@ afterAll(async () => {
       );
   });
   await db.finAccount.deleteMany({ where: { name: { startsWith: tag } } });
-  await db.finCategory.deleteMany({ where: { id: ids.category } });
+  await db.finCategory.deleteMany({
+    where: { OR: [{ id: ids.category }, { name: { startsWith: tag } }] },
+  });
   await db.userAllowedBranch.deleteMany({
     where: { userId: { in: ids.users } },
   });
@@ -479,5 +483,221 @@ describe("Akunting (sandbox) Kas Bank and reports", () => {
     expect(
       (await queries().masters()).assets.some((a) => a.id === asset.id),
     ).toBe(false);
+  });
+});
+
+describe("Arus kas from Kasir vouchers", () => {
+  const period = {
+    branchId: 0,
+    start: "2026-09-01",
+    end: "2026-09-30",
+  };
+  const voucher = async (input: Record<string, unknown>) => {
+    const { id } = await run({
+      action: "journal.cash",
+      branchId: ids.branch,
+      accountingDate: "2026-09-10",
+      reason: "arus kas",
+      cashAccountId: acc.cash,
+      ...input,
+    });
+    await run({ action: "journal.post", id });
+  };
+
+  it("counts unclassified mutations as Operasional, keeps a chosen category and nets moves between Kas and Bank", async () => {
+    const financing = (
+      await run({
+        action: "finance_account.manage",
+        entity: "category",
+        code: randomUUID().slice(0, 20),
+        name: `${tag} pendanaan`,
+        kind: "CASHFLOW",
+        flowClass: "FINANCING",
+      })
+    ).id;
+    await voucher({
+      voucher: "CASH_OUT",
+      lines: [{ accountId: acc.expense, side: "DEBIT", amount: "3000" }],
+    });
+    await voucher({
+      voucher: "CASH_IN",
+      cashflowCategoryId: financing,
+      lines: [{ accountId: acc.equity, side: "CREDIT", amount: "20000" }],
+    });
+    await voucher({
+      voucher: "GENERAL",
+      cashflowCategoryId: financing,
+      lines: [{ accountId: acc.bank, side: "DEBIT", amount: "5000" }],
+    });
+    const report = await createAccountingQueries(db, () =>
+      loadAccessActor(db, ids.users[0]),
+    ).report({ ...period, branchId: ids.branch });
+    expect(
+      Object.fromEntries(report.cashflow.map((c) => [c.category, c.amount])),
+    ).toEqual({ OPERATING: "-3000.00", FINANCING: "20000.00" });
+  });
+});
+
+describe("Debit Saldo agen (request, second-user approval, journal)", () => {
+  let agentId = 0;
+  let requester: AccessActor;
+  let liability = 0;
+  const proof = () =>
+    new File([new Uint8Array([1])], "bukti.webp", { type: "image/webp" });
+  const deposit = () =>
+    import("../../src/features/organization/server/agent-deposit");
+  const balance = async () =>
+    (
+      await db.agent.findUniqueOrThrow({ where: { id: agentId } })
+    ).balance.toFixed(2);
+
+  beforeAll(async () => {
+    agentId = (
+      await db.agent.create({
+        data: {
+          branchId: ids.branch,
+          code: `${tag}-AG`,
+          initials: "AG",
+          name: `${tag} agen`,
+          category: "Kantor",
+          balance: "0",
+          commissionRate: "0",
+          status: "ACTIVE",
+        },
+      })
+    ).id;
+    liability = (
+      await run({
+        action: "finance_account.manage",
+        entity: "account",
+        code: `${tag.slice(-8)}-dep`,
+        name: `${tag} deposit`,
+        kind: "LIABILITY",
+        categoryId: ids.category,
+      })
+    ).id;
+    requester = {
+      id: ids.users[1],
+      status: "ACTIVE",
+      branchIds: [ids.branch],
+      group: {
+        id: ids.groups[1],
+        name: "FAKE",
+        status: "ACTIVE",
+        deletedAt: null,
+        permissions: ["view", "update"].map((action) => ({
+          resource: "agent",
+          action,
+        })),
+      },
+    };
+  });
+  afterAll(async () => {
+    await db.agentDepositRequest.deleteMany({ where: { agentId } });
+    await db.agentDepositMovement.deleteMany({ where: { agentId } });
+    await db.agent.delete({ where: { id: agentId } });
+  });
+
+  it("needs a proof and a second finance user; approval posts the journal once", async () => {
+    const d = await deposit();
+    const input = { agentId, amount: "250000", reference: `${tag}-TRF1` };
+    await expect(d.requestAgentTopUp(requester, input, null)).rejects.toThrow(
+      /bukti/,
+    );
+    await expect(
+      d.requestAgentTopUp(requester, { agentId, amount: "1" }, proof()),
+    ).rejects.toThrow(/referensi/);
+    const { id } = await d.requestAgentTopUp(requester, input, proof());
+    expect(await balance()).toBe("0.00");
+    await expect(
+      d.requestAgentTopUp(
+        requester,
+        { ...input, reference: input.reference.toLowerCase() },
+        proof(),
+      ),
+    ).rejects.toThrow(/sudah dipakai/);
+
+    const approve = {
+      id,
+      decision: "APPROVE",
+      cashAccountId: acc.bank,
+      depositAccountId: liability,
+    };
+    // Without journal: post there is no approval at all.
+    await expect(d.decideAgentTopUp(requester, approve)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const finance = await loadAccessActor(db, ids.users[0]);
+    if (!finance) throw new Error("actor not found");
+    await expect(
+      d.decideAgentTopUp(finance, { ...approve, depositAccountId: acc.equity }),
+    ).rejects.toThrow(/klasifikasi/);
+    await d.decideAgentTopUp(finance, approve);
+    await expect(d.decideAgentTopUp(finance, approve)).rejects.toThrow(
+      /sudah diputuskan/,
+    );
+    expect(await balance()).toBe("250000.00");
+    const request = await db.agentDepositRequest.findUniqueOrThrow({
+      where: { id },
+      include: { movement: true, journal: { include: { lines: true } } },
+    });
+    expect(request.status).toBe("APPROVED");
+    expect(request.movement?.kind).toBe("TOPUP");
+    expect(request.journal?.status).toBe("POSTED");
+    expect(
+      request.journal?.lines.map((l) => [
+        l.accountId,
+        l.debit.toFixed(2),
+        l.credit.toFixed(2),
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [acc.bank, "250000.00", "0.00"],
+        [liability, "0.00", "250000.00"],
+      ]),
+    );
+  });
+
+  it("refuses the requester as approver and keeps the balance on a rejection", async () => {
+    const d = await deposit();
+    const finance = await loadAccessActor(db, ids.users[0]);
+    if (!finance?.group) throw new Error("actor not found");
+    // The finance user asks for a top up and then tries to approve it.
+    const own = await d.requestAgentTopUp(
+      {
+        ...finance,
+        group: {
+          ...finance.group,
+          permissions: [
+            ...finance.group.permissions,
+            { resource: "agent", action: "update" },
+          ],
+        },
+      },
+      { agentId, amount: "10", reference: `${tag}-TRF2` },
+      proof(),
+    );
+    await expect(
+      d.decideAgentTopUp(finance, {
+        id: own.id,
+        decision: "APPROVE",
+        cashAccountId: acc.bank,
+        depositAccountId: liability,
+      }),
+    ).rejects.toThrow(/user lain/);
+    const other = await d.requestAgentTopUp(
+      requester,
+      { agentId, amount: "20", reference: `${tag}-TRF3` },
+      proof(),
+    );
+    await expect(
+      d.decideAgentTopUp(finance, { id: other.id, decision: "REJECT" }),
+    ).rejects.toThrow(/alasan/);
+    await d.decideAgentTopUp(finance, {
+      id: other.id,
+      decision: "REJECT",
+      decisionNote: "uang belum masuk",
+    });
+    expect(await balance()).toBe("250000.00");
   });
 });

@@ -107,6 +107,8 @@ export const akuntingCommands = [
     reference: optionalText(160),
     reason,
     cashAccountId: id,
+    /** Arus kas category of the Kas/Bank line; empty counts as Operasional. */
+    cashflowCategoryId: optionalId,
     costCentreId: optionalId,
     customerId: optionalId,
     vendorId: optionalId,

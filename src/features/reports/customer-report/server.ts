@@ -17,6 +17,7 @@ import {
 import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
+import { TRANSFER_PAYMENT_NAMES } from "../payment-types";
 
 /**
  * Report Customer (OBSERVED real web LP-R22, 2026-11-24): Periode Date,
@@ -182,8 +183,8 @@ const GROUPS: [string, string[]][] = [
 ];
 
 const n = (v: string | null) => (v === null ? null : Number(v));
-const paid = (r: Row, type: string) =>
-  (r.cost_type ?? "").trim().toUpperCase() === type ? n(r.biaya) : 0;
+const paid = (r: Row, ...types: string[]) =>
+  types.includes((r.cost_type ?? "").trim().toUpperCase()) ? n(r.biaya) : 0;
 
 /** Pure row builder, exported for tests. */
 export function customerReportLine(r: Row, no: number) {
@@ -217,7 +218,7 @@ export function customerReportLine(r: Row, no: number) {
     n(r.ppn),
     n(r.biaya),
     paid(r, "CASH"),
-    paid(r, "TRF"),
+    paid(r, ...TRANSFER_PAYMENT_NAMES),
     paid(r, "KREDIT"),
     paid(r, "COD"),
     n(r.cod_value),

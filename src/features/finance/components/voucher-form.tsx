@@ -22,6 +22,7 @@ export function VoucherForm({
   voucher,
   branches,
   cashAccounts,
+  cashflowCategories,
   accounts,
   costCentres,
   customers,
@@ -30,6 +31,7 @@ export function VoucherForm({
   voucher: Voucher;
   branches: Choice[];
   cashAccounts: Choice[];
+  cashflowCategories: Choice[];
   accounts: Choice[];
   costCentres: Choice[];
   customers?: Choice[];
@@ -103,6 +105,12 @@ export function VoucherForm({
           "cashAccountId",
           voucher === "GENERAL" ? "Kas/Bank (K)" : "Kas & Bank",
           cashAccounts,
+        )}
+        {select(
+          "cashflowCategoryId",
+          "Kategori Arus Kas (kosong = Operasional)",
+          cashflowCategories,
+          true,
         )}
         <FormField id={id("reason")} label="Keterangan">
           <Input

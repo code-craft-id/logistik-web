@@ -63,6 +63,8 @@ describe("SCH-01 preservation and adapter contract", () => {
       "FinCostState",
       // Ready Truck offer: 1:1 with a vehicle, withdrawn via active=false.
       "VehicleShare",
+      // Debit Saldo request: decided once, never deleted.
+      "AgentDepositRequest",
     ];
     expect(source).not.toMatch(/\bBigInt\b|\/\/\/ (?:Prototype:|PII)/);
     for (const [, name, body] of models) {

@@ -12,18 +12,21 @@ import {
 } from "@/features/identity/server/access";
 import { jakartaMonthStartUtc } from "@/lib/date/business-date";
 import { prisma } from "@/lib/db";
+import { Prisma } from "@/lib/db/generated/client";
 import { writeXlsx } from "@/lib/excel/tidy";
+import { TRANSFER_PAYMENT_NAMES } from "../../payment-types";
 
 /**
  * Rekap Transaksi as exported by the provider (OBSERVED sample 2026-11-19,
  * "Multiple Sheet"): one sheet per day named YYYY-MM-DD, title "Rekap
  * Transaksi", "Cabang : <origin>", rows per destination branch and a TOTAL
  * row. Columns: No., Cabang Tujuan, Total AWB, Total Koli, Total Berat,
- * Total Volume, CASH, KREDIT, COD, Total Penagihan.
+ * Total Volume, CASH, KREDIT, COD, Total Penagihan. The LMS adds a TRF
+ * column after CASH so transfer payments are not left out of the totals.
  *
  * Interpretation pending confirmation (the sample had zero amounts):
- * CASH / KREDIT / COD = Grand Total (biaya) of AWBs with that payment type;
- * Total Penagihan = CASH + KREDIT + COD. A day gets a sheet when the branch
+ * CASH / TRF / KREDIT / COD = Grand Total (biaya) of AWBs with that payment
+ * type (TRF also matches TRANSFER); Total Penagihan = the sum of the four. A day gets a sheet when the branch
  * input any AWB that day (voided ones too, which explains the sample's
  * zero-total sheets); totals count active AWBs only. "One Sheet" stacks the
  * same day blocks in one sheet (layout not observed).
@@ -43,6 +46,7 @@ export type RecapRow = {
   kilo: number;
   volume: number;
   cash: number;
+  trf: number;
   kredit: number;
   cod: number;
 };
@@ -56,6 +60,7 @@ const HEADERS = [
   "Total Berat",
   "Total Volume",
   "CASH",
+  "TRF",
   "KREDIT",
   "COD",
   "Total Penagihan",
@@ -70,6 +75,7 @@ const sumRows = (rows: RecapRow[]): RecapRow =>
       kilo: t.kilo + r.kilo,
       volume: t.volume + r.volume,
       cash: t.cash + r.cash,
+      trf: t.trf + r.trf,
       kredit: t.kredit + r.kredit,
       cod: t.cod + r.cod,
     }),
@@ -80,6 +86,7 @@ const sumRows = (rows: RecapRow[]): RecapRow =>
       kilo: 0,
       volume: 0,
       cash: 0,
+      trf: 0,
       kredit: 0,
       cod: 0,
     },
@@ -115,6 +122,7 @@ export async function recapTransactions(actor: AccessActor, raw: unknown) {
       kilo: string;
       volume: string;
       cash: string;
+      trf: string;
       kredit: string;
       cod: string;
     }[]
@@ -126,6 +134,7 @@ export async function recapTransactions(actor: AccessActor, raw: unknown) {
            COALESCE(sum(t.kilo), 0)::text AS kilo,
            COALESCE(sum(t.volume), 0)::text AS volume,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'CASH'), 0)::text AS cash,
+           COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) IN (${Prisma.join(TRANSFER_PAYMENT_NAMES)})), 0)::text AS trf,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'KREDIT'), 0)::text AS kredit,
            COALESCE(sum(t.biaya) FILTER (WHERE upper(trim(c.name)) = 'COD'), 0)::text AS cod
     FROM transactions t
@@ -146,6 +155,7 @@ export async function recapTransactions(actor: AccessActor, raw: unknown) {
         kilo: Number(r.kilo),
         volume: Number(r.volume),
         cash: Number(r.cash),
+        trf: Number(r.trf),
         kredit: Number(r.kredit),
         cod: Number(r.cod),
       }));
@@ -189,6 +199,8 @@ export async function recapCount(
   return row ?? { awb: 0, voided: 0, days: 0, destinations: 0 };
 }
 
+const billed = (r: RecapRow) => r.cash + r.trf + r.kredit + r.cod;
+
 type Cell = string | number;
 /** One day block starting at column B, as in the provider sample. */
 function dayBlock(branch: string, day: RecapDay, withDate: boolean): Cell[][] {
@@ -201,9 +213,10 @@ function dayBlock(branch: string, day: RecapDay, withDate: boolean): Cell[][] {
     r.kilo,
     r.volume,
     r.cash,
+    r.trf,
     r.kredit,
     r.cod,
-    r.cash + r.kredit + r.cod,
+    billed(r),
   ];
   return [
     [],
@@ -216,7 +229,7 @@ function dayBlock(branch: string, day: RecapDay, withDate: boolean): Cell[][] {
   ];
 }
 
-const COLS = [8.43, 3.86, 15.71, 11, 12.14, 13.29, 14.57, 8, 8, 8, 18].map(
+const COLS = [8.43, 3.86, 15.71, 11, 12.14, 13.29, 14.57, 8, 8, 8, 8, 18].map(
   (wch) => ({ wch }),
 );
 
@@ -226,8 +239,8 @@ export function recapWorkbook(
 ) {
   const book = XLSX.utils.book_new();
   const merges = (top: number) => [
-    { s: { r: top + 1, c: 1 }, e: { r: top + 1, c: 10 } },
-    { s: { r: top + 2, c: 1 }, e: { r: top + 2, c: 10 } },
+    { s: { r: top + 1, c: 1 }, e: { r: top + 1, c: 11 } },
+    { s: { r: top + 2, c: 1 }, e: { r: top + 2, c: 11 } },
   ];
   if (recap.input.sheet === "multiple") {
     for (const day of recap.days) {
@@ -265,9 +278,10 @@ export function recapWorkbook(
         month.kilo,
         month.volume,
         month.cash,
+        month.trf,
         month.kredit,
         month.cod,
-        month.cash + month.kredit + month.cod,
+        billed(month),
       ],
     );
     const sheet = XLSX.utils.aoa_to_sheet(data);

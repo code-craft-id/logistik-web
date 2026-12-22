@@ -5,7 +5,11 @@ import { ZodError } from "zod";
 import type { AccessActor } from "@/features/identity/permissions";
 import { IdentityError } from "@/features/identity/server/access";
 import { currentIdentity } from "@/features/identity/server/context";
-import { topUpAgent } from "@/features/organization/server/agent-deposit";
+import {
+  decideAgentTopUp,
+  requestAgentTopUp,
+} from "@/features/organization/server/agent-deposit";
+import { UploadError } from "@/lib/cloudinary";
 import { Prisma } from "@/lib/db/generated/client";
 import {
   applyApprovedEdit,
@@ -38,7 +42,8 @@ function fields(formData: FormData) {
 }
 
 function failure(e: unknown): ModulResult {
-  if (e instanceof ModulError) return { ok: false, message: e.message };
+  if (e instanceof ModulError || e instanceof UploadError)
+    return { ok: false, message: e.message };
   if (e instanceof IdentityError)
     return {
       ok: false,
@@ -221,11 +226,35 @@ export async function receiveCodAction(formData: FormData) {
   );
 }
 
-export async function topUpAgentAction(formData: FormData) {
+export async function requestTopUpAction(formData: FormData) {
   return run(
     async (actor) => {
-      await topUpAgent(actor, fields(formData));
-      return { ok: true, message: "Saldo deposit agen bertambah." };
+      const proof = formData.get("proof");
+      const { proof: _, ...input } = fields(formData);
+      await requestAgentTopUp(
+        actor,
+        input,
+        proof instanceof File ? proof : null,
+      );
+      return {
+        ok: true,
+        message: "Permintaan Debit Saldo tersimpan, menunggu persetujuan.",
+      };
+    },
+    ["/agent-deposit"],
+  );
+}
+
+export async function decideTopUpAction(formData: FormData) {
+  return run(
+    async (actor) => {
+      const result = await decideAgentTopUp(actor, fields(formData));
+      return {
+        ok: true,
+        message: result.approved
+          ? "Disetujui: saldo bertambah dan jurnal terposting."
+          : "Permintaan ditolak.",
+      };
     },
     ["/agent-deposit"],
   );
