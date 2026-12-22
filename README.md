@@ -487,13 +487,24 @@ Service: `src/features/identity/server/service.ts` (`assertProfileLinks`,
 `npx prisma migrate deploy` on the server after pulling. Rollback is a forward
 fix (drop the columns and the `user_level` type in a new migration).
 
-## Core menu mark (~)
+## Daily-flow step numbers
 
-The daily-flow menus (Booking, AWB, Status Pengantaran, COD, Manifest, Kurir
-Kota & Print DRS, POD Kembali & Approval, Invoice) show a small faint box with
-"~" at the right of the item, in the top menu dropdowns and in the mobile and
-search navigation. Screen readers hear "menu inti". It is presentation only and
-grants no access. The list is `CORE_FLOW_HREFS` in
+The daily-flow menus show a small faint box with their step number at the
+right of the item, in the top menu dropdowns and in the mobile and search
+navigation (it replaced the earlier "~" mark on 2026-12-22). Screen readers hear
+"langkah N alur harian". The numbers follow the daily work order; the menu order
+itself still follows the provider app.
+
+1. Booking (Outbound, Inbound): pickup order, courier pickup, Gudang.
+2. AWB (Outbound, Inbound, Print): Entry or Import AWB, print receipt and labels.
+3. Manifest (Outbound, Transit, Inbound, Agen, Print): load, depart, arrive, scan inbound.
+4. Kurir Kota & Print DRS: delivery to the consignee.
+5. Status Pengantaran: track shipments.
+6. POD Kembali & Approval: proof of delivery back to the origin branch.
+7. COD (Cod List, Kas Terima): COD cash for delivered AWBs.
+8. Invoice: customer billing.
+
+It is presentation only and grants no access. The list is `CORE_FLOW_STEPS` in
 `src/components/shell/core-flow.tsx`.
 
 ## Hiding a menu (for example Deposit Agen)

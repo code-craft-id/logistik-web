@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/sheet";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { Navigation } from "./compact-navigation";
-import { CoreFlowMark, isCoreFlowHref } from "./core-flow";
+import { CoreFlowMark } from "./core-flow";
 import {
   isNavigationSection,
   type NavigationGroup,
@@ -88,7 +88,7 @@ function DesktopNavigation({
           className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground"
         >
           <span className="min-w-0">{item.label}</span>
-          {isCoreFlowHref(item.href) && <CoreFlowMark />}
+          <CoreFlowMark href={item.href} />
         </Link>
       </NavigationMenuLink>
     ) : (

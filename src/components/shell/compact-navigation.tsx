@@ -22,7 +22,7 @@ import { NavigationMenuLink } from "@/components/ui/navigation-menu";
 import { SheetClose } from "@/components/ui/sheet";
 import { DASHBOARD_PATH } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { CoreFlowMark, isCoreFlowHref } from "./core-flow";
+import { CoreFlowMark } from "./core-flow";
 import {
   isNavigationSection,
   type NavigationGroup,
@@ -103,7 +103,7 @@ export function Navigation({
       >
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{item.label}</span>
-        {isCoreFlowHref(item.href) && <CoreFlowMark />}
+        <CoreFlowMark href={item.href} />
       </Link>
     );
     if (mobile) return <SheetClose asChild>{link}</SheetClose>;
